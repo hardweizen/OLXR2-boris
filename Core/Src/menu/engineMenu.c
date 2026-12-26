@@ -35,9 +35,20 @@ void engineMenu_open(void)
 	led_setBlinkLed(LED_STEP8, 1);	//the KIT button blinks while the menu is open
 }
 //---------------------------------------------------
+//The number (1-6) of another voice that has the chosen engine, if only one at a time can: stream. 0: free
+static uint8_t engineMenu_otherVoice(void)
+{
+	for(uint8_t slot=0;engineMenu_choice == ENGINE_STREAM && slot<NUM_VOICE_SLOTS;slot++)
+	{
+		if(slot != engineMenu_slot && kitEngines[slot] == ENGINE_STREAM)
+			return (uint8_t)(slot+1);
+	}
+	return 0;
+}
+//---------------------------------------------------
 void engineMenu_apply(void)
 {
-	if(!engineMenu_shown)
+	if(!engineMenu_shown || engineMenu_otherVoice())
 		return;
 	kitEngines_assign(engineMenu_slot, engineMenu_choice);
 
@@ -49,17 +60,10 @@ void engineMenu_apply(void)
 	led_setActiveSelectButton(menu_getSubPage());
 }
 
-//numbers without an engine, and the one stream if another voice has it
+//numbers without an engine
 static uint8_t engineMenu_isLeftOut(const int8_t engine)
 {
-	if(engine == ENGINE_REMOVED || engine == ENGINE_RESERVED)
-		return 1;
-	for(uint8_t slot=0;engine == ENGINE_STREAM && slot<NUM_VOICE_SLOTS;slot++)
-	{
-		if(slot != engineMenu_slot && kitEngines[slot] == ENGINE_STREAM)
-			return 1;
-	}
-	return 0;
+	return engine == ENGINE_REMOVED || engine == ENGINE_RESERVED;
 }
 //---------------------------------------------------
 void engineMenu_encoder(const int8_t inc)
@@ -84,6 +88,12 @@ void engineMenu_repaint(char lines[2][17])
 		snprintf(lines[0], 17, "voice 6+7 engine");
 	else
 		snprintf(lines[0], 17, "voice %u engine", engineMenu_slot+1);
+	const uint8_t otherVoice = engineMenu_otherVoice();
+	if(otherVoice)
+	{
+		snprintf(lines[1], 17, "[%s] on v%u", kitEngines_info[engineMenu_choice].name, otherVoice);
+		return;
+	}
 	//"?" while the choice differs from the current engine
 	snprintf(lines[1], 17, "[%s]%s", kitEngines_info[engineMenu_choice].name,
 			engineMenu_choice == kitEngines[engineMenu_slot] ? "" : "?");

@@ -14,6 +14,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 - **Wavetables load by themselves:** when you switch the LXR on, it loads the files of the folder `wavetable`, but only if they are new or changed. Loading by hand still works.
 - **`wav` only offers the loaded wavetables.**
 - **The OSC page of the wavetable** has a new order: `pos` `sub` `swv` `wav`, then `len` `coa` `fin` `qnt`.
+- **The engine menu** shows which voice has `stream`, for example `[stream] on v2`, instead of leaving it out.
 - **Changing the engine of a voice** holds up the sound and the sequencer much shorter than before.
 
 Everything else is the same as in 0.23. After this update the wavetables are loaded once more.

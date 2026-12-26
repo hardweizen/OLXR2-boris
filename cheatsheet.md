@@ -184,8 +184,7 @@ VA starts with the filter `LP2`. Changing the engine loads its default sound, on
 
 ## Samples from the SD card (engine `stream`)
 
-Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files per folder and 32 folders. One voice per kit; while a voice has the
-engine, the menu of the others doesn't show it.
+Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files per folder and 32 folders. One voice per kit: for the other voices the engine menu shows which one has it, e.g. `[stream] on v2`, and a click does nothing.
 
 | Setting (OSC page) | What it does |
 |---|---|

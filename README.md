@@ -156,7 +156,7 @@ Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
 
 ### Samples from the SD card
 The engine `stream` (SHIFT + KIT) plays WAV and AIFF files straight from the SD card, however long they are: loops, vocals, field recordings, whole backing
-tracks. One voice of a kit can have it.
+tracks. One voice of a kit can have it; on the others the engine menu shows which one, e.g. `[stream] on v2`.
 
 - **Files:** put them into a folder `streams` on the SD card. WAV or AIFF (PCM, not compressed), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
   96 kHz play at the right pitch too. Stereo files play in stereo.

@@ -154,7 +154,7 @@ numbers. A click on a folder opens it, a click on a file loads it and closes the
 that is made from its name and place (0 is `streams` itself), so other folders can be added without a change. Only if two get the same number, the later one on the card takes the next free. The folder
 can't be changed by steps.
 
-**One stream.** Only one slot of a kit can have the engine; the engine menu leaves it out for the others. NRPN 98 can still give it to a second slot, then the first one falls silent.
+**One stream.** Only one slot of a kit can have the engine; for the others the engine menu shows which one has it (`[stream] on v2`), a click does nothing there. NRPN 98 can still give it to a second slot, then the first one falls silent.
 
 **Hits.** A hit sounds at once, however often. Another file has to be loaded first: when `smp` changes by
 step automation, the hit is some milliseconds late. If you turn the knob it is loaded right away.
