@@ -8,16 +8,17 @@
  * Public License version 3, with the additional permission and terms in
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  *
- * WAV files on the card for the engines "stream" and "wavetable": the numbered list of a folder and the
+ * WAV and AIFF files on the card for the engines "stream" and "wavetable": the numbered list of a folder and the
  * format of a file. One file at a time (SDFile).
  */
 #ifndef WAVFILE_H_
 #define WAVFILE_H_
 
 #include <stdint.h>
+#include "ff.h"
 
 #define NUM_SAMPLES			128
-#define WAV_NAME_LEN		8		//without ".WAV" (the card's short names)
+#define WAV_NAME_LEN		8		//without ".WAV" or ".AIF" (the card's short names)
 #define WAV_PATH_LEN		96		//of a file, with folders
 
 //a name shorter than WAV_NAME_LEN is padded with 0, first character 0: no file with this number
@@ -31,6 +32,7 @@ typedef struct
 	uint8_t channels;		//1 or 2
 	uint8_t sampleBytes;	//2 or 3, with all formats also 4
 	uint8_t isFloat;
+	uint8_t isBig;			//AIFF: the highest byte of a sample comes first
 } WavFormat;
 
 enum WavError { WAV_OK, WAV_NO_FILE, WAV_NO_WAV, WAV_FORMAT, WAV_FRAGMENTS, WAV_READ, WAV_NO_SPACE, WAV_BAD_FORMAT, NUM_WAV_ERRORS };
@@ -40,6 +42,8 @@ enum WavError { WAV_OK, WAV_NO_FILE, WAV_NO_WAV, WAV_FORMAT, WAV_FRAGMENTS, WAV_
 uint8_t wavFile_scan(const char* folder, WavName* names);
 /** opens it as SDFile, returns 0 if that fails */
 uint8_t wavFile_open(const char* folder, const WavName name);
+/** size and date of a file, returns 0 if that fails */
+uint8_t wavFile_info(const char* folder, const WavName name, FILINFO* info);
 /** the format of the open file, returns enum WavError. all: also 32 bit and float, up to 192 kHz */
 uint8_t wavFile_parse(WavFormat* format, const uint8_t all);
 /** up to 10 characters: the name, or why the file can't be played */

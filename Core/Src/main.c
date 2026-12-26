@@ -61,7 +61,7 @@ typedef struct ImageFileHeaderStruct
 #define FIRMWARE_VERSION "dev"
 #endif
 #ifndef FIRMWARE_BASE
-#define FIRMWARE_BASE "OpenElixir"
+#define FIRMWARE_BASE "OE"
 #endif
 #ifndef FIRMWARE_NAME
 #define FIRMWARE_NAME "OLXR2+boris"
@@ -355,10 +355,10 @@ int main(void)
 #else
 	//print boot up message
 lcd_clear();
-lcd_string(FIRMWARE_NAME " " FIRMWARE_VERSION);
+lcd_string(FIRMWARE_NAME);
 //goto 2nd line
 lcd_setcursor(0,2);
-lcd_string(FIRMWARE_BASE);
+lcd_string(FIRMWARE_VERSION " (" FIRMWARE_BASE ")");
 #endif
 
 lcd_showSplash();
@@ -911,6 +911,7 @@ preset_LoadTmpPat();
 led_updateSeqLeds();
 
 sampleStream_scan();
+menu_loadChangedWaves();
 
 preset_resetAllSaveTimers();
 //-----------------------------
@@ -932,22 +933,10 @@ lcd_process_display_interrupt = 1;
 	  {
 			//mounting and reading 64 project names: keep the audio running meanwhile
 			const uint8_t bg = soundengine_backgroundAudioBegin();
-			MX_FATFS_ReInit();
-			f_mount(0, (TCHAR const*)SDPath, 0); //un-mount
-			memset((FATFS*)&SDFatFS,0,sizeof(FATFS)); //clear FS object to force reinit
-			res = f_mount((FATFS*)&SDFatFS, (TCHAR const*)SDPath,1);
+			res = preset_mountCard(1);
 			if( res != FR_OK)
 			{
 				menu_showSdError( res);
-			}
-			else
-			{
-				//load project + song names
-				for(uint8_t i=0;i<NUM_KIT_SLOTS;i++)
-				{
-					preset_loadProjectNames(i);
-				}
-				sampleStream_scan();
 			}
 			soundengine_backgroundAudioEnd(bg);
 	  }

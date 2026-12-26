@@ -132,7 +132,7 @@ reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 
 ## Stream
 
-Plays a WAV file from the folder `streams` of the SD card in place of the oscillator. The rest of the voice works as usual, in stereo for a stereo file.
+Plays a WAV or AIFF file from the folder `streams` of the SD card in place of the oscillator. The rest of the voice works as usual, in stereo for a stereo file.
 It starts with the filter off, no drive and an amp envelope that doesn't fall (`dec` 127), so a file plays to its end.
 
 | Role | Name | Setting |
@@ -144,7 +144,7 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 | 4 | `sta` start | 0-127 of the file; a click shows the time |
 | 5 | `len` length | `all`: to the end of the file, or 1 to 64 steps (16th notes) at the current tempo |
 
-**Files.** WAV with PCM data, 16 or 24 bit, mono or stereo, 4 to 96 kHz (44.1 kHz with 16 bit costs the least). Not: 8 bit, 32 bit, float, compressed files. Any
+**Files.** WAV, AIFF or uncompressed AIFF-C with PCM data, 16 or 24 bit, mono or stereo, 4 to 96 kHz (44.1 kHz with 16 bit costs the least). Not: 8 bit, 32 bit, float, compressed files. Any
 length up to the 4 GB of a file. The card's short names count (8.3): a name with three digits up to 127 in front has this number, if two have the same, the first one. All
 others get the free numbers in alphabetical order, so a new file can move them: use digits for files that kits rely on. Up to 128 files per folder.
 The list is read at power-on and when a card is inserted.
@@ -154,7 +154,7 @@ numbers. A click on a folder opens it, a click on a file loads it and closes the
 that is made from its name and place (0 is `streams` itself), so other folders can be added without a change. Only if two get the same number, the later one on the card takes the next free. The folder
 can't be changed by steps.
 
-**One stream.** Only one slot of a kit can have the engine; the engine menu leaves it out for the others. NRPN 98 can still give it to a second slot, then the first one falls silent.
+**One stream.** Only one slot of a kit can have the engine; for the others the engine menu shows which one has it (`[stream] on v2`), a click does nothing there. NRPN 98 can still give it to a second slot, then the first one falls silent.
 
 **Hits.** A hit sounds at once, however often. Another file has to be loaded first: when `smp` changes by
 step automation, the hit is some milliseconds late. If you turn the knob it is loaded right away.
@@ -183,15 +183,17 @@ Plays a file from the flash of the LXR as a wavetable. Every slot can have the e
 
 | Role | Name | Setting |
 |---|---|---|
-| 1 | `wav` file | 1-5 (0-4 in the kit); a click shows its name |
+| 1 | `wav` file | 1-5 (0-4 in the kit), the knob and the LFO only reach the loaded ones; a click shows its name |
 | 2 | `sub` | level of the sub octave, 0 = off |
 | 3 | `pos` position | 0-127 from the first to the last cycle |
 | 4 | `swv` sub wave | `tri`, `sqr` or `wav` |
 | 5 | `len` window | 256, 512, 1024 or 2048 samples are one cycle. Without a function for ready-made wavetables |
 
-**Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `3/5 files 45%`; a click replaces it by the files in the folder `wavetable` of the card (the
+**Loading.** At power-on the LXR compares the first five files of the folder (name, size, date) with those it has loaded, and loads them if something is different. Without a card or without files it
+keeps the old ones. The config menu (SHIFT + CONFIG until `Load waves?` appears) shows what is loaded, for example `3/5 files 45%`; a click replaces it by the files in the folder `wavetable` of the card (the
 first folder whose name starts with `waveta`). Only the first five are taken: files with a number in front keep the order of their numbers, the others fill the gaps alphabetically, as with stream. They
-become 1 to 5. 16, 24 and 32 bit, float and up to 192 kHz are possible, stereo is mixed to mono, all is stored as 16 bit. One that doesn't fit any more is not loaded (`no space`), a smaller one behind it
+become 1 to 5. 16, 24 and 32 bit, float and up to 192 kHz are possible, stereo is mixed to mono, all is stored as 16 bit. Numbers are given to
+the loaded files only. One that doesn't fit any more is not loaded (`no space`), a smaller one behind it
 can still fit. The files that failed are shown with the reason, and how many there were beyond five. The sequencer stops, and while the flash is erased the whole LXR stands still for some seconds. Kits
 only store the number.
 

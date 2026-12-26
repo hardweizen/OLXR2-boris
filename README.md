@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.23**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.00b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -60,6 +60,16 @@ More about it:
   when they go straight to an output. They are when a MIDI track takes them in, and so are 3+4 on output 1 or in the reverb. To
   avoid feedback, don't let the DAW play the recorded track on those channels: switch its monitoring off.
 - The outputs `U1`, `U2` and `U12` of earlier versions are gone. Kits with them play on output 1.
+
+### SD card on the computer
+No more taking the card out: connect the LXR by USB, press SHIFT + CONFIG until `SD card to USB?` appears and click the encoder. The card then is a drive on the computer,
+for wavetables, samples, backups and firmware updates.
+
+- The sequencer and all sound stop meanwhile, USB audio and MIDI too.
+- **Eject the drive on the computer** when you have finished. The LXR then reads the card, loads new wavetables and is back with the kit and pattern you were working on.
+  Projects that you changed on the computer have to be loaded again.
+- **Firmware update:** copy the `.img` onto the card, eject, switch off, then switch on with the encoder held.
+- USB is slow here (full speed, below 1 MB/s): for many large samples a card reader is faster.
 
 ### FX sends
 Every voice has two sends on the 3rd screen of its MIX page (press MIX again), after volume and pan:
@@ -145,10 +155,10 @@ The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar ki
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
 
 ### Samples from the SD card
-The engine `stream` (SHIFT + KIT) plays WAV files straight from the SD card, however long they are: loops, vocals, field recordings, whole backing
-tracks. One voice of a kit can have it.
+The engine `stream` (SHIFT + KIT) plays WAV and AIFF files straight from the SD card, however long they are: loops, vocals, field recordings, whole backing
+tracks. One voice of a kit can have it; on the others the engine menu shows which one, e.g. `[stream] on v2`.
 
-- **Files:** put them into a folder `streams` on the SD card. WAV (PCM), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
+- **Files:** put them into a folder `streams` on the SD card. WAV or AIFF (PCM, not compressed), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
   96 kHz play at the right pitch too. Stereo files play in stereo.
 - **Choosing:** a click on `smp` on the OSC page opens a list with the folders and the files. A click on a folder opens it (`back...` leads out again), a click on a file loads it. Up to 32 folders below `streams`.
 - **Numbers:** `smp` is the number of the file within its folder, for turning through the folder or for steps. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
@@ -165,11 +175,12 @@ Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 ### Your own wavetables
 The engine `wavetable` (SHIFT + KIT) plays wavetables from the LXR's own memory, on as many voices as you like and without the card.
 
-- **Loading:** put WAV files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono). Press SHIFT + CONFIG until `Load waves?` appears
-  and click the encoder. That takes some seconds without sound and replaces the files loaded before. Load them again if they are gone after a firmware update.
+- **Loading:** put WAV or AIFF files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono).
+  This happens when you switch the LXR on, and only if the files on the card are new or changed; then it takes some seconds. To load them by hand, press SHIFT + CONFIG until `Load waves?` appears and
+  click the encoder: the sound stops meanwhile.
 - **Files:** ready-made wavetables with 2048 samples per cycle (Serum and others), single cycles, or any other sound: then a small window of it becomes one cycle. One wavetable with 256 cycles
   takes half of the memory.
-- **Playing:** `wav` chooses the file (1 to 5), `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
+- **Playing:** `wav` chooses the file (as many as are loaded), `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
   `sub` adds a sub octave, `swv` chooses its wave: a dirty triangle, a soft square or the wavetable itself.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#wavetable).
@@ -350,7 +361,7 @@ Kits, patterns and projects of the stock firmware load as before. Stock issues k
 
 ## Installing
 
-Copy `LXR_OLXR2-boris_V<version>.img` to the top folder of the SD card and delete any other `LXR*.img` there. Hold
+Copy `LXR_OLXR2-boris_V<version>.img` to the top folder of the SD card ([by USB](#sd-card-on-the-computer) from 1.00b on) and delete any other `LXR*.img` there. Hold
 the encoder while switching on until "LXR Updater" appears, and wait for "Update OK!". The official firmware
 can be installed again the same way.
 
