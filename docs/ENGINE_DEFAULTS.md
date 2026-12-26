@@ -131,7 +131,7 @@ Particle, VA, wavetable and stream have no click.
 
 | Setting | drum | snare | cymbal | hi-hat | modal | string | particle | sine | fm | VA | wavetable | stream | midi |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `frq` | 127 | 127 | 68 | 104 | 127 | 127 | 127 | 127 | 127 | 127 | 127 | 127 | – |
+| `frq` | 127 | 127 | 68 | 104 | 127 | 127 | 127 | 127 | 127 | 75 | 127 | 127 | – |
 | `res` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `typ` | LP | LP | HP | HP | LP | LP | LP2 | LP | LP | LP2 | LP2 | off | – |
 | `drv` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |

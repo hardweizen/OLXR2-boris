@@ -249,10 +249,10 @@ static const uint8_t kitEngines_noClickHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_
 static const uint8_t kitEngines_stringInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 //particle, VA, stream and wavetable: all common parameters. The lists are in docs/ENGINE_DEFAULTS.md
-#define FULL_INIT(coarse, decay, slope, filterType, lfoFreq, lfoSync, lfoWave, drive) \
+#define FULL_INIT(coarse, decay, slope, filterType, filterFreq, lfoFreq, lfoSync, lfoWave, drive) \
 		{ PAR_COARSE1, coarse }, { PAR_FINE1, 63 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, decay }, { PAR_VOL_SLOPE1, slope }, \
 		{ PAR_VELO_MOD_AMT_1, 0 }, { PAR_VOLUME_MOD_ON_OFF1, 1 }, { PAR_TRANS1_VOL, 0 }, \
-		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_FILTER_TYPE_1, (filterType)-1 }, { PAR_FILTER_DRIVE_1, 0 }, \
+		{ PAR_FILTER_FREQ_1, filterFreq }, { PAR_RESO_1, 0 }, { PAR_FILTER_TYPE_1, (filterType)-1 }, { PAR_FILTER_DRIVE_1, 0 }, \
 		{ PAR_FREQ_LFO1, lfoFreq }, { PAR_SYNC_LFO1, lfoSync }, { PAR_AMOUNT_LFO1, 0 }, { PAR_WAVE_LFO1, lfoWave }, \
 		{ PAR_RETRIGGER_LFO1, 0 }, { PAR_OFFSET_LFO1, 0 }, \
 		{ PAR_VOL1, 127 }, { PAR_PAN1, 63 }, { PAR_VOICE_DECIMATION1, 127 }, { PAR_DRIVE1, drive }
@@ -261,12 +261,13 @@ static const uint8_t kitEngines_stringInit[][2] = { { PAR_COARSE1, 48 }, { PAR_V
 #define LFO_WAVE_RND	5
 #define LFO_SYNC_OFF	0
 #define LFO_SYNC_16		10
-#define SYNTH_INIT(coarse)	FULL_INIT(coarse, 41, 12, FILTER_NAIVE_2_POLE, 20, LFO_SYNC_OFF, LFO_WAVE_TRI, 63)
-static const uint8_t kitEngines_particleInit[][2] = { SYNTH_INIT(72) };
-static const uint8_t kitEngines_vaInit[][2] = { SYNTH_INIT(36) };
-static const uint8_t kitEngines_wavetableInit[][2] = { SYNTH_INIT(60) };
+#define SYNTH_INIT(coarse, filterFreq)	FULL_INIT(coarse, 41, 12, FILTER_NAIVE_2_POLE, filterFreq, 20, LFO_SYNC_OFF, LFO_WAVE_TRI, 63)
+static const uint8_t kitEngines_particleInit[][2] = { SYNTH_INIT(72, 127) };
+//half closed: its filter envelope opens it
+static const uint8_t kitEngines_vaInit[][2] = { SYNTH_INIT(36, 75) };
+static const uint8_t kitEngines_wavetableInit[][2] = { SYNTH_INIT(60, 127) };
 //a file as it was recorded, to its end: no filter, no drive
-static const uint8_t kitEngines_streamInit[][2] = { FULL_INIT(SHARD_SAMPLE_NOTE, 127, 46, FILTER_OFF, 0, LFO_SYNC_16, LFO_WAVE_RND, 0) };
+static const uint8_t kitEngines_streamInit[][2] = { FULL_INIT(SHARD_SAMPLE_NOTE, 127, 46, FILTER_OFF, 127, 0, LFO_SYNC_16, LFO_WAVE_RND, 0) };
 static const uint8_t kitEngines_sineInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 14 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },

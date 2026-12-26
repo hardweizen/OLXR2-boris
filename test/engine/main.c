@@ -408,10 +408,6 @@ static int roleTest(int round)
 		//oscillator a sine (a noise carrier ignores the FM modulators)
 		static const uint8_t oscWave[NUM_VOICE_SLOTS] = { PAR_OSC_WAVE_DRUM1, PAR_OSC_WAVE_DRUM2, PAR_OSC_WAVE_DRUM3, PAR_OSC_WAVE_SNARE, PAR_WAVE1_CYM, PAR_WAVE1_HH };
 		uint8_t saved[NUM_SLOT_ROLES];
-#ifdef HAVE_ENGINE_VA
-		//its filter envelope opens the filter: not open from the start
-		if(engine == ENGINE_VA) sendParam(PAR_FILTER_FREQ_1 + s, 45);
-#endif
 		const uint8_t savedPwm = activeParameters[PAR_PWM_1 + s];
 		const uint8_t savedWave = activeParameters[oscWave[s]];
 		sendParam(PAR_PWM_1 + s, 64);
@@ -1028,7 +1024,7 @@ static int engineKeepTest(void)
 			for(uint16_t i = 1; i < INIT_KIT_SIZE - 8; i++) P(i) = initKit[8 + i];
 			if(detour) for(uint8_t e = 0; e < NUM_ENGINES; e++) if(slot_isEngine(e) && e != ENGINE_VA) kitEngines_assign(slot, e);
 			kitEngines_assign(slot, ENGINE_VA);
-			const int bad = P(PAR_COARSE1 + 2*slot) != 36 || P(PAR_VELOD1 + 2*slot) != 41 || P(PAR_VOL_SLOPE1 + slot) != 12 || P(PAR_FILTER_FREQ_1 + slot) != 127
+			const int bad = P(PAR_COARSE1 + 2*slot) != 36 || P(PAR_VELOD1 + 2*slot) != 41 || P(PAR_VOL_SLOPE1 + slot) != 12 || P(PAR_FILTER_FREQ_1 + slot) != 75
 					|| P(PAR_FILTER_TYPE_1 + slot) != FILTER_NAIVE_2_POLE - 1 || P(pan) != 63 || P(PAR_DRIVE1 + slot) != 63 || P(PAR_FREQ_LFO1 + slot) != 20
 					|| !P(PAR_QUANT1 + slot) || modTargets[P(PAR_TARGET_LFO1 + slot)].param != PAR_FILTER_FREQ_1 + slot || P(PAR_VOICE_LFO1 + slot) != slot + 1
 					|| (slot == 5 && P(PAR_VELOD6_OPEN) != 41);

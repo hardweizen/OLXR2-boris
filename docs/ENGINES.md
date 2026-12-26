@@ -115,7 +115,7 @@ automation and modulation of its settings then change other settings.
 A virtual analog synth, made for basses. The sound source is the oscillator and sub of the virtual analog models of
 [Mutable Instruments Plaits](https://github.com/pichenettes/eurorack); the second oscillator, filter envelope and
 glide are added here, and the voice's own filter takes the place of Plaits'. It starts as a saw with sub and the filter
-type `LP2`, fully open; every other filter type works as well. The filter envelope opens the filter above its cutoff, so it is heard once `frq` is lower. There is no transient.
+type `LP2` at `frq` 75; every other filter type works as well. The filter envelope opens the filter above its cutoff, so with `frq` at the top it isn't heard. There is no transient.
 
 | Role | Name | Setting |
 |---|---|---|

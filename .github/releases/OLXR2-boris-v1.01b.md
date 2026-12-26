@@ -9,7 +9,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 ## New in 1.01b
 
 - **Changing the engine keeps your envelope, filter and main settings** (`vol` `pan` `srt` `drv`). Those you haven't touched get the standard of the new engine, the others stay.
-- **New standard settings** for `VA`, `particle`, `stream` and `wavetable`: long enough envelopes, open filters, and an LFO that already points at the right place.
+- **New standard settings** for `VA`, `particle`, `stream` and `wavetable`: longer envelopes, more open filters, and an LFO that already points at the right place.
   `VA`, `particle` and `wavetable` start in the kit's scale (`qnt` on).
 - **All standard settings of all engines in one table:** [docs/ENGINE_DEFAULTS.md](https://github.com/hardweizen/OLXR2-boris/blob/main/docs/ENGINE_DEFAULTS.md).
 - **No click any more** in `VA`, `particle`, `stream` and `wavetable`. Kits that used it there lose it; the other engines keep theirs.
