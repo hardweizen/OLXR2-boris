@@ -57,7 +57,8 @@ extern uint8_t kitMasterFx_ram[NUM_KIT_SLOTS][NUM_MASTER_FX];
 void kitEngines_init(void);
 void kitEngines_setStock(uint8_t* engines);
 
-//change the engine of a slot in the active kit
+//change the engine of a slot in the active kit: it starts with the engine's defaults, but keeps its output and
+//sends, and the envelope, filter and mix settings that weren't the old engine's defaults
 void kitEngines_assign(const uint8_t slot, const uint8_t engine);
 
 //load a voice from another kit (its parameters kit[], END_OF_SOUND_PARAMETERS)
@@ -98,6 +99,8 @@ typedef struct
 	const uint8_t* hidden;					//template slot parameters without function
 	uint8_t numInit;
 	const uint8_t (*init)[2];				//own defaults of common parameters: template slot parameter, value
+	uint8_t quantize;						//default: plays in the kit's scale
+	uint8_t lfoTarget;						//default target of its LFO: template slot parameter, 0: off
 } KitEngineInfo;
 extern const KitEngineInfo kitEngines_info[NUM_ENGINES];
 

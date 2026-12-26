@@ -438,7 +438,8 @@ else
 //check if temp pattern files exist
 //if(sd_card_ok) sd_checkTempFiles();
 
-HAL_Delay(1000);
+//time to read the start-up screen
+HAL_Delay(2000);
 lcd_clear();
 
 adc_checkPots();

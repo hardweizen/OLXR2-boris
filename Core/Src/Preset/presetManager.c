@@ -976,8 +976,8 @@ void preset_init(uint8_t presetNr)
 	//the FX bus of a new kit: a delay with some reverb behind it, for the voices' sends
 	para[PAR_FX_TYPE]		= FX_DELAY;
 	para[PAR_FX_DRY_WET]	= 100;	//%, for older firmware
-	para[PAR_FX_DELAY_TYPE]	= DELAY_NORMAL;
-	para[PAR_FX_P1]			= 62;	//time: 3/16 at 120 bpm with the full range
+	para[PAR_FX_DELAY_TYPE]	= DELAY_SYNC;
+	para[PAR_FX_P1]			= Delay_timeOfNote(DELAY_NOTE_DEFAULT);
 	para[PAR_FX_P2]			= 127;	//range
 	para[PAR_FX_P3]			= 90;	//tone
 	para[PAR_FX_P4]			= 50;	//feedback

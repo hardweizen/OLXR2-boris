@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.00b
+# Cheat sheet: OLXR2+boris 1.01b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -58,7 +58,7 @@ Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ
 |---|---|---|
 | Effect 1 | `typ` `out` ... | effect (`off` `drv` `rng` `cmp` `del`), its output, its type or ratio |
 | Effect 2 | | the four settings of the effect together, e.g. `tim` `rng` `ton` `fbk` of the delay (the ring modulator has only `frq`, on the first screen) |
-| Delay type | `Del` `Pp` `Syn` | normal, ping-pong, synced to the tempo (own or external clock) |
+| Delay type | `Del` `Pp` `Syn` | normal, ping-pong, synced to the tempo (own or external clock). `del` starts with `Syn` |
 | Synced delay | `tim` | note length, T = triplet, D = dotted: `32` `16T` `16` `8T` `16D` `8` `4T` `8D` `4`; starts with `8D`. No `rng`. Too long for the delay (`8D` below 61 bpm, `4` below 81 bpm): half the length |
 | Reverb | `fx` | how much of the effect goes on into the reverb, 0 = none |
 | | `usb` | how much of [USB channels 3+4](#usb-audio) goes into the reverb, 0 = none |
@@ -180,7 +180,12 @@ also works as a bass with a long decay. New are:
 | Wavetable | your own wavetables or any WAV or AIFF file as one, on any voice | `pos` `sub` `swv` `wav` `len`, see [wavetables](#wavetables-engine-wavetable) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
-VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
+Changing the engine loads its [standard settings](docs/ENGINE_DEFAULTS.md). These stay:
+
+- envelope (AEG page), filter and main settings (`vol` `pan` `srt` `drv`) that you have changed; if they are still the standard of the old engine, the new one brings its own
+- always `out`, `fx`, `rev`, `len`, `ch` and `nte`
+
+Particle, VA, stream and wavetable have no click (CLICK page is empty).
 
 ## Samples from the SD card (engine `stream`)
 
@@ -193,14 +198,14 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 | `lop` | `on`: repeats what it plays |
 | `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file |
 | `len` | how much of it is played: `all` = to the end, or `1` `2` `4` ... `64` steps at the current tempo. Near the end of the file the start moves back so that the length fits |
-| `coa` `fin` | speed and pitch together: 60 = original, up to two octaves up |
+| `coa` `fin` | speed and pitch together: 0 = original, up to two octaves up |
 | `qnt` | in the kit's scale |
 
 - **List:** a click on `smp` opens it. `back...` leads out of a folder, `>NAME` is a folder, a click on a file loads it. Until then the old one goes on.
 - **Folders:** turning the knob and steps on `smp` stay in the folder of the loaded file. The kit remembers both. Renaming or moving a folder makes kits lose it, adding others doesn't.
 - **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
-- **To its end:** `dec` (AEG page) at the top, as it is at first. Lower values fade it out.
-- **As recorded:** a new voice starts with the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.
+- **To its end:** `dec` (AEG page) at the top, the standard. Lower values fade it out.
+- **As recorded:** the standard is the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.
 - `pan` is the balance of a stereo file. On `L1`, `R1`, `L2`, `R2` and the `6ch` USB channel it is mixed to mono.
 - Instead of the name: `---` no file with this number, `16/24 bit?` another format, `fragments` copy the file onto the card again.
 - After `sta` has moved, the next hit is some milliseconds late (the card). A running loop follows it with up to 0.1 s of delay.
@@ -227,7 +232,7 @@ Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.
 - **Any other file** works too: a small window of it is one cycle of the played note. A file shorter than `len` is a single cycle.
 - **Any number of voices**, all with the same files.
 - **It sounds** until the envelope has closed (`dec` below the top), a step with velocity 0, mute or sequencer stop.
-- A new voice starts with the filter `off`.
+- **Standard:** `pos` 62, filter `LP2` fully open, `dec` 41, LFO target `pos` (with `mod` 0).
 - Files that weren't loaded are shown after loading with the reason, later instead of the name: `no space` the memory was full, `bad format` compressed, 8 bit or more than two channels, `read error` card problem.
 
 ## MIDI track (engine `midi`)

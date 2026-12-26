@@ -79,6 +79,12 @@ void Shard_init(ShardVoice* v, uint8_t slot, uint8_t type)
 	}
 }
 //------------------------------------------------------------------------------------
+//particle, va, stream and wavetable play without the transient generator
+static inline uint8_t Shard_hasTransient(const ShardVoice* v)
+{
+	return v->type != SHARD_PARTICLE && v->type != SHARD_VA && v->type != SHARD_STREAM && v->type != SHARD_WAVETABLE;
+}
+//------------------------------------------------------------------------------------
 void Shard_trigger(ShardVoice* v, const uint8_t vel, const uint8_t note)
 {
 	lfo_retrigger(v->slot);
@@ -166,7 +172,7 @@ void Shard_calcAsync(ShardVoice* v)
 
 	//transient "snap" mode: a short pitch drop like the other engines
 	v->osc.pitchMod = 1.f;
-	if(v->transGen.waveform == 0)
+	if(v->transGen.waveform == 0 && Shard_hasTransient(v))
 	{
 		const float snapVal = SnapEg_calc(&v->snapEg, v->transGen.pitch);
 		v->osc.pitchMod += snapVal * v->transGen.volume;
@@ -229,11 +235,18 @@ static void Shard_vaFilter(ShardVoice* v, int16_t* buf)
 {
 	ResonantFilter filter = v->filter;
 	const float cutoff = filter.f;
-	const float limit = cutoff > SHARD_VA_MAX_CUTOFF ? cutoff : SHARD_VA_MAX_CUTOFF;
+	if(cutoff >= SHARD_VA_MAX_CUTOFF)
+	{
+		//open as far as it goes: the envelope has nothing to do, but runs on
+		for(uint8_t i=0;i<VA_BLOCK_SIZE;i+=VA_CONTROL)
+			vaSource_filterStep(&v->e.va);
+		SVF_calcBlockZDF(&v->filter,v->filterType,buf,VA_BLOCK_SIZE);
+		return;
+	}
 	for(uint8_t i=0;i<VA_BLOCK_SIZE;i+=VA_CONTROL)
 	{
 		const float f = cutoff * vaSource_filterStep(&v->e.va);
-		filter.f = f > limit ? limit : f;
+		filter.f = f > SHARD_VA_MAX_CUTOFF ? SHARD_VA_MAX_CUTOFF : f;
 		SVF_recalcFreq(&filter);
 		SVF_calcBlockZDF(&filter,v->filterType,&buf[i],VA_CONTROL);
 	}
@@ -266,10 +279,16 @@ static void Shard_samplePan(ShardVoice* v, const uint8_t stereo)
 	}
 }
 //------------------------------------------------------------------------------------
-//source and transient into buf, returns 0 if the transient is silent
+//source and transient (NULL: none) into buf, returns 0 if the transient is silent
 static uint8_t Shard_mixTransient(const float* out, const int16_t* transBuf, int16_t* buf, const uint8_t size)
 {
 	uint8_t active = 0;
+	if(!transBuf)
+	{
+		for(uint8_t i=0;i<size;i++)
+			buf[i] = __SSAT((int32_t)(out[i] * 32767.f), 16);
+		return 0;
+	}
 	for(uint8_t i=0;i<size;i++)
 	{
 		buf[i] = __SSAT((int32_t)(out[i] * 32767.f) + transBuf[i], 16);
@@ -400,15 +419,17 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 	if(v->type == SHARD_STREAM)
 		Shard_samplePan(v, right != NULL);
 
-	transient_calcBlock(&v->transGen,transBuf,size);
+	const uint8_t transient = Shard_hasTransient(v);
+	if(transient)
+		transient_calcBlock(&v->transGen,transBuf,size);
 	ResonantFilter rightFilter;
 	if(right)
 	{
 		rightFilter = v->filter;
-		Shard_mixTransient(outRight, transBuf, right, size);
+		Shard_mixTransient(outRight, NULL, right, size);	//(only stream)
 		Shard_rightFilter(v, &rightFilter, right, size);
 	}
-	active |= Shard_mixTransient(out, transBuf, buf, size);
+	active |= Shard_mixTransient(out, transient ? transBuf : NULL, buf, size);
 	if(v->type == SHARD_VA && v->e.va.env > 0.f)
 		Shard_vaFilter(v,buf);
 	else
