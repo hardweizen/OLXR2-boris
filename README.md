@@ -10,12 +10,12 @@ I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I a
 But I like techno and playing live. Which usually requires gear and prep. 
 
 So, the idea here is to build a "improvised techno machine in one box" (maybe two boxes, if you count my iPhone with AUM via USB) 
-Obviously a lot of the added functionality are "heavily inspired" by other devices (most of which I owned over the years). So, you might call it my personal "best of" compilation. 
+Obviously a lot of the added functionality are "inspired" by other devices (most of which I owned over the years). So, you might call it my personal "best of" compilation. 
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
-synths, a speed for each track, settings for all steps of a track and loads of randomization options. 
+synths, different speed for each track, and loads of randomization options. 
 
 
 **Download:** [Releases](https://github.com/hardweizen/OLXR2-boris/releases)
