@@ -14,6 +14,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 - **All standard settings of all engines in one table:** [docs/ENGINE_DEFAULTS.md](https://github.com/hardweizen/OLXR2-boris/blob/main/docs/ENGINE_DEFAULTS.md).
 - **No click any more** in `VA`, `particle`, `stream` and `wavetable`. Kits that used it there lose it; the other engines keep theirs.
 - **The delay starts synced:** choosing the effect `del` selects `Syn`, also in new kits. `Del` and `Pp` are still there.
+- **New order in the engine menu:** drum, snare, cymbal, hi-hat, stream, VA, sine, fm, modal, string, particle, wavetable, midi.
 - **The start-up screen** stays twice as long, so you can read it.
 
 Everything else is the same as in 1.00b.

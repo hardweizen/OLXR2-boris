@@ -166,6 +166,8 @@ Saved with the **kit**.
 
 ## Voice engines (SHIFT + KIT)
 
+Order in the menu: drum, snare, cymbal, hi-hat, stream, VA, sine, fm, modal, string, particle, wavetable, midi.
+
 Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. Overlapping notes of the drum engine don't click any more, so it
 also works as a bass with a long decay. New are:
 

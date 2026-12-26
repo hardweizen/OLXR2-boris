@@ -60,24 +60,25 @@ void engineMenu_apply(void)
 	led_setActiveSelectButton(menu_getSubPage());
 }
 
-//numbers without an engine
-static uint8_t engineMenu_isLeftOut(const int8_t engine)
-{
-	return engine == ENGINE_REMOVED || engine == ENGINE_RESERVED;
-}
+//the engines in the order of the menu. Kits and MIDI use their numbers (enum VoiceEngine)
+static const uint8_t engineMenu_order[] = { ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT, ENGINE_STREAM, ENGINE_VA, ENGINE_SINE,
+		ENGINE_FM, ENGINE_MODAL, ENGINE_STRING, ENGINE_PARTICLE, ENGINE_WAVETABLE, ENGINE_MIDI };
+_Static_assert(sizeof(engineMenu_order) == NUM_ENGINES - 2, "all engines but ENGINE_REMOVED and ENGINE_RESERVED");
 //---------------------------------------------------
 void engineMenu_encoder(const int8_t inc)
 {
-	const int8_t dir = inc < 0 ? -1 : 1;
-	for(int8_t i=0;i!=inc;i+=dir)
+	int16_t place = 0;
+	for(uint8_t i=0;i<sizeof(engineMenu_order);i++)
 	{
-		//the next engine, over the gap in the numbers
-		int8_t choice = (int8_t)engineMenu_choice + dir;
-		if(engineMenu_isLeftOut(choice))
-			choice += dir;
-		if(choice >= 0 && choice < NUM_ENGINES)
-			engineMenu_choice = (uint8_t)choice;
+		if(engineMenu_order[i] == engineMenu_choice)
+			place = i;
 	}
+	place += inc;
+	if(place < 0)
+		place = 0;
+	else if(place >= (int16_t)sizeof(engineMenu_order))
+		place = sizeof(engineMenu_order) - 1;
+	engineMenu_choice = engineMenu_order[place];
 	menu_repaintAll();
 }
 //---------------------------------------------------

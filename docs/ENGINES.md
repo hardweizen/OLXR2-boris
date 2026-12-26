@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 13 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle, sine, fm, VA, stream (samples from the SD card), wavetable (your own, from the flash) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
+Each of the 6 voice slots can run any of the 13 engines, in the order of the engine menu: drum, snare, cymbal, hi-hat, stream (samples from the SD card),
+VA, sine, fm, modal, string, particle, wavetable (your own, from the flash) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
