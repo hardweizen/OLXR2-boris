@@ -266,7 +266,11 @@ int wavetableTest(uint8_t* card)
 		CHECK(removed > 100 && !memcmp(&want, &seq_patternSet, sizeof want), "engine changed: %d automations of its settings removed", removed);
 		memset(&seq_patternSet, 0, sizeof seq_patternSet);
 	}
-	CHECK(activeParameters[PAR_FILTER_TYPE_1 + SLOT] == FILTER_OFF - 1 && activeParameters[PAR_DRIVE1 + SLOT] == initKit[8 + PAR_DRIVE1 + SLOT], "starts with the filter off and drive %d", activeParameters[PAR_DRIVE1 + SLOT]);
+	CHECK(activeParameters[PAR_FILTER_TYPE_1 + SLOT] == FILTER_NAIVE_2_POLE - 1 && activeParameters[PAR_FILTER_FREQ_1 + SLOT] == 127 && activeParameters[PAR_DRIVE1 + SLOT] == 63
+			&& activeParameters[role(WAVETABLE_ROLE_POSITION)] == 62, "starts with the filter LP2 open, drive 63 and position 62");
+	//the tests need notes that go on
+	setPar(PAR_VELOD1 + 2*SLOT, 127);
+	setPar(PAR_FILTER_TYPE_1 + SLOT, FILTER_OFF - 1);
 	//--- wavetable
 	for(int note = 24; note <= 108; note += 28)
 	{

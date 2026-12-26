@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.00b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.01b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -91,6 +91,7 @@ Every voice has two sends on the 3rd screen of its MIX page (press MIX again), a
 ### Synced delay
 The delay has a third type next to `Del` and `Pp` (ping-pong): `Syn` plays its echoes in time with the tempo, the LXR-02's own or an
 external clock. `tim` then chooses a note length, T = triplet, D = dotted: `32` `16T` `16` `8T` `16D` `8` `4T` `8D` `4`. It starts with `8D`, a dotted 1/8.
+The effect `del` starts with `Syn` when you choose it, also in new kits.
 
 - `ton` and `fbk` work as before, `rng` has no function and is hidden. The echo is mono, as with `Del`.
 - The delay holds 0.74 s. A note that is longer at a slow tempo is halved and so stays in time: `8D` below 61 bpm, `4` below 81 bpm.
@@ -146,7 +147,8 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 - **VA:** a virtual analog synth for basses: two oscillators from triangle over saw to pulse, sub, filter envelope and
   glide. Based on the virtual analog models of Plaits; starts with the `LP2` filter
 
-A voice keeps its output when its engine changes.
+When its engine changes, a voice keeps its output and sends, and the envelope, filter and main settings that you have changed. The rest starts with the
+engine's standard settings, listed in [docs/ENGINE_DEFAULTS.md](docs/ENGINE_DEFAULTS.md).
 
 The original drum engine now also works as a bass: a note that starts while the one before still sounds no longer clicks.
 
@@ -167,7 +169,7 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 - **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
   changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.
 - **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.
-- **As on any voice:** filter, amp envelope, drive, LFO, velocity, sends, performance effects. `coa` 60 is the original speed; tuning and step notes
+- **As on any voice:** filter, amp envelope, drive, LFO, velocity, sends, performance effects. `coa` 0 is the original speed; tuning and step notes
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).

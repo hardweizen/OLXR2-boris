@@ -880,9 +880,15 @@ uint16_t menu_paramDtype(const uint16_t par)
 #define NO_DELAY_TIME	0xFF
 #define DELAY_TIME_INIT	62
 static uint8_t menu_oldDelayTime = NO_DELAY_TIME;
+//the effect "delay" starts synced when it is chosen the first time in a kit; leaving it without a change
+//brings back the time, which is a setting of the other effects, too
+static uint8_t menu_keepDelayType = 0;
+static uint8_t menu_startedDelayType = DELAY_SYNC;	//the type it had before, DELAY_SYNC: not started here
 void menu_forgetDelayTime(void)
 {
 	menu_oldDelayTime = NO_DELAY_TIME;
+	menu_keepDelayType = 0;
+	menu_startedDelayType = DELAY_SYNC;
 }
 static void menu_setDelayType(const uint8_t oldType, const uint8_t type)
 {
@@ -904,6 +910,28 @@ static void menu_setDelayType(const uint8_t oldType, const uint8_t type)
 	frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, type);
 	if(enter)
 		frontPanel_sendData(CC_2, PAR_FX_P1-128, activeParameters[PAR_FX_P1]);
+}
+static void menu_setFxType(const uint8_t oldType, const uint8_t type)
+{
+	const uint8_t delayType = activeParameters[PAR_FX_DELAY_TYPE];
+	if(oldType != FX_DELAY && type == FX_DELAY && !menu_keepDelayType && delayType != DELAY_SYNC)
+	{
+		menu_startedDelayType = delayType;
+		activeParameters[PAR_FX_DELAY_TYPE] = DELAY_SYNC;
+		menu_setDelayType(delayType, DELAY_SYNC);
+	}
+	frontPanel_sendData(CC_2, PAR_FX_TYPE-128, type);
+	if(oldType == FX_DELAY && type != FX_DELAY)
+	{
+		if(menu_startedDelayType != DELAY_SYNC && delayType == DELAY_SYNC && activeParameters[PAR_FX_P1] == Delay_timeOfNote(DELAY_NOTE_DEFAULT))
+		{
+			activeParameters[PAR_FX_DELAY_TYPE] = menu_startedDelayType;
+			menu_setDelayType(DELAY_SYNC, menu_startedDelayType);
+		}
+		else
+			menu_keepDelayType = 1;
+		menu_startedDelayType = DELAY_SYNC;
+	}
 }
 
 //coarse tuning of a slot that plays in the kit's scale: the note that sounds with the default step
@@ -4369,6 +4397,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 	//send parameter change to uart tx
 	if(paramNr == PAR_FX_DELAY_TYPE)
 		menu_setDelayType(oldValue, *paramValue);
+	else if(paramNr == PAR_FX_TYPE)
+		menu_setFxType(oldValue, *paramValue);
 	else if(paramNr < 128) // => Sound Parameter
 		frontPanel_sendData(MIDI_CC,(uint8_t)paramNr,*paramValue);
 	else if(paramNr > 127 && (paramNr < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
@@ -5693,6 +5723,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 
 	//update parameter value to the new value
 	const uint8_t oldDelayType = activeParameters[PAR_FX_DELAY_TYPE];
+	const uint8_t oldFxType = activeParameters[PAR_FX_TYPE];
 	//mainParameters[paramNr] = dtypeValue;
 	if(paramNr >= END_OF_SOUND_PARAMETERS)
 	{
@@ -5813,6 +5844,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		//(not while a step is held: that change is only temporary)
 		if(paramNr == PAR_FX_DELAY_TYPE && buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED)
 			menu_setDelayType(oldDelayType, activeParameters[paramNr]);
+		else if(paramNr == PAR_FX_TYPE && buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED)
+			menu_setFxType(oldFxType, activeParameters[paramNr]);
 		else if(paramNr<128) // => Sound Parameter below 128
 			frontPanel_sendData(MIDI_CC,(uint8_t)paramNr,dtypeValue);
 		else if(paramNr>=128 && (paramNr < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127

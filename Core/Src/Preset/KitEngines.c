@@ -242,30 +242,42 @@ void kitEngines_stockLfoTargets(uint8_t* params)
 //---------------------------------------------------
 //Modal: Drum 1's page without the oscillator waveform and PWM (no oscillator is played)
 static const uint8_t kitEngines_modalHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1 };
+//particle, VA, stream and wavetable: also without the transient (Shard_hasTransient)
+static const uint8_t kitEngines_noClickHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1, PAR_TRANS1_WAVE, PAR_TRANS1_VOL, PAR_TRANS1_FREQ };
 //filter open. The string has its own envelope: amp envelope open. The others run until the amp
 //envelope closes
 static const uint8_t kitEngines_stringInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
-static const uint8_t kitEngines_particleInit[][2] = { { PAR_COARSE1, 72 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
-		{ PAR_VOL_SLOPE1, 64 }, { PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
+//particle, VA, stream and wavetable: all common parameters. The lists are in docs/ENGINE_DEFAULTS.md
+#define FULL_INIT(coarse, decay, slope, filterType, filterFreq, lfoFreq, lfoSync, lfoWave, drive) \
+		{ PAR_COARSE1, coarse }, { PAR_FINE1, 63 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, decay }, { PAR_VOL_SLOPE1, slope }, \
+		{ PAR_VELO_MOD_AMT_1, 0 }, { PAR_VOLUME_MOD_ON_OFF1, 1 }, { PAR_TRANS1_VOL, 0 }, \
+		{ PAR_FILTER_FREQ_1, filterFreq }, { PAR_RESO_1, 0 }, { PAR_FILTER_TYPE_1, (filterType)-1 }, { PAR_FILTER_DRIVE_1, 0 }, \
+		{ PAR_FREQ_LFO1, lfoFreq }, { PAR_SYNC_LFO1, lfoSync }, { PAR_AMOUNT_LFO1, 0 }, { PAR_WAVE_LFO1, lfoWave }, \
+		{ PAR_RETRIGGER_LFO1, 0 }, { PAR_OFFSET_LFO1, 0 }, \
+		{ PAR_VOL1, 127 }, { PAR_PAN1, 63 }, { PAR_VOICE_DECIMATION1, 127 }, { PAR_DRIVE1, drive }
+//places in the menus of the LFO (lfoWaveNames, syncRateNames)
+#define LFO_WAVE_TRI	1
+#define LFO_WAVE_RND	5
+#define LFO_SYNC_OFF	0
+#define LFO_SYNC_16		10
+#define SYNTH_INIT(coarse, filterFreq)	FULL_INIT(coarse, 41, 12, FILTER_NAIVE_2_POLE, filterFreq, 20, LFO_SYNC_OFF, LFO_WAVE_TRI, 63)
+static const uint8_t kitEngines_particleInit[][2] = { SYNTH_INIT(72, 127) };
+//half closed: its filter envelope opens it
+static const uint8_t kitEngines_vaInit[][2] = { SYNTH_INIT(36, 75) };
+static const uint8_t kitEngines_wavetableInit[][2] = { SYNTH_INIT(60, 127) };
+//a file as it was recorded, to its end: no filter, no drive
+static const uint8_t kitEngines_streamInit[][2] = { FULL_INIT(SHARD_SAMPLE_NOTE, 127, 46, FILTER_OFF, 127, 0, LFO_SYNC_16, LFO_WAVE_RND, 0) };
 static const uint8_t kitEngines_sineInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 14 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
-//a bass: low-pass LP2, half closed
-static const uint8_t kitEngines_vaInit[][2] = { { PAR_COARSE1, 36 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
-		{ PAR_FILTER_TYPE_1, FILTER_NAIVE_2_POLE-1 }, { PAR_FILTER_FREQ_1, 45 }, { PAR_RESO_1, 50 }, { PAR_TRANS1_VOL, 0 } };
 //Midi: no parameter without a function in the lists of modulation targets
 static const uint8_t kitEngines_midiHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_VOLUME_MOD_ON_OFF1 };
 static const uint8_t kitEngines_midiInit[][2] = { { PAR_COARSE1, 60 }, { PAR_VOL1, 127 }, { PAR_PAN1, 63 }, { PAR_VELOD1, MIDI_GATE_INIT },
 		{ PAR_VELOA1, MIDI_CC_ATTACK_INIT }, { PAR_VOL_SLOPE1, MIDI_CC_INIT }, { PAR_FINE1, MIDI_CC_INIT }, { PAR_PWM_1, MIDI_CC_INIT },
 		{ PAR_DRIVE1, 0 }, { PAR_VOICE_DECIMATION1, 127 }, { PAR_TRANS1_WAVE, MIDI_CC_INIT }, { PAR_FILTER_TYPE_1, MIDI_CC_INIT }, { PAR_TRANS1_VOL, MIDI_CC_INIT }, { PAR_TRANS1_FREQ, MIDI_CC_INIT },
 		{ PAR_FILTER_FREQ_1, MIDI_CC_CUTOFF_INIT }, { PAR_RESO_1, MIDI_CC_RESO_INIT }, { PAR_FILTER_DRIVE_1, MIDI_CC_MOD_INIT } };
-//a file as it was recorded, to its end: no filter, stream also without drive
-#define SAMPLE_INIT { PAR_COARSE1, SHARD_SAMPLE_NOTE }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 }, { PAR_FILTER_TYPE_1, FILTER_OFF-1 }, \
-		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 }
-static const uint8_t kitEngines_wavetableInit[][2] = { SAMPLE_INIT };
-static const uint8_t kitEngines_streamInit[][2] = { SAMPLE_INIT, { PAR_DRIVE1, 0 } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
@@ -300,8 +312,9 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.roleText = { TEXT_EMPTY, TEXT_PARTICLE_RESO, TEXT_PARTICLE_SPREAD, TEXT_PARTICLE_DENSITY,
 				TEXT_EMPTY, TEXT_EMPTY, TEXT_EMPTY },
 		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
-		.roleInit = { 0, 64, 40, 64, 0, 0, 0 },
-		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		.roleInit = { 0, 127, 127, 0, 0, 0, 0 },
+		.numHidden = sizeof(kitEngines_noClickHidden), .hidden = kitEngines_noClickHidden,
+		.quantize = 1, .lfoTarget = PAR_FILTER_FREQ_1,
 		ENGINE_INIT(kitEngines_particleInit),
 	},
 	{ .name = "", .shortName = "", .stockSlot = 0 },	//ENGINE_REMOVED, never used
@@ -331,8 +344,9 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.roleText = { TEXT_VA_DETUNE, TEXT_VA_ENV_DECAY, TEXT_VA_ENV_AMOUNT, TEXT_VA_GLIDE, TEXT_VA_SHAPE,
 				TEXT_VA_WIDTH, TEXT_VA_SUB },
 		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
-		.roleInit = { 0, 55, 50, 0, 64, 0, 50 },	//saw and sub
-		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		.roleInit = { 0, 63, 63, 0, 64, 0, 50 },	//saw and sub
+		.numHidden = sizeof(kitEngines_noClickHidden), .hidden = kitEngines_noClickHidden,
+		.quantize = 1, .lfoTarget = PAR_FILTER_FREQ_1,
 		ENGINE_INIT(kitEngines_vaInit),
 	},
 	{ .name = "", .shortName = "", .stockSlot = 0 },	//ENGINE_RESERVED, never used
@@ -351,8 +365,9 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		//-, file, loop, trigger, start, length, folder (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
 		.roleText = { TEXT_EMPTY, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_SAMPLE_START, TEXT_SAMPLE_LENGTH, TEXT_EMPTY },
 		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_ON_OFF, DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LENGTH<<8), DTYPE_0B127 },
-		.roleInit = { 0, 0, 0, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
-		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		.roleInit = { 0, 1, 0, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
+		.numHidden = sizeof(kitEngines_noClickHidden), .hidden = kitEngines_noClickHidden,
+		.lfoTarget = PAR_FMAMNT1,	//start
 		ENGINE_INIT(kitEngines_streamInit),
 	},
 	{
@@ -360,8 +375,9 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		//-, file, sub octave, position, wave of the sub octave, length of the window (WAVETABLE_ROLE_...); its pages: wavetableOscPage, streamPages (menuPages.h)
 		.roleText = { TEXT_EMPTY, TEXT_WAVETABLE_NUMBER, TEXT_WAVETABLE_SUB, TEXT_WAVETABLE_POSITION, TEXT_WAVETABLE_SHAPE, TEXT_WAVETABLE_LENGTH, TEXT_EMPTY },
 		.roleDtype = { DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_NUMBER<<8), DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_SHAPE<<8), DTYPE_MENU | (MENU_WAVETABLE_LENGTH<<8), DTYPE_0B127 },
-		.roleInit = { 0, 0, 0, 0, 0, 3, 0 },	//window: 2048 samples
-		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		.roleInit = { 0, 0, 0, 62, 0, 3, 0 },	//window: 2048 samples
+		.numHidden = sizeof(kitEngines_noClickHidden), .hidden = kitEngines_noClickHidden,
+		.quantize = 1, .lfoTarget = PAR_PITCH_SLOPE1,	//position
 		ENGINE_INIT(kitEngines_wavetableInit),
 	},
 };
@@ -654,44 +670,92 @@ static void kitEngines_sendSlot(const uint8_t slot, const uint8_t* list)
 	menu_repaint();
 }
 //---------------------------------------------------
+//What stays with another engine if it was changed: the envelope and the filter as a whole, each setting of
+//the mix page by itself. (The output and the settings outside of this list always stay.)
+enum { KEEP_NOT, KEEP_ENVELOPE, KEEP_FILTER, KEEP_MIX };
+static uint8_t kitEngines_keepGroup(const uint8_t slot, const uint8_t par)
+{
+	if(par == PAR_VELOA1 + 2*slot || par == PAR_VELOD1 + 2*slot || par == PAR_VOL_SLOPE1 + slot)
+		return KEEP_ENVELOPE;
+	if(par == PAR_FILTER_FREQ_1 + slot || par == PAR_RESO_1 + slot || par == PAR_FILTER_TYPE_1 + slot || par == PAR_FILTER_DRIVE_1 + slot)
+		return KEEP_FILTER;
+	if(par == PAR_VOL1 + slot || par == kitEngines_mapParam(PAR_PAN1, 0, slot) || par == PAR_VOICE_DECIMATION1 + slot || par == PAR_DRIVE1 + slot)
+		return KEEP_MIX;
+	return KEEP_NOT;
+}
+//---------------------------------------------------
+//default of parameter i of a slot (list: kitEngines_slotParams) with an engine; stockList: that of the engine's page slot
+static uint8_t kitEngines_slotInitValue(const KitEngineInfo* info, const uint8_t* stockList, const uint8_t i)
+{
+	if(info->stockSlot == ENGINE_NO_STOCK_SLOT && i >= NUM_SLOT_PARAMS - NUM_SLOT_ROLES)
+		return info->roleInit[i - (NUM_SLOT_PARAMS - NUM_SLOT_ROLES)];
+	return kitEngines_engineInitValue(info, stockList[i]);
+}
+//---------------------------------------------------
 void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 {
 	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine) || kitEngines[slot] == engine)
 		return;
 
+	//which settings aren't the old engine's defaults (or those of the init kit)
+	uint8_t list[NUM_SLOT_PARAMS], stockList[NUM_SLOT_PARAMS];
+	uint8_t changed[NUM_SLOT_PARAMS] = { 0 };
+	uint8_t groupChanged[KEEP_MIX] = { 0 };
+	const uint8_t oldEngine = kitEngines[slot];
+	const uint8_t oldStockSlot = kitEngines_pageSlot(oldEngine);
+	kitEngines_slotParams(slot, list);
+	kitEngines_slotParams(oldStockSlot, stockList);
+	for(uint8_t i=0;i<NUM_SLOT_PARAMS;i++)
+	{
+		const uint8_t value = activeParameters[list[i]];
+		const uint8_t group = kitEngines_keepGroup(slot, list[i]);
+		changed[i] = value != kitEngines_slotInitValue(&kitEngines_info[oldEngine], stockList, i)
+				&& !(oldEngine == slot_stockEngine(slot) && value == kitEngines_initValue(list[i]));
+		if(changed[i] && group != KEEP_NOT && group != KEEP_MIX)
+			groupChanged[group] = 1;
+	}
+	//decay B of the hi-hat is a part of the envelope
+	if(slot == NUM_VOICE_SLOTS-1 && activeParameters[PAR_VELOD6_OPEN] != kitEngines_engineInitValue(&kitEngines_info[oldEngine],
+			oldStockSlot == slot ? PAR_VELOD6_OPEN : PAR_VELOD1 + 2*oldStockSlot))
+		groupChanged[KEEP_ENVELOPE] = 1;
+	//midi: they are CCs there
+	if(oldEngine == ENGINE_MIDI || engine == ENGINE_MIDI)
+		groupChanged[KEEP_ENVELOPE] = groupChanged[KEEP_FILTER] = 0;
+
 	kitEngines[slot] = engine;
 	slot_setEngine(slot, engine);
 	menu_updateVoicePages();
 
-	//every sound parameter of the slot starts from the new engine's defaults:
+	//the other sound parameters of the slot start from the new engine's defaults:
 	//the values of the engine's stock (or template) slot in the init kit, the role
 	//parameters of an engine without stock slot from its description
-	uint8_t list[NUM_SLOT_PARAMS], stockList[NUM_SLOT_PARAMS];
 	const uint8_t stockSlot = kitEngines_pageSlot(engine);
 	const KitEngineInfo* info = &kitEngines_info[engine];
-	kitEngines_slotParams(slot, list);
 	kitEngines_slotParams(stockSlot, stockList);
 	for(uint8_t i=0;i<NUM_SLOT_PARAMS;i++)
 	{
-		const uint8_t role = (uint8_t)(i - (NUM_SLOT_PARAMS - NUM_SLOT_ROLES));
 		//the output is where the voice goes, not how the engine sounds: it stays
 		if(list[i] == PAR_AUDIO_OUT1 + slot)
 			continue;
-		if(info->stockSlot == ENGINE_NO_STOCK_SLOT && i >= NUM_SLOT_PARAMS - NUM_SLOT_ROLES)
-			activeParameters[list[i]] = info->roleInit[role];
-		else
-			activeParameters[list[i]] = kitEngines_engineInitValue(info, stockList[i]);
+		const uint8_t group = kitEngines_keepGroup(slot, list[i]);
+		if(group == KEEP_MIX ? changed[i] : groupChanged[group])
+			continue;
+		activeParameters[list[i]] = kitEngines_slotInitValue(info, stockList, i);
 	}
-	if(slot == NUM_VOICE_SLOTS-1)
+	if(slot == NUM_VOICE_SLOTS-1 && !groupChanged[KEEP_ENVELOPE])
 	{
 		//decay B: the hi-hat's own, otherwise the same as decay A
 		activeParameters[PAR_VELOD6_OPEN] = kitEngines_engineInitValue(info, stockSlot == slot ? PAR_VELOD6_OPEN : PAR_VELOD1 + 2*stockSlot);
 	}
 
-	//the slot's own LFO and velocity modulation start off (copied targets would
-	//point at the stock slot's voice); the LFO's voice is the slot itself
+	activeParameters[PAR_QUANT1+slot] = info->quantize;
+	masterFx_set(MFX_QUANT1 + slot, info->quantize);
+
+	//the slot's own velocity modulation starts off, the LFO on the engine's target, if it has one (copied
+	//targets would point at the stock slot's voice); the LFO's voice is the slot itself
 	activeParameters[PAR_VOICE_LFO1+slot] = slot+1;
-	kitEngines_setTarget(PAR_TARGET_LFO1+slot, CC_LFO_TARGET, slot, 0);
+	kitEngines_setTarget(PAR_TARGET_LFO1+slot, CC_LFO_TARGET, slot,
+			info->lfoTarget ? paramToModTarget[kitEngines_mapParam(info->lfoTarget, info->templateSlot, slot)] : 0);
 	kitEngines_setTarget(PAR_VEL_DEST_1+slot, CC_VELO_TARGET, slot, 0);
 
 	kitEngines_turnOffRoleModulation(slot);

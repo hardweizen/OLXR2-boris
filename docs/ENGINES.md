@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 13 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle, sine, fm, VA, stream (samples from the SD card), wavetable (your own, from the flash) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
+Each of the 6 voice slots can run any of the 13 engines, in the order of the engine menu: drum, snare, cymbal, hi-hat, stream (samples from the SD card),
+VA, sine, fm, modal, string, particle, wavetable (your own, from the flash) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -19,9 +19,10 @@ B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (st
 engine trx-bd, 66-71 are reserved; both do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
-When a slot changes its engine, all its sound parameters (including volume, pan and LFO)
-start from the new engine's defaults (the init kit), only its output stays. Its own LFO and velocity targets are turned
-off, and modulation and step automation of its engine specific settings are turned off.
+When a slot changes its engine, its output and sends stay, and the envelope, filter and mix settings (volume, pan, sample rate, drive) that
+differ from the old engine's standard: the envelope and the filter as a whole, the mix settings one by one. All other sound parameters start from the
+new engine's standard settings, listed in [ENGINE_DEFAULTS.md](ENGINE_DEFAULTS.md). To and from midi, envelope and filter don't stay, as they are CCs there.
+Its velocity target is turned off, its LFO gets the engine's target, and modulation and step automation of its engine specific settings are turned off.
 
 The menu pages, value ranges and modulation target names of a slot follow its engine.
 
@@ -49,7 +50,7 @@ The menu pages are Drum 1's without oscillator waveform and PWM.
 Two engines from [SHARD-02](https://github.com/olloylv/shard-lxr02); string and particle come from
 Plaits by Mutable Instruments. As with modal, they replace the oscillator, and the rest of the voice
 (filter, amp envelope, drive, transient, LFO, velocity, pan, output) works as usual. They start with an open
-filter; string also with an open amp envelope, as it decays by itself.
+filter; string also with an open amp envelope, as it decays by itself. Particle has no transient.
 
 **String**: a plucked string (Karplus-Strong). Velocity makes it brighter and longer.
 
@@ -114,7 +115,7 @@ automation and modulation of its settings then change other settings.
 A virtual analog synth, made for basses. The sound source is the oscillator and sub of the virtual analog models of
 [Mutable Instruments Plaits](https://github.com/pichenettes/eurorack); the second oscillator, filter envelope and
 glide are added here, and the voice's own filter takes the place of Plaits'. It starts as a saw with sub and the filter
-type `LP2`; every other filter type works as well.
+type `LP2` at `frq` 75; every other filter type works as well. The filter envelope opens the filter above its cutoff, so with `frq` at the top it isn't heard. There is no transient.
 
 | Role | Name | Setting |
 |---|---|---|
@@ -133,7 +134,7 @@ reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 ## Stream
 
 Plays a WAV or AIFF file from the folder `streams` of the SD card in place of the oscillator. The rest of the voice works as usual, in stereo for a stereo file.
-It starts with the filter off, no drive and an amp envelope that doesn't fall (`dec` 127), so a file plays to its end.
+It starts with the filter off, no drive and an amp envelope that doesn't fall (`dec` 127), so a file plays to its end. There is no transient.
 
 | Role | Name | Setting |
 |---|---|---|
@@ -179,7 +180,7 @@ where it was. Loading and saving take turns with the stream. The autosave waits 
 
 ## Wavetable
 
-Plays a file from the flash of the LXR as a wavetable. Every slot can have the engine. It starts with the filter off and `dec` 127, and with the usual drive.
+Plays a file from the flash of the LXR as a wavetable. Every slot can have the engine. It starts with an open `LP2` filter, a short envelope and the usual drive. There is no transient.
 
 | Role | Name | Setting |
 |---|---|---|

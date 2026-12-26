@@ -386,7 +386,7 @@ static int decayTest(void)
 	printf("  slot 6 decay A %d, B %d, B cut by A %d", lenA, lenB, lenCut);
 	int tolerance = 0;
 #ifdef HAVE_ENGINE_VA
-	if(c.engine == ENGINE_VA) tolerance = 6;	//its waves run on: the end of the tail depends on their phase
+	if(c.engine == ENGINE_VA || c.engine == ENGINE_PARTICLE) tolerance = 6;	//waves and grains run on: the end of the tail depends on their phase
 #endif
 	return !(lenB > lenA && lenCut <= lenA + tolerance);
 }
@@ -1005,6 +1005,62 @@ static int engineOutputTest(void)
 	printf("output stays with another engine: %s\n", fail ? "FAILED" : "ok");
 	return fail;
 }
+//what stays with another engine: the changed envelope, filter and mix settings
+static int engineKeepTest(void)
+{
+	int fail = 0;
+#ifdef HAVE_ENGINE_VA
+	paramToModTargetInit();
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		const uint8_t pan = (uint8_t)kitEngines_mapParam(PAR_PAN1, 0, slot);
+#define P(par) activeParameters[par]
+		//nothing changed: the standard settings, also after a detour
+		for(int detour = 0; detour < 2; detour++)
+		{
+			loadKit(0);
+			kitEngines_setStock(kitEngines);
+			kitEngines_apply();
+			for(uint16_t i = 1; i < INIT_KIT_SIZE - 8; i++) P(i) = initKit[8 + i];
+			if(detour) for(uint8_t e = 0; e < NUM_ENGINES; e++) if(slot_isEngine(e) && e != ENGINE_VA) kitEngines_assign(slot, e);
+			kitEngines_assign(slot, ENGINE_VA);
+			const int bad = P(PAR_COARSE1 + 2*slot) != 36 || P(PAR_VELOD1 + 2*slot) != 41 || P(PAR_VOL_SLOPE1 + slot) != 12 || P(PAR_FILTER_FREQ_1 + slot) != 75
+					|| P(PAR_FILTER_TYPE_1 + slot) != FILTER_NAIVE_2_POLE - 1 || P(pan) != 63 || P(PAR_DRIVE1 + slot) != 63 || P(PAR_FREQ_LFO1 + slot) != 20
+					|| !P(PAR_QUANT1 + slot) || modTargets[P(PAR_TARGET_LFO1 + slot)].param != PAR_FILTER_FREQ_1 + slot || P(PAR_VOICE_LFO1 + slot) != slot + 1
+					|| (slot == 5 && P(PAR_VELOD6_OPEN) != 41);
+			if(bad) printf("  slot %u, detour %d: not the standard settings\n", slot + 1, detour);
+			fail |= bad;
+		}
+		//the envelope: as a whole. The mix page: one by one. The filter is still the engine's
+		P(PAR_VELOD1 + 2*slot) = 99; P(pan) = 20;
+		const uint8_t slope = P(PAR_VOL_SLOPE1 + slot), attack = P(PAR_VELOA1 + 2*slot);
+		static const uint8_t engines[] = { ENGINE_STREAM, ENGINE_WAVETABLE, ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT, ENGINE_MODAL, ENGINE_STRING, ENGINE_PARTICLE, ENGINE_SINE, ENGINE_FM, ENGINE_STREAM };
+		for(unsigned e = 0; e < sizeof(engines); e++)
+		{
+			kitEngines_assign(slot, engines[e]);
+			fail |= P(PAR_VELOD1 + 2*slot) != 99 || P(PAR_VOL_SLOPE1 + slot) != slope || P(PAR_VELOA1 + 2*slot) != attack || P(pan) != 20;
+			if(engines[e] == ENGINE_STREAM)
+				fail |= P(PAR_FILTER_TYPE_1 + slot) != FILTER_OFF - 1 || P(PAR_DRIVE1 + slot) != 0 || P(PAR_SYNC_LFO1 + slot) != 10 || P(PAR_WAVE_LFO1 + slot) != 5
+						|| P(PAR_QUANT1 + slot) || modTargets[P(PAR_TARGET_LFO1 + slot)].param != slot_rolePar[slot][4];
+			if(engines[e] == ENGINE_WAVETABLE)
+				fail |= modTargets[P(PAR_TARGET_LFO1 + slot)].param != slot_rolePar[slot][3] || P(slot_rolePar[slot][3]) != 62;
+		}
+		//the filter
+		P(PAR_RESO_1 + slot) = 77; P(PAR_FILTER_TYPE_1 + slot) = FILTER_BP - 1; P(PAR_FILTER_FREQ_1 + slot) = 50;
+		for(unsigned e = 1; e < sizeof(engines); e++)
+		{
+			kitEngines_assign(slot, engines[e]);
+			fail |= P(PAR_RESO_1 + slot) != 77 || P(PAR_FILTER_TYPE_1 + slot) != FILTER_BP - 1 || P(PAR_FILTER_FREQ_1 + slot) != 50 || voiceSlots[slot].u.c.filterType != FILTER_BP;
+		}
+		//midi: CCs, no envelope
+		kitEngines_assign(slot, ENGINE_MIDI);
+		fail |= P(PAR_VELOD1 + 2*slot) == 99 || P(PAR_FILTER_FREQ_1 + slot) == 50 || P(pan) != 20;
+#undef P
+	}
+	printf("envelope, filter and mix stay with another engine: %s\n", fail ? "FAILED" : "ok");
+#endif
+	return fail;
+}
 //every setting at its limits, all pitches: finite, within 16 bit, and the drum's level at most
 static int sineFmTest(void)
 {
@@ -1409,6 +1465,7 @@ static int engineTest(void)
 	fail |= shardTest();
 	fail |= trxBdKitTest();
 	fail |= engineOutputTest();
+	fail |= engineKeepTest();
 	fail |= sineFmTest();
 #ifdef HAVE_ENGINE_VA
 	fail |= vaTest();
