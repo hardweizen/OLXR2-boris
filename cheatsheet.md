@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.01b
+# Cheat sheet: OLXR2+boris 1.05b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -30,7 +30,8 @@ Click the encoder on any setting to see its full name and unit.
 | reach the SD card from the computer without taking it out | connect USB, SHIFT + CONFIG, press again until `SD card to USB?` appears, click: [SD card on the computer](#sd-card-on-the-computer) |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
-| play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-9-16) |
+| play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-8-16) |
+| play a break: no kick, the other tracks swap their rhythms | PERF, then hold step 8: [`Swap`](#performance-effects-perf-hold-step-8-16) |
 | get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
@@ -72,10 +73,11 @@ Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ
 
 Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 
-## Performance effects (PERF, hold step 9-16)
+## Performance effects (PERF, hold step 8-16)
 
 | Step | Name | While held |
 |---|---|---|
+| 8 | `Swap` | track 1 (the kick) pauses, tracks 2-7 play each other's rhythms. A new mix with each press |
 | 9 | `Loop 4` | repeats a 1/4 |
 | 10 | `Loop 8` | repeats a 1/8 |
 | 11 | `Loop 16` | repeats a step |
@@ -87,6 +89,10 @@ Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 
 Let go and everything is as before; the pattern goes on underneath a loop. Effects can be combined; of the loops and of the two
 filters one plays at a time, the last one pressed. Nothing is saved.
+
+`Swap` starts and ends with a 1/16. Velocity, probability, condition, flam, length and speed move with the rhythm; every sound keeps its own notes
+and plays the one of its last own step. Empty and muted tracks stay out, with fewer than two others only the kick pauses. Without the kick there is no
+ducking. Rolls still play their own track, also the kick.
 
 ## Conditions (step menu, first screen)
 
@@ -375,7 +381,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + voice | mute, unmute |
 | PERF, then voice | mute, unmute |
 | PERF, then hold step 1-7 | roll |
-| PERF, then hold step 9-16 | [performance effect](#performance-effects-perf-hold-step-9-16) |
+| PERF, then hold step 8-16 | [performance effect](#performance-effects-perf-hold-step-8-16) |
 | SHIFT + knob | bigger steps |
 
 ## What is saved where?

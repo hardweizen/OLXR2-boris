@@ -143,6 +143,7 @@ static struct
 	uint8_t what;
 	uint8_t vol;
 	uint8_t note;
+	uint8_t voice;		//of the last hit: which one the track played (PERF_SWAP)
 	uint16_t delay;		//of the last hit: its end comes as much later
 }seq_waiting[NUM_TRACKS];
 static uint8_t seq_lastTickPlayed[NUM_TRACKS];	/**< of the track's step, 0-23 */
@@ -651,12 +652,95 @@ static uint8_t seq_playedPass(const uint8_t track, const int8_t offset)
 	return pass % STEP_NUM_PASSES;
 }
 static uint8_t seq_stepIsOnNow(uint8_t track, uint8_t step);
+//------------------------------------------------------------------------------
+//Performance effect "swap": the tracks 2-7 play each other's rhythms (steps, velocity, probability, condition, flam, length, speed),
+//track 1, the kick, pauses. Every voice keeps its own melody: it plays the note its own track is at. Muted and empty
+//tracks stay out. Starts and ends with a grid step
+#define SEQ_KICK		0
+#define SEQ_NO_VOICE	0xff
+static uint8_t seq_swapWanted;				//the button is held
+static uint8_t seq_swapOn;					//in this grid step
+static uint8_t seq_swapPattern;				//the pattern it was thrown for
+static uint8_t seq_swapVoice[NUM_TRACKS];	//the voice each track plays
+static uint8_t seq_swapNote[NUM_TRACKS];	//of the last own step of each track that played
+static uint8_t seq_swapKick;				//the kick of the next grid step would have come early, but the button was still held
+
+//a new mix: no track stays on its own voice, and it isn't the one before if there is another
+static void seq_throwSwap(void)
+{
+	uint8_t tracks[NUM_TRACKS];
+	uint8_t num = 0;
+	for(uint8_t t=SEQ_KICK+1;t<NUM_TRACKS;t++)
+	{
+		if(seq_mutedTracks & (1<<t))
+			continue;
+		const uint8_t length = seq_trackLength(seq_activePattern, t);
+		for(uint8_t step=0;step<length;step++)
+		{
+			if(seq_intIsMainStepActive(t, step, seq_activePattern))
+			{
+				tracks[num++] = t;
+				break;
+			}
+		}
+	}
+	uint8_t old[NUM_TRACKS];
+	memcpy(old, seq_swapVoice, NUM_TRACKS);
+	for(uint8_t tries=0;tries<8;tries++)
+	{
+		//one cycle through all of them (Sattolo)
+		uint8_t voices[NUM_TRACKS];
+		memcpy(voices, tracks, num);
+		for(uint8_t i=num;i>1;i--)
+		{
+			const uint8_t other = (uint8_t)(GetRngValue() % (i - 1u));
+			const uint8_t voice = voices[i-1];
+			voices[i-1] = voices[other];
+			voices[other] = voice;
+		}
+		for(uint8_t t=0;t<NUM_TRACKS;t++)
+			seq_swapVoice[t] = t;
+		for(uint8_t i=0;i<num;i++)
+			seq_swapVoice[tracks[i]] = voices[i];
+		if(num < 3 || memcmp(old, seq_swapVoice, NUM_TRACKS) != 0)
+			break;
+	}
+	seq_swapPattern = seq_activePattern;
+}
+//before every tick is played. gridStep: at the start of a grid step
+__attribute__((noinline)) static void seq_updateSwap(const uint8_t gridStep)
+{
+	const uint8_t held = seq_running && perfFx_isHeld(PERF_SWAP);
+	if(held && (!seq_swapWanted || seq_swapPattern != seq_activePattern))
+		seq_throwSwap();
+	seq_swapWanted = held;
+	if(gridStep || !seq_running)
+	{
+		seq_swapOn = held;
+		if(held || !seq_running)
+			seq_swapKick = 0;
+	}
+}
+//which voice a hit of a track plays. An early hit of the next step (STEP_NEXT) is already in the next grid step: the first
+//kick after the swap may come early
+static uint8_t seq_voiceOf(const uint8_t track, const StepPosition stepPos)
+{
+	if(!(stepPos == STEP_NEXT ? seq_swapWanted : seq_swapOn))
+		return track;
+	return track == SEQ_KICK ? SEQ_NO_VOICE : seq_swapVoice[track];
+}
+//is nothing heard of a track's steps?
+static uint8_t seq_isSilent(const uint8_t track)
+{
+	const uint8_t voice = seq_voiceOf(track, STEP_CURRENT);
+	return voice == SEQ_NO_VOICE || (seq_mutedTracks & (1<<voice));
+}
 //is there a hit in the window that starts back grid steps before start?
 static uint8_t seq_loopHasSteps(const uint32_t* start, const uint8_t back, const uint8_t size)
 {
 	for(uint8_t t=0;t<NUM_TRACKS;t++)
 	{
-		if(seq_mutedTracks & (1<<t))
+		if(seq_isSilent(t))
 			continue;
 		const uint8_t units = seq_getStepUnits(t);
 		const uint8_t length = seq_trackLength(seq_activePattern, t);
@@ -730,7 +814,8 @@ static void seq_updateLoop(const uint8_t idx)
 	seq_loop = wanted;
 }
 //------------------------------------------------------------------------------
-void seq_triggerVoice(uint8_t voiceNr, uint8_t vol, uint8_t note)
+//track: whose step it is. Its automation keeps its targets, also when it plays another voice (PERF_SWAP)
+static void seq_triggerFrom(const uint8_t track, uint8_t voiceNr, uint8_t vol, uint8_t note)
 {
 	uint8_t midiChan; // which midi channel to send a note on
 	uint8_t midiNote; // which midi note to send
@@ -738,13 +823,13 @@ void seq_triggerVoice(uint8_t voiceNr, uint8_t vol, uint8_t note)
 	if(voiceNr > 6) return;
 
 	//the step index is -1 while stopped (e.g. rolls): no step to take automation and velocity from
-	const int8_t step = seq_playedStep(voiceNr, 0);
+	const int8_t step = seq_playedStep(track, 0);
 
 #if USE_PATTERN_EDIT_BUFFER
 	seq_parseAutomationNodes(voiceNr, &patternBackupBuffer.seq_subStepPattern[voiceNr][seq_stepIndex[voiceNr]]);
 #else
 	if(step >= 0)
-		seq_parseAutomationNodes(voiceNr, &seq_patternSet.seq_subStepPattern[seq_activePattern][voiceNr][step]);
+		seq_parseAutomationNodes(track, &seq_patternSet.seq_subStepPattern[seq_activePattern][track][step]);
 #endif
 
 	//turn the trigger off before sending the next one
@@ -787,8 +872,12 @@ void seq_triggerVoice(uint8_t voiceNr, uint8_t vol, uint8_t note)
 #if USE_PATTERN_EDIT_BUFFER
 	seq_sendMidiNoteOn(midiChan, midiNote, patternBackupBuffer.seq_subStepPattern[voiceNr][seq_stepIndex[voiceNr]].volume&STEP_VOLUME_MASK);
 #else
-	seq_sendMidiNoteOn(midiChan, midiNote, step >= 0 ? seq_patternSet.seq_subStepPattern[seq_activePattern][voiceNr][step].volume&STEP_VOLUME_MASK : vol);
+	seq_sendMidiNoteOn(midiChan, midiNote, step >= 0 ? seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].volume&STEP_VOLUME_MASK : vol);
 #endif
+}
+void seq_triggerVoice(uint8_t voiceNr, uint8_t vol, uint8_t note)
+{
+	seq_triggerFrom(voiceNr, voiceNr, vol, note);
 }
 //------------------------------------------------------------------------------
 //has to be called AFTER the last pattern switch is finished, so the playing pattern is properly put into the temp buffer
@@ -1607,9 +1696,9 @@ static void seq_playWaitingOf(const uint8_t track, const uint8_t all)
 		return;
 	seq_waiting[track].what = SEQ_WAIT_NOTHING;
 	if(what == SEQ_WAIT_OFF)
-		voiceControl_noteOff(track);
+		voiceControl_noteOff(seq_waiting[track].voice);
 	else if(seq_running)
-		seq_triggerVoice(track, seq_waiting[track].vol, seq_waiting[track].note);
+		seq_triggerFrom(track, seq_waiting[track].voice, seq_waiting[track].vol, seq_waiting[track].note);
 }
 static void seq_playWaiting(const uint8_t all)
 {
@@ -1623,14 +1712,28 @@ static void seq_wait(const uint8_t track, const uint8_t what)
 }
 //plays a hit of a step, or lets it wait
 static uint8_t seq_hitNote(const uint8_t track, const uint8_t step, const StepPosition stepPos);
-static void seq_playHit(const uint8_t track, const uint8_t step, const StepPosition stepPos)
+//swap: the note a voice plays when another track's step triggers it, that of the last step of its own track. stepPos: of the hit
+static uint8_t seq_ownNote(const uint8_t voice, const StepPosition stepPos)
+{
+	//an early hit: the voice's own next step begins at the same time
+	if(stepPos == STEP_NEXT && seq_stepIndex[voice] >= 0 && seq_stepAt[voice] + seq_getStepUnits(voice) == SEQ_GRID)
+	{
+		const uint8_t next = (uint8_t)seq_playedStep(voice, 1);
+		if(seq_stepIsOn(voice, next, STEP_NEXT) && seq_stepPlays(voice, next, seq_rndValue[voice].next, 1))
+			return seq_hitNote(voice, next, STEP_NEXT);
+	}
+	return seq_swapNote[voice];
+}
+//voice: from seq_voiceOf
+static void seq_playHit(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t voice)
 {
 	const uint8_t vol = seq_hitVolume(track, step);
-	const uint8_t note = seq_hitNote(track, step, stepPos);
+	const uint8_t note = voice == track ? seq_hitNote(track, step, stepPos) : seq_ownNote(voice, stepPos);
+	seq_waiting[track].voice = voice;
 	seq_waiting[track].delay = seq_timingOf(track, stepPos)->delay;
 	if(seq_waiting[track].delay == 0)
 	{
-		seq_triggerVoice(track, vol, note);
+		seq_triggerFrom(track, voice, vol, note);
 		return;
 	}
 	seq_waiting[track].vol = vol;
@@ -1853,6 +1956,20 @@ static uint8_t seq_hitsAt(const uint8_t track, const uint8_t idx)
 		hits |= SEQ_HIT_PREV;
 	return hits;
 }
+//no hit in this tick: the note of the one before ends
+static void seq_endNote(const uint8_t track)
+{
+	if(!lastWasNoteOn[track])
+		return;
+	lastWasNoteOn[track] = 0;
+	const uint8_t voice = seq_waiting[track].voice;
+	if(midiVoice_isTrack(voice))	//these have a gate time
+		return;
+	if(seq_waiting[track].delay)
+		seq_wait(track, SEQ_WAIT_OFF);
+	else
+		voiceControl_noteOff(voice);
+}
 static void seq_playTrackTick(const uint8_t track, const uint8_t idx)
 {
 	//the step index is -1 until the first step (e.g. with external clock)
@@ -1878,7 +1995,19 @@ static void seq_playTrackTick(const uint8_t track, const uint8_t idx)
 		seq_chokeCurrent &= (uint8_t)~bit;
 		seq_chokeNext &= (uint8_t)~bit;
 	}
-	if(seq_mutedTracks & bit)
+	//swap: let go just before the beat, after the early kick was left out: now on the beat
+	if(track == SEQ_KICK && seq_swapKick && idx == 0)
+	{
+		seq_swapKick = 0;
+		if(!(seq_mutedTracks & bit) && seq_voiceOf(track, STEP_CURRENT) == track)
+		{
+			lastWasNoteOn[track] = 1;
+			seq_playHit(track, seq_playedStep(track, 0), STEP_CURRENT, track);
+			return;
+		}
+	}
+	//(swap: the voice may be another one, see below)
+	if((seq_mutedTracks & bit) && !seq_swapOn && !seq_swapWanted)
 		return;
 
 	uint8_t hits = seq_hitsAt(track, tick);
@@ -1907,20 +2036,19 @@ static void seq_playTrackTick(const uint8_t track, const uint8_t idx)
 	}
 	else
 	{
-		if(lastWasNoteOn[track])
-		{
-			lastWasNoteOn[track] = 0;
-			if(midiVoice_isTrack(track))	//these have a gate time
-				return;
-			if(seq_waiting[track].delay)
-				seq_wait(track, SEQ_WAIT_OFF);
-			else
-				voiceControl_noteOff(track);
-		}
+		seq_endNote(track);
+		return;
+	}
+	const uint8_t voice = seq_voiceOf(track, stepPos);
+	if(voice == SEQ_NO_VOICE || (seq_mutedTracks & (1<<voice)))
+	{
+		if(voice == SEQ_NO_VOICE && stepPos == STEP_NEXT && seq_stepAt[track] + seq_getStepUnits(track) == SEQ_GRID)
+			seq_swapKick = 1;
+		seq_endNote(track);
 		return;
 	}
 	lastWasNoteOn[track] = 1;
-	seq_playHit(track, seq_playedStep(track, offset), stepPos);
+	seq_playHit(track, seq_playedStep(track, offset), stepPos, voice);
 }
 //the next tick of a track is here: nothing waits any longer
 static void seq_endWaiting(const uint8_t track, const uint8_t idx)
@@ -2008,6 +2136,7 @@ __attribute__((noinline)) static void seq_finishFreeTracks(void)
 void seq_processFlam(uint8_t idx)
 {
 	seq_updateLoop(idx);
+	seq_updateSwap(0);
 	if(!seq_running)
 	{
 		seq_playWaiting(1);
@@ -2094,6 +2223,16 @@ __attribute__((noinline)) static uint16_t seq_nextMasterStep(void)
 	return (uint16_t)((seq_gridUnit(track) + SEQ_GRID) / SEQ_GRID);
 }
 //------------------------------------------------------------------------------
+//swap: the note of a track before its first step has played, that of its last one
+static uint8_t seq_lastNote(const uint8_t track)
+{
+	for(uint8_t step=seq_trackLength(seq_activePattern, track);step>0;step--)
+	{
+		if(seq_intIsMainStepActive(track, step - 1, seq_activePattern))
+			return seq_patternSet.seq_subStepPattern[seq_activePattern][track][step-1].note;
+	}
+	return SEQ_DEFAULT_NOTE;
+}
 //a track goes on to its next step
 __attribute__((noinline)) static void seq_advanceTrack(const uint8_t track)
 {
@@ -2116,7 +2255,10 @@ __attribute__((noinline)) static void seq_advanceTrack(const uint8_t track)
 			seq_wrapped |= (uint8_t)(1<<track);
 	}
 
-	if(seq_mutedTracks & (1<<track))
+	if(first)
+		seq_swapNote[track] = seq_lastNote(track);
+	//(swap: an unmuted voice may play its steps)
+	if((seq_mutedTracks & (1<<track)) && !seq_swapOn)
 		return;
 	const uint8_t played = seq_playedStep(track, 0);
 	const uint8_t programmed = seq_intIsMainStepActive(track,played,seq_activePattern);
@@ -2139,6 +2281,9 @@ __attribute__((noinline)) static void seq_advanceTrack(const uint8_t track)
 	seq_rndValue[track].prev = seq_rndValue[track].current;
 	seq_rndValue[track].current = seq_rndValue[track].next;
 	seq_rndValue[track].next = GetRngValue()% 100 + 1; //value between 0 and 100
+
+	if(seq_stepPlays(track, played, seq_rndValue[track].current, 0))
+		seq_swapNote[track] = seq_hitNote(track, played, STEP_CURRENT);
 }
 //------------------------------------------------------------------------------
 //a track at the start of a grid step
@@ -2310,6 +2455,7 @@ IN_ITCM_RAM void seq_nextStep()
 //	trigger_clockTick(1, 0);
 
 	seq_loopClock++;
+	seq_updateSwap(1);
 	seq_updateSpeeds();		//(of a new pattern)
 	seq_longest = seq_getLongestTrack();
 	for(uint8_t i=0;i<NUM_TRACKS;i++)
