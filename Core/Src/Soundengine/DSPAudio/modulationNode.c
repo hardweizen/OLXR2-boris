@@ -25,6 +25,7 @@
 #include "Soundengine/MIDI/MidiMessages.h"
 #include "Soundengine/MIDI/MidiParser.h"
 #include "frontPanelParser_ui.h"
+#include "buttonHandler.h"
 
 INDTCMZ ModulationNode velocityModulators[6];
 
@@ -87,6 +88,44 @@ void modNode_originalValueChanged(uint16_t idx)
 	}
 }
 //-----------------------------------------------------------------------
+static void modNode_setAutomation(uint16_t idx, uint8_t automation)
+{
+	uint8_t i;
+	for(i=0;i<6;i++)
+	{
+		if(velocityModulators[i].destination == idx)
+			velocityModulators[i].automation = automation;
+		if(voiceSlots[i].u.c.lfo.modTarget.destination == idx)
+			voiceSlots[i].u.c.lfo.modTarget.automation = automation;
+	}
+}
+//-----------------------------------------------------------------------
+void modNode_automate(uint16_t idx, uint8_t value)
+{
+	modNode_setAutomation(idx, (uint8_t)((value & 0x7f) + 1));
+}
+//-----------------------------------------------------------------------
+void modNode_endAutomation(uint16_t idx)
+{
+	modNode_setAutomation(idx, 0);
+}
+//-----------------------------------------------------------------------
+//The value the destination is modulated around: the step's, otherwise the knob's. While a step
+//button is held, activeParameters has the value of that step, which the other steps must not get
+static uint8_t modNode_centre(const ModulationNode* vm)
+{
+	if(vm->automation)
+		return vm->automation - 1;
+	if(buttonHandler_getArmedAutomationStep() != NO_STEP_SELECTED)
+	{
+		if(buttonHandler_resetLock1 && buttonHandler_originalParameter[0] == vm->destination)
+			return buttonHandler_originalValue[0];
+		if(buttonHandler_resetLock2 && buttonHandler_originalParameter[1] == vm->destination)
+			return buttonHandler_originalValue[1];
+	}
+	return activeParameters[vm->destination];
+}
+//-----------------------------------------------------------------------
 IN_ITCM_RAM void modNode_resetTargets()
 {
 	uint8_t i;
@@ -132,6 +171,7 @@ void modNode_setDestination(ModulationNode* vm, uint16_t dest)
 
 	//update dest param
 	vm->destination = dest;
+	vm->automation = 0;
 
 	//the DJ filter has no entry in parameterArray (and no original value to keep)
 	if(dest >= END_OF_SOUND_PARAMETERS)
@@ -191,7 +231,7 @@ void modNode_updateValue(ModulationNode* vm, float val)
 #if 1
 
 	MidiMsg msg;
-	float originalValue = activeParameters[vm->destination]/127.f;
+	float originalValue = modNode_centre(vm)/127.f;
 	//val is [0:1] make [-1:1] for bipolar modulation around original value
 	float newValue = originalValue + vm->amount * (val*2.f-1.f);
 	newValue = newValue < 0.f ? 0 : newValue > 1.f ? 1.f : newValue;
