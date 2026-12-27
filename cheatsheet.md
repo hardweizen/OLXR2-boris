@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.01b
+# Cheat sheet: OLXR2+boris 1.03b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -35,6 +35,7 @@ Click the encoder on any setting to see its full name and unit.
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
 On the voice pages, PERF, SHIFT + PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
+The settings go round: after the last one comes the first again, also backwards. Voice pages: round the screens of the same button. Lists (engines, kits, patterns) stop at their ends.
 
 ## FX sends (MIX page of each voice, 3rd screen)
 
