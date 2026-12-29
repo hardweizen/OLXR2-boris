@@ -340,6 +340,9 @@ Turn the encoder past the last setting and you are back at the first one, also b
 voice pages it goes round the screens of the same button (e.g. the three of MIX). Lists like engines, kits and patterns, and the values
 themselves, still stop at their ends.
 
+If you don't like it: `wrp` (menu wrap) in the config menu, `on` or `off`. Press SHIFT + CONFIG until it appears. `on` is the standard, and the
+setting is saved for the whole LXR, not with the kit.
+
 ### MIDI under load
 - Nothing gets lost on USB input: the computer waits when the LXR-02 is busy. USB MIDI and its clock also go on while a kit is loaded or saved.
 - When an output can't keep up, CCs are left out first. Clock goes ahead of everything else at the MIDI jack, and messages are never cut in half.

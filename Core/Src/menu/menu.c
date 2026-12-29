@@ -379,6 +379,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SUB_WAVE, CAT_WAVETABLE, LONG_SUB_WAVE},/*TEXT_WAVETABLE_SHAPE*/
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
+		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
 
 
 };
@@ -739,6 +740,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_USB_AUDIO*/	DTYPE_MENU | (MENU_USB_AUDIO<<8),
 		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
 		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
+		/*PAR_MENU_WRAP*/	DTYPE_ON_OFF,
 };
 //---------------------------------------------------------------
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
@@ -4452,8 +4454,8 @@ static uint8_t menu_nextSetting(const uint8_t subPage, int8_t place, const int8_
 	return 8;
 }
 //-----------------------------------------------------------------
-// given an encoder wheel change, will set the menu item to the next or previous one. The settings go
-// round: after the last one of the last screen comes the first one again, also backwards
+// given an encoder wheel change, will set the menu item to the next or previous one. With PAR_MENU_WRAP
+// they go round: after the last one of the last screen comes the first one again, also backwards
 static void menu_moveToMenuItem(int8_t inc)
 {
 	uint8_t subPages[NUM_SUB_PAGES];
@@ -4469,6 +4471,8 @@ static void menu_moveToMenuItem(int8_t inc)
 	uint8_t parameter = menu_nextSetting(subPages[place], menuIndex & MASK_PARAMETER, inc);
 	for(uint8_t i=0;i<num && parameter == 8;i++)
 	{
+		if(!activeParameters[PAR_MENU_WRAP] && place == (inc > 0 ? num - 1 : 0))
+			return;
 		place = (uint8_t)((place + num + inc) % num);
 		parameter = menu_nextSetting(subPages[place], inc > 0 ? -1 : 8, inc);
 	}

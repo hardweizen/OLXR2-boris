@@ -11,6 +11,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 - **The menus go round.** Turn the encoder past the last setting and you are back at the first one, also backwards. On the voice pages it goes
   round the screens of the same button, on FX through effect, reverb, compressor and EQ. Also on PERF, SHIFT + PERF, CONFIG and the step menu.
   Lists like engines, kits and patterns still stop at their ends.
+- **You can switch that off:** `wrp` in the config menu (SHIFT + CONFIG, 5th screen). `off` stops at the ends as before.
 
 Everything else is the same as in 1.01b.
 
