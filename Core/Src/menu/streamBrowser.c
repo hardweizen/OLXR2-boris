@@ -10,6 +10,7 @@
  */
 #include "menu/streamBrowser.h"
 #include "menu/menu.h"
+#include "menu/tempChanges.h"
 #include "Preset/PresetManager.h"
 #include "Preset/KitEngines.h"
 #include "Soundengine/Soundengine.h"
@@ -94,6 +95,7 @@ void streamBrowser_encoder(const int8_t inc)
 static void browser_set(const uint8_t role, const uint8_t value)
 {
 	const uint8_t par = slot_rolePar[browser_slot][role];
+	tempChanges_remember(par);
 	activeParameters[par] = value;
 	if(par < 128)
 		frontPanel_sendData(MIDI_CC, par, value);

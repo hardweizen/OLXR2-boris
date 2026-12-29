@@ -19,6 +19,7 @@
 #include "ff.h"
 #include <stdio.h>
 #include "menu/CcNr2Text.h"
+#include "menu/tempChanges.h"
 #include "menu/menu.h"
 #include <strings.h>
 //#include <util/delay.h>
@@ -795,6 +796,9 @@ FRESULT preset_clearTmpFolder()
 
 static void preset_autosave(const uint32_t wait)
 {
+	//temporary changes are not saved: later, when PERF is let go
+	if(tempChanges_any())
+		return;
 	if(preset_patDirty == 1)
 	{
 		if(HAL_GetTick()-preset_patTimer >= wait )
@@ -826,6 +830,7 @@ void preset_processTimer()
 }
 void preset_saveChanges(void)
 {
+	tempChanges_undo();
 	preset_autosave(0);
 }
 
@@ -987,6 +992,7 @@ void preset_init(uint8_t presetNr)
 	kitMasterFx_ram[presetNr][MFX_RVB_SEND] = 50;
 
 	//copy parameters to edit buffer
+	tempChanges_forgetKit();
 	memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);
 	memcpy(kitEngines, kitEngines_ram[presetNr], NUM_VOICE_SLOTS);
 	memcpy(&activeParameters[PAR_RVB_SEND], kitMasterFx_ram[presetNr], NUM_MASTER_FX);
@@ -1043,6 +1049,7 @@ void preset_loadDrumsetRam(uint8_t presetNr, uint8_t isMorph, uint8_t sendImmedi
 	else
 	{
 		//copy parameters to edit buffer
+		tempChanges_forgetKit();
 		memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);
 		memcpy(kitEngines, kitEngines_ram[presetNr], NUM_VOICE_SLOTS);
 		memcpy(&activeParameters[PAR_RVB_SEND], kitMasterFx_ram[presetNr], NUM_MASTER_FX);

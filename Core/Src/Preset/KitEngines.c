@@ -13,6 +13,7 @@
 #include "Preset/KitEngines.h"
 #include "Preset/InitKit.h"
 #include "menu/menu.h"
+#include "menu/tempChanges.h"
 #include "Soundengine/MIDI/MidiMessages.h"
 #include "frontPanelParser_ui.h"
 #include "Preset/PresetManager.h"
@@ -696,6 +697,8 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 {
 	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine) || kitEngines[slot] == engine)
 		return;
+	//the settings get a new meaning: nothing of them stays temporary
+	tempChanges_undo();
 
 	//which settings aren't the old engine's defaults (or those of the init kit)
 	uint8_t list[NUM_SLOT_PARAMS], stockList[NUM_SLOT_PARAMS];
@@ -768,6 +771,7 @@ void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_
 {
 	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine))
 		return;
+	tempChanges_undo();
 
 	const uint8_t engineChanged = kitEngines[slot] != engine;
 	kitEngines[slot] = engine;

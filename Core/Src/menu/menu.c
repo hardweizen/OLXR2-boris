@@ -52,6 +52,7 @@
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/SampleStream.h"
 #include "menu/streamBrowser.h"
+#include "menu/tempChanges.h"
 #include "Soundengine/SampleMemory.h"
 
 
@@ -892,6 +893,8 @@ void menu_forgetDelayTime(void)
 }
 static void menu_setDelayType(const uint8_t oldType, const uint8_t type)
 {
+	//the time gets another meaning
+	tempChanges_undoOne(PAR_FX_P1);
 	const uint8_t enter = oldType != DELAY_SYNC && type == DELAY_SYNC;
 	const uint8_t leave = oldType == DELAY_SYNC && type != DELAY_SYNC;
 	if(enter)
@@ -2706,7 +2709,7 @@ void menu_repaint()
 	}
 	else {
 		menu_repaintGeneric();
-		//performance effect just pressed: its name instead of the settings
+		//performance effect just pressed: its name instead of the settings. Or that the changes stay
 		const char* perfEffect = buttonHandler_shownPerfEffect();
 		if(perfEffect)
 		{
@@ -4210,6 +4213,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 	uint8_t *paramValue;
 
 	const uint8_t oldValue = activeParameters[paramNr];
+	if(buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED)
+		tempChanges_remember(paramNr);
 	paramValue = &activeParameters[paramNr];
 	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_MENU)
 		*paramValue = menu_valueToPlace(menu_paramDtype(paramNr) >> 8, *paramValue);
@@ -4885,6 +4890,8 @@ void menu_sendAllGlobals()
 //DJ filter off, no resonance: it is a live control and not saved, so RELOAD can't load it
 void menu_resetDjFilter(void)
 {
+	tempChanges_forget(PAR_DJ_FILTER);
+	tempChanges_forget(PAR_DJ_RESO);
 	activeParameters[PAR_DJ_FILTER] = DJ_FILTER_OFF;
 	activeParameters[PAR_DJ_RESO] = 0;
 	menu_parseGlobalParam(PAR_DJ_FILTER, DJ_FILTER_OFF);
@@ -5724,6 +5731,9 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	//update parameter value to the new value
 	const uint8_t oldDelayType = activeParameters[PAR_FX_DELAY_TYPE];
 	const uint8_t oldFxType = activeParameters[PAR_FX_TYPE];
+	//a held step has its own way back
+	if(buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED)
+		tempChanges_remember(paramNr);
 	//mainParameters[paramNr] = dtypeValue;
 	if(paramNr >= END_OF_SOUND_PARAMETERS)
 	{

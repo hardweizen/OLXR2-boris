@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.05b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.06b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -331,6 +331,19 @@ in the kit or the pattern.
   echoes then fade out within a second. The dry sound keeps its bass.
 - **Short** leaves delay and reverb ringing. MIDI tracks send their note offs earlier; audio coming in by USB is not cut.
 - Effects can be combined, e.g. `Loop 32` with `Short` or `Loop 4` with `Swap`.
+
+### Temporary changes
+Hold PERF, press a page button (OSC, FILTER ...) and turn knobs: when you let go of PERF, everything is as before. For breaks and build-ups
+you can bend as many settings of as many voices as you like and drop back to the original sound in one go.
+
+- **The voice buttons select voices** once a page is open. On the PERF page itself they mute as always, and its knobs are temporary too while
+  you hold the button: tempo, morph, shuffle, DJ filter.
+- **Keep it:** press REC before you let go. The display shows `Changes kept` and the new values are the kit's current settings, as if you had
+  turned the knobs normally. To have them in the kit for good, save it. What you change after REC is temporary again.
+- Rolls, performance effects and SHIFT for bigger steps work at the same time.
+- Engine, effect type, delay type, mutes and the settings of steps and tracks don't go back, nor does anything you load. With recording on, the
+  knob movements are recorded as step automation and stay.
+- A short press of PERF on its page still goes to the next screen (it does so when you let go).
 
 ### DJ filter
 The filter is a live control: it is not saved and stays where it is when the pattern changes. SHIFT + RELOAD switches it

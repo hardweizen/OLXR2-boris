@@ -143,3 +143,4 @@ uint32_t sampleStream_sector(const uint32_t frame) { (void)frame; return 0; }
 uint8_t sampleMemory_numLoaded(void) { return 0; }
 uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample) { (void)number; (void)sample; return 0; }
 #endif
+void tempChanges_undo(void) { }

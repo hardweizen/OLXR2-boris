@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.05b
+# Cheat sheet: OLXR2+boris 1.06b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -32,6 +32,7 @@ Click the encoder on any setting to see its full name and unit.
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
 | play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-8-16) |
 | play a break: no kick, the other tracks swap their rhythms | PERF, then hold step 8: [`Swap`](#performance-effects-perf-hold-step-8-16) |
+| change sounds for a moment and get the old ones back | hold PERF, press OSC, FILTER ..., turn knobs, let go: [temporary changes](#temporary-changes-hold-perf) |
 | get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
@@ -93,6 +94,21 @@ filters one plays at a time, the last one pressed. Nothing is saved.
 `Swap` starts and ends with a 1/16. Velocity, probability, condition, flam, length and speed move with the rhythm; every sound keeps its own notes
 and plays the one of its last own step. Empty and muted tracks stay out, with fewer than two others only the kick pauses. Without the kick there is no
 ducking. Rolls still play their own track, also the kick.
+
+## Temporary changes (hold PERF)
+
+| While PERF is held | |
+|---|---|
+| OSC, FILTER ... | opens the page of the voice; from then on the voice buttons select voices instead of muting them |
+| knobs, encoder | change settings of as many voices as you like, also those of the PERF page |
+| SHIFT + knob | bigger steps, as always |
+| step buttons | rolls and performance effects, as always |
+| REC | keeps all changes made so far (`Changes kept`). What you change after that is temporary again |
+| let go | every changed setting gets its old value back, the PERF page opens |
+
+Not temporary: engine, effect type, delay type, loaded kits and voices, mutes, settings of steps and tracks, and knob movements recorded with REC on.
+With nothing changed, REC switches recording on and off as always. LOAD and SAVE bring the old values back first: to save the changes, press REC,
+let go, then save the kit. On the PERF page a short press of PERF goes to the next screen, holding it stays on this one.
 
 ## Conditions (step menu, first screen)
 
@@ -382,6 +398,8 @@ Including those of OpenElixir-02 and the original firmware.
 | PERF, then voice | mute, unmute |
 | PERF, then hold step 1-7 | roll |
 | PERF, then hold step 8-16 | [performance effect](#performance-effects-perf-hold-step-8-16) |
+| hold PERF, page button, turn knobs | [temporary changes](#temporary-changes-hold-perf), back when you let go |
+| hold PERF, turn knobs, REC | keep the changes |
 | SHIFT + knob | bigger steps |
 
 ## What is saved where?
