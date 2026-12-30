@@ -379,6 +379,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SUB_WAVE, CAT_WAVETABLE, LONG_SUB_WAVE},/*TEXT_WAVETABLE_SHAPE*/
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
+		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
 
 
 };
@@ -739,6 +740,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_USB_AUDIO*/	DTYPE_MENU | (MENU_USB_AUDIO<<8),
 		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
 		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
+		/*PAR_MENU_WRAP*/	DTYPE_ON_OFF,
 };
 //---------------------------------------------------------------
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
@@ -4410,110 +4412,72 @@ static void menu_encoderChangeParameter(int8_t inc)
 }
 
 //-----------------------------------------------------------------
-// given an encoder wheel change, will set the menu item to the correct new one
-// or not change it if boundaries are reached
-static void menu_moveToMenuItem(int8_t inc)
+//the sub pages the encoder goes round on the active page, in their order. Returns how many
+static uint8_t menu_getRound(uint8_t* subPages)
 {
-
-	int8_t activeParameter	= menuIndex & MASK_PARAMETER; // will be 0 to 7
-	int8_t activePage		= (int8_t)(menuIndex >> PAGE_SHIFT); // will be 0 to 31
-
-	uint8_t param;
-	uint8_t allowedSkips	=3; //how many skip items do we allow in a row
-
-	// clamp encoder to +/- 1 to make logic simpler
-	inc = inc>0?1:-1;
-
-checkvalid:
-	DISABLE_CONV_WARNING
-	activeParameter+=inc; // set new desired active parameter value
-	END_DISABLE_CONV_WARNING
-	if(inc > 0) {
-		if(activeParameter == 4) { // move to 2nd section of sub-page
-
-		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
-			if(menu_activePage == FX_MODE_PAGE && activePage != FX_EQ_SUB_PAGE) {
-				//handled below
-			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE) { //the third screen of MIX
-				activePage = MIX_SUB_PAGE_2;
-				activeParameter = 0;
-			} else if(menu_hasScreenRow()){ // in global menu, we can move to next sub-page
-
-				activeParameter=0; // set to par 0 of next sub page
-				activePage++; // and change page
-				if(activePage >=NUM_SUB_PAGES)
-					activePage=0; // wrap around to 1st (would only happen if we fill all 8. unlikely)
-			} else
-				return; // moved past last param on section 2. not allowed in most modes
-		}
-	} else { // inc == -1
-		if(activeParameter == 3) { // move to first section of sub-page
-
-		} else if(activeParameter==-1) { // if we went past 0
-			if(menu_activePage == FX_MODE_PAGE && activePage >= FX_REVERB_SUB_PAGE) {
-				//handled below
-			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE_2) {
-				activePage = MIX_SUB_PAGE;
-				activeParameter = 7;
-			} else if(menu_hasScreenRow()) { // in global menu, we can move to previous sub-page
-
-				activeParameter=7; // put us on the last param of the previous sub-page
-				activePage--; // and change page
-				if(activePage < 0)
-					activePage=NUM_SUB_PAGES-1; //wrap around to last page (would only happen if we fill all 8. unlikely)
-			} else
-				return; // move past first param on section 1. not allowed in most modes
-		}
-	}
-
-	//FX page: the reverb, the master compressor and the EQ follow the last parameter of the effect
+	uint8_t num = 0;
 	if(menu_activePage == FX_MODE_PAGE)
 	{
-		if(activePage >= FX_REVERB_SUB_PAGE && activeParameter < 0)
-		{
-			activePage = activePage > FX_REVERB_SUB_PAGE ? (int8_t)(activePage - 1) : (int8_t)fxBus.fxType;
-			activeParameter = 7;
-			while(activeParameter > 0
-					&& pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY)
-				activeParameter--;
-		}
-		else if(activePage != FX_EQ_SUB_PAGE && inc > 0
-				&& (activeParameter > 7
-					|| pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY))
-		{
-			activePage = activePage >= FX_REVERB_SUB_PAGE ? (int8_t)(activePage + 1) : FX_REVERB_SUB_PAGE;
-			activeParameter = 0;
-		}
+		//the reverb, the master compressor and the EQ follow the effect
+		subPages[num++] = fxBus.fxType;
+		for(uint8_t i=FX_REVERB_SUB_PAGE;i<=FX_EQ_SUB_PAGE;i++)
+			subPages[num++] = i;
 	}
-
-	//screens that aren't full: on to the next one, back to the last parameter of the one before
-	if(menu_hasScreenRow())
+	else if(menu_hasScreenRow())
 	{
-		const uint8_t* const texts = &menu_getPage(menu_activePage,activePage)->top1;
-		if(inc > 0 && texts[activeParameter] == TEXT_EMPTY && menu_isScreen((uint8_t)(activePage + 1)))
+		do
 		{
-			activePage++;
-			activeParameter = 0;
-		}
-		while(inc < 0 && activeParameter > 0 && texts[activeParameter] == TEXT_EMPTY)
-			activeParameter--;
+			subPages[num] = num;
+			num++;
+		} while(menu_isScreen(num));
 	}
-
-	// read the new param
-	param = pgm_read_byte(&menu_getPage(menu_activePage,activePage)->top1 + activeParameter);
-	if(param == TEXT_SKIP) {
-		if(allowedSkips--) // skip this one and check the next
-			goto checkvalid;
-		else
-			return; // would never happen unless we have > 3 skips in a row
+	else if(menu_activePage <= VOICE7_PAGE && menu_getSubPage() == MIX_SUB_PAGE)
+	{
+		subPages[num++] = MIX_SUB_PAGE;
+		subPages[num++] = MIX_SUB_PAGE_2;	//its third screen
 	}
+	else
+		subPages[num++] = (uint8_t)(menuIndex >> PAGE_SHIFT);
+	return num;
+}
+//-----------------------------------------------------------------
+//the next setting of a sub page behind (inc 1) or before (inc -1) a place; 8: none
+static uint8_t menu_nextSetting(const uint8_t subPage, int8_t place, const int8_t inc)
+{
+	const uint8_t* const texts = &menu_getPage(menu_activePage,subPage)->top1;
+	for(place = (int8_t)(place + inc);place >= 0 && place < 8;place = (int8_t)(place + inc))
+	{
+		const uint8_t text = pgm_read_byte(texts + place);
+		if(text != TEXT_EMPTY && text != TEXT_SKIP)
+			return (uint8_t)place;
+	}
+	return 8;
+}
+//-----------------------------------------------------------------
+// given an encoder wheel change, will set the menu item to the next or previous one. With PAR_MENU_WRAP
+// they go round: after the last one of the last screen comes the first one again, also backwards
+static void menu_moveToMenuItem(int8_t inc)
+{
+	uint8_t subPages[NUM_SUB_PAGES];
+	const uint8_t num = menu_getRound(subPages);
+	uint8_t place = 0;
 
-	if(param == TEXT_EMPTY) // disallow the change
-		return;
+	// clamp encoder to +/- 1: a fast turn doesn't skip settings
+	inc = inc>0?1:-1;
 
-	// set the change
-	menuIndex = (uint8_t)( (activePage << PAGE_SHIFT) | activeParameter);
+	while(place < num - 1 && subPages[place] != menuIndex >> PAGE_SHIFT)
+		place++;
 
+	uint8_t parameter = menu_nextSetting(subPages[place], menuIndex & MASK_PARAMETER, inc);
+	for(uint8_t i=0;i<num && parameter == 8;i++)
+	{
+		if(!activeParameters[PAR_MENU_WRAP] && place == (inc > 0 ? num - 1 : 0))
+			return;
+		place = (uint8_t)((place + num + inc) % num);
+		parameter = menu_nextSetting(subPages[place], inc > 0 ? -1 : 8, inc);
+	}
+	if(parameter != 8)	//8: a page without settings
+		menuIndex = (uint8_t)( (subPages[place] << PAGE_SHIFT) | parameter);
 }
 
 //-----------------------------------------------------------------

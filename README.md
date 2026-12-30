@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.02b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.03b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -338,6 +338,14 @@ off, together with going back to the saved pattern and kit.
 CC 1 (mod wheel) moves the filter: 0 low-pass closed, 63 off, 127 high-pass closed. The resonance is NRPN 139
 (CC 99 = 1, CC 98 = 11, CC 6 = value), because no second CC was free. Some DAWs send CC 1 = 0 on stop, which
 closes the filter: turn `dj` back to the middle or press SHIFT + RELOAD.
+
+### Menus that go round
+Turn the encoder past the last setting and you are back at the first one, also backwards: from the effect it is one click to the EQ. On the
+voice pages it goes round the screens of the same button (e.g. the three of MIX). Lists like engines, kits and patterns, and the values
+themselves, still stop at their ends.
+
+If you don't like it: `wrp` (menu wrap) in the config menu, `on` or `off`. Press SHIFT + CONFIG until it appears. `on` is the standard, and the
+setting is saved for the whole LXR, not with the kit.
 
 ### MIDI under load
 - Nothing gets lost on USB input: the computer waits when the LXR-02 is busy. USB MIDI and its clock also go on while a kit is loaded or saved.
