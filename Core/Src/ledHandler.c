@@ -26,7 +26,9 @@
 #define LED_PULSE_TIME_MS 50		/**<time a pulsed LED stays on in [ms]*/
 #define LED_PULSE_TIME ((uint16_t)(LED_PULSE_TIME_MS*4))
 
-#define NUM_OF_BLINKABLE_LEDS 4
+#define NUM_OF_BLINKABLE_LEDS 16	//a bit each in led_blinkingLeds: held steps blink together
+//the loops over them: small instead of unrolled 16 times
+#define LED_BLINK_CODE	__attribute__((noinline, optimize("Os")))
 #define LED_BLINK_TIME_MS 250
 #define LED_BLINK_TIME ((uint16_t)(LED_BLINK_TIME_MS*4))
 
@@ -49,13 +51,13 @@ volatile uint8_t led_pulsingLeds;
 //volatile uint16_t led_nextBlinkTime[NUM_OF_BLINKABLE_LEDS];		/**< stores the time a LED was activated*/
 //uint32_t led_nextBlinkTime=0;
 volatile uint8_t led_blinkLedNumber[NUM_OF_BLINKABLE_LEDS];	/**< stores the corresponding LED number*/
-volatile uint8_t led_blinkingLeds;
+volatile uint16_t led_blinkingLeds;
 uint8_t led_blinkToggleState = 0;							//to synchronize all blinking LEDs
 uint8_t led_blinkPrescaler = 0;
 //fast blink: one period per sequencer step (4 times the normal blink), in phase with the steps
 #define LED_FAST_BLINK_MIN_STEP 20		/**< 5 ms, shorter step intervals are not measured*/
 #define LED_FAST_BLINK_MAX_STEP 4000	/**< 1 s*/
-volatile uint8_t led_fastBlinkingLeds;			/**< blink slots that blink fast*/
+volatile uint16_t led_fastBlinkingLeds;			/**< blink slots that blink fast*/
 static volatile uint32_t led_stepTime;			/**< systick of the last step (step length measurement only)*/
 static volatile uint32_t led_lastStepTicks;		/**< length of the step before (shuffle: the other step of the pair)*/
 static volatile uint32_t led_stepTicks = 500;	/**< mean step length, also used while no steps come in*/
@@ -642,19 +644,19 @@ void led_pulseLed(uint8_t ledNr)
 	}		
 };
 //-------------------------------------------------------
-void led_clearAllBlinkLeds()
+LED_BLINK_CODE void led_clearAllBlinkLeds()
 {
 	for(int i=0;i<NUM_OF_BLINKABLE_LEDS;i++)
 	{
 		//reset led
 		led_reset(led_blinkLedNumber[i]);
 		//set slot to inactive
-		led_blinkingLeds &= (uint8_t)~(1<<i);
+		led_blinkingLeds &= (uint16_t)~(1<<i);
 	}
 	led_fastBlinkingLeds = 0;
 };
 //-------------------------------------------------------
-void led_setBlinkLed(const uint8_t ledNr, const uint8_t onOff)
+LED_BLINK_CODE void led_setBlinkLed(const uint8_t ledNr, const uint8_t onOff)
 {
 	if(onOff)
 	{
@@ -669,7 +671,7 @@ void led_setBlinkLed(const uint8_t ledNr, const uint8_t onOff)
 				//store led number
 				led_blinkLedNumber[i] = ledNr;
 				//set slot to active
-				led_blinkingLeds |= (uint8_t)(1<<i);
+				led_blinkingLeds |= (uint16_t)(1<<i);
 				//turn on LED
 				led_toggleTemp(ledNr);
 			
@@ -687,15 +689,15 @@ void led_setBlinkLed(const uint8_t ledNr, const uint8_t onOff)
 			{
 				//we found the matching slot
 				//set slot to inactive
-				led_blinkingLeds &= (uint8_t)~(1<<i);
-				led_fastBlinkingLeds &= (uint8_t)~(1<<i);
+				led_blinkingLeds &= (uint16_t)~(1<<i);
+				led_fastBlinkingLeds &= (uint16_t)~(1<<i);
 				led_reset(ledNr);
 			}
 		}
 	}
 };
 //-------------------------------------------------------
-void led_setFastBlinkLed(const uint8_t ledNr)
+LED_BLINK_CODE void led_setFastBlinkLed(const uint8_t ledNr)
 {
 	//search for a free blink slot
 	for(int i=0;i<NUM_OF_BLINKABLE_LEDS;i++)
@@ -703,15 +705,15 @@ void led_setFastBlinkLed(const uint8_t ledNr)
 		if( !(led_blinkingLeds & (1<<i)))
 		{
 			led_blinkLedNumber[i] = ledNr;
-			led_fastBlinkingLeds |= (uint8_t)(1<<i);
-			led_blinkingLeds |= (uint8_t)(1<<i);
+			led_fastBlinkingLeds |= (uint16_t)(1<<i);
+			led_blinkingLeds |= (uint16_t)(1<<i);
 			break;
 		}
 	}
 }
 //-------------------------------------------------------
 //fast blink: on in the first half of each step, off in the second half
-static void led_fastBlinkHandler()
+LED_BLINK_CODE static void led_fastBlinkHandler()
 {
 	if(!led_fastBlinkingLeds)
 		return;
@@ -741,7 +743,7 @@ void led_resetBlinkTimer()
 	led_blinkToggleState = 0;							//to synchronize all blinking LEDs
 	led_blinkPrescaler = 0;
 }
-void led_blinkHandler()
+LED_BLINK_CODE void led_blinkHandler()
 {
 
 	if(led_blinkPrescaler==0)

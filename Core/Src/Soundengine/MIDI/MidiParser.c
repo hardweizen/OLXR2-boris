@@ -191,6 +191,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 		const uint16_t paramNr = msg.data1-1;
 		if(updateOriginalValue && !isFloatModulator) {
 			midiParser_originalCcValues[paramNr+1] = value.itg;
+			modNode_endAutomation(paramNr);	//a turned knob is heard at once, also while stopped
 		}
 
 		midiVoice_setParameter(paramNr, value.flt);
@@ -707,6 +708,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 		//(paramNr goes up to 383: NRPNs 128-255, e.g. the mutes 200-206)
 		if(updateOriginalValue && !isFloatModulator && paramNr < sizeof(midiParser_originalCcValues)) {
 			midiParser_originalCcValues[paramNr] = value.itg;
+			modNode_endAutomation(paramNr);
 		}
 
 		midiVoice_setParameter(paramNr, value.flt);

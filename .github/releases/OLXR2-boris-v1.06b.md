@@ -35,8 +35,10 @@ Everything else is the same as in 1.05b.
 - **MIDI tracks** for VSTs and external synths, with their audio back in by USB.
 - **Scales:** one root note and scale for the kit, switched on per voice, so random knob turns stay in key.
 - **Track speed:** each track at its own speed, from a quarter to four times, with triplets.
+- **Several steps at once:** hold them and turn a knob.
 - **Track settings:** probability, random velocity, humanizer and random notes for all steps of a track, and a reset of all its steps.
 - **Mikado:** random rhythms and notes for a track, in the kit's scale.
+- **Menus that go round:** after the last setting comes the first again.
 - **DJ filter by MIDI:** CC 1, resonance NRPN 139.
 - **Less CPU load** for the Modal engine.
 
