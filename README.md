@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.01b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.02b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -296,6 +296,10 @@ Elektron devices: `1:2` the first of every two, `2:2` the second, then `1:3` to 
 - The probability of the step and the track still applies: `1:2` with 50 % plays a quarter of the time.
 - A held loop effect keeps repeating what played when it was pressed.
 - Saved with the pattern. Older patterns load without conditions, and versions before 0.13 ignore them.
+
+### Sound settings per step
+On a voice page, hold a step button for half a second until it blinks, turn a knob and let go: this step plays with the new value, the others
+stay as they are. Up to two settings per step. An LFO or the velocity on the same setting moves it around the value of the step.
 
 ### Reset all steps
 Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note
