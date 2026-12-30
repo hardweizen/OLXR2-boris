@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.03b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.04b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -300,6 +300,18 @@ Elektron devices: `1:2` the first of every two, `2:2` the second, then `1:3` to 
 ### Sound settings per step
 On a voice page, hold a step button for half a second until it blinks, turn a knob and let go: this step plays with the new value, the others
 stay as they are. Up to two settings per step. An LFO or the velocity on the same setting moves it around the value of the step.
+
+### Change several steps at once
+Hold several step buttons, up to all 16, and turn a knob (or the encoder on a selected setting). The held steps blink.
+
+- **Step menu** (SHIFT + VOICE): `vel`, `nte`, `prb`, `flm`, `shf` and the automation values go up or down from the value of each step, so
+  accents stay and melodies are transposed. `cnd` and the automation targets become the same for all.
+- **Voice pages:** hold the first step until it blinks; every step you then add joins at once. The sound setting you turn moves from the
+  value of each step; steps without one start from the kit's. Lists like the waveform become the same for all. It ends when the last button
+  is let go.
+- **At the limit** a step stays there while the others go on. As long as you hold the buttons, turning back restores the distances.
+- The display shows the step pressed last. Pressing the selected step again in the step menu still shows the next screen, now when you let go
+  and only if you changed nothing.
 
 ### Reset all steps
 Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note

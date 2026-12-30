@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.03b
+# Cheat sheet: OLXR2+boris 1.04b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -366,6 +366,8 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off |
 | **Steps and tracks** | |
 | voice page: hold a step, turn a knob | value for this step only, up to two settings per step. An LFO or the velocity on the same setting moves it around this value |
+| step menu: hold several steps, turn a knob | `vel nte prb flm shf` and automation values go up or down from each step's own value; `cnd` and automation targets become the same |
+| voice page: hold a step until it blinks, add more, turn a knob | sound setting for all held steps, up or down from each one's own value; lists become the same |
 | hold COPY, press the source voice, then the target voice | copy a track |
 | SHIFT + COPY | clear menu: kit, track, steps, pattern, automation 1 or 2. Keep SHIFT held |
 | SHIFT + COPY while recording and playing | erase the steps of the voice while held |
