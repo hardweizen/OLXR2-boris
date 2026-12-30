@@ -297,6 +297,10 @@ Elektron devices: `1:2` the first of every two, `2:2` the second, then `1:3` to 
 - A held loop effect keeps repeating what played when it was pressed.
 - Saved with the pattern. Older patterns load without conditions, and versions before 0.13 ignore them.
 
+### Sound settings per step
+On a voice page, hold a step button for half a second until it blinks, turn a knob and let go: this step plays with the new value, the others
+stay as they are. Up to two settings per step. An LFO or the velocity on the same setting moves it around the value of the step.
+
 ### Change several steps at once
 Hold several step buttons, up to all 16, and turn a knob (or the encoder on a selected setting). The held steps blink.
 
@@ -346,6 +350,14 @@ off, together with going back to the saved pattern and kit.
 CC 1 (mod wheel) moves the filter: 0 low-pass closed, 63 off, 127 high-pass closed. The resonance is NRPN 139
 (CC 99 = 1, CC 98 = 11, CC 6 = value), because no second CC was free. Some DAWs send CC 1 = 0 on stop, which
 closes the filter: turn `dj` back to the middle or press SHIFT + RELOAD.
+
+### Menus that go round
+Turn the encoder past the last setting and you are back at the first one, also backwards: from the effect it is one click to the EQ. On the
+voice pages it goes round the screens of the same button (e.g. the three of MIX). Lists like engines, kits and patterns, and the values
+themselves, still stop at their ends.
+
+If you don't like it: `wrp` (menu wrap) in the config menu, `on` or `off`. Press SHIFT + CONFIG until it appears. `on` is the standard, and the
+setting is saved for the whole LXR, not with the kit.
 
 ### MIDI under load
 - Nothing gets lost on USB input: the computer waits when the LXR-02 is busy. USB MIDI and its clock also go on while a kit is loaded or saved.

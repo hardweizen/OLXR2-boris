@@ -474,6 +474,7 @@ enum ParamEnums
 	PAR_USB_AUDIO,						// class compliant USB audio + MIDI: enum UsbAudioLayout, 0 = USB MIDI only
 	PAR_USB_12,							// where USB channels 1+2 play without a track (mixer_usbInput)
 	PAR_USB_34,							// where USB channels 3+4 play
+	PAR_MENU_WRAP,						// bool: the encoder goes on from the last setting of a page to the first one
 
 	NUM_PARAMS	
 };

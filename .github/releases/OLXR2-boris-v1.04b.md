@@ -17,7 +17,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 - **Fixed:** changing a setting with the encoder while a step is held also changed the kit.
 - **Fixed:** letting go of a held step while SHIFT was pressed left the step held.
 
-Everything else is the same as in 1.01b.
+Everything else is the same as in 1.03b.
 
 ## What it adds to OpenElixir-02
 
@@ -40,6 +40,7 @@ Everything else is the same as in 1.01b.
 - **Several steps at once:** hold them and turn a knob.
 - **Track settings:** probability, random velocity, humanizer and random notes for all steps of a track, and a reset of all its steps.
 - **Mikado:** random rhythms and notes for a track, in the kit's scale.
+- **Menus that go round:** after the last setting comes the first again.
 - **DJ filter by MIDI:** CC 1, resonance NRPN 139.
 - **Less CPU load** for the Modal engine.
 
