@@ -297,6 +297,10 @@ Elektron devices: `1:2` the first of every two, `2:2` the second, then `1:3` to 
 - A held loop effect keeps repeating what played when it was pressed.
 - Saved with the pattern. Older patterns load without conditions, and versions before 0.13 ignore them.
 
+### Sound settings per step
+On a voice page, hold a step button for half a second until it blinks, turn a knob and let go: this step plays with the new value, the others
+stay as they are. Up to two settings per step. An LFO or the velocity on the same setting moves it around the value of the step.
+
 ### Reset all steps
 Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note
 C4, velocity 127, probability 100 %, without condition, shift and automation; the track's `prb`, `vel`, `hum` and `not` too. Which steps are

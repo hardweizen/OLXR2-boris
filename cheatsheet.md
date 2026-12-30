@@ -365,6 +365,7 @@ Including those of OpenElixir-02 and the original firmware.
 | LOAD or SAVE + KIT, MORPH, PATTERN, SONG, PROJECT | load or save it; "Change Project" shows other projects |
 | SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off |
 | **Steps and tracks** | |
+| voice page: hold a step, turn a knob | value for this step only, up to two settings per step. An LFO or the velocity on the same setting moves it around this value |
 | hold COPY, press the source voice, then the target voice | copy a track |
 | SHIFT + COPY | clear menu: kit, track, steps, pattern, automation 1 or 2. Keep SHIFT held |
 | SHIFT + COPY while recording and playing | erase the steps of the voice while held |

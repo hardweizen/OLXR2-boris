@@ -13,7 +13,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
   Lists like engines, kits and patterns still stop at their ends.
 - **You can switch that off:** `wrp` in the config menu (SHIFT + CONFIG, 5th screen). `off` stops at the ends as before.
 
-Everything else is the same as in 1.01b.
+Everything else is the same as in 1.02b.
 
 ## What it adds to OpenElixir-02
 

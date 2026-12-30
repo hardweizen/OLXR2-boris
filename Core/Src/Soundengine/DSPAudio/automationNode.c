@@ -12,6 +12,8 @@
  */
 
 #include "Soundengine/DSPAudio/automationNode.h"
+#include "Soundengine/DSPAudio/modulationNode.h"
+#include "Soundengine/Sequencer/sequencer.h"
 
 //-------------------------------------------------------------
 void autoNode_init(AutomationNode* node)
@@ -25,6 +27,8 @@ void autoNode_setDestination(AutomationNode* node, uint16_t dest)
 	if(node->destination != NO_AUTOMATION)
 	{
 		MidiMsg msg;
+
+		modNode_endAutomation(seq_automationTarget((uint8_t)node->destination));
 
 		if(node->destination > 127) {
 			msg.status = MIDI_CC2;
@@ -45,6 +49,9 @@ void autoNode_updateValue(AutomationNode* node, uint8_t val)
 {
 	if(node->destination != NO_AUTOMATION) {
 		MidiMsg msg;
+
+		//an LFO or the velocity on the same parameter moves it around the step's value
+		modNode_automate(seq_automationTarget((uint8_t)node->destination), val);
 
 		if(node->destination > 127) {
 			msg.status = MIDI_CC2;
