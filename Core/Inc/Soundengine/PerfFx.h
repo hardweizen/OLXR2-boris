@@ -8,9 +8,9 @@
  * Public License version 3, with the additional permission and terms in
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  *
- * Performance effects: step buttons 9-16 on the PERF page, on while held. They
- * change no setting of the kit or the pattern. The loops are played by the
- * sequencer (seq_playedStep), the filters by the DJ filter.
+ * Performance effects: step buttons 8-16 on the PERF page, on while held. They
+ * change no setting of the kit or the pattern. The loops and the swap are played
+ * by the sequencer (seq_playedStep, seq_updateSwap), the filters by the DJ filter.
  */
 
 #ifndef PERFFX_H_
@@ -28,13 +28,22 @@ enum PerfEffect
 	PERF_HIGHPASS,
 	PERF_DUB,
 	PERF_SHORT,
+	PERF_SWAP,			//the tracks play each other's rhythms, without the kick
 	NUM_PERF_EFFECTS,
 	PERF_NONE = NUM_PERF_EFFECTS
 };
-#define PERF_FIRST_BUTTON	8		//step button 9
+#define PERF_FIRST_BUTTON	7		//step button 8: the swap, then the others from step button 9
+static inline uint8_t perfFx_button(const uint8_t effect)
+{
+	return effect == PERF_SWAP ? PERF_FIRST_BUTTON : (uint8_t)(PERF_FIRST_BUTTON + 1 + effect);
+}
+static inline uint8_t perfFx_ofButton(const uint8_t button)
+{
+	return button == PERF_FIRST_BUTTON ? PERF_SWAP : (uint8_t)(button - PERF_FIRST_BUTTON - 1);
+}
 
 /** one bit per held effect */
-extern volatile uint8_t perfFx_held;
+extern volatile uint16_t perfFx_held;
 /** the loop that plays: the last one pressed that is still held, or PERF_NONE */
 extern volatile uint8_t perfFx_loop;
 

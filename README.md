@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.04b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.05b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -319,11 +319,12 @@ C4, velocity 127, probability 100 %, without condition, shift and automation; th
 on, flam, the track length and speed stay.
 
 ### Performance effects
-Press PERF and hold one of the step buttons 9-16: the effect plays as long as you hold it. It needs no settings and changes nothing
+Press PERF and hold one of the step buttons 8-16: the effect plays as long as you hold it. It needs no settings and changes nothing
 in the kit or the pattern.
 
 | Step button | Effect | While held |
 |---|---|---|
+| 8 | `Swap` | the kick pauses, the other tracks play each other's rhythms: for breaks |
 | 9 | `Loop 4` | repeats a 1/4 (4 steps) |
 | 10 | `Loop 8` | repeats a 1/8 (2 steps) |
 | 11 | `Loop 16` | repeats a step |
@@ -333,6 +334,10 @@ in the kit or the pattern.
 | 15 | `Dub` | all voices into the delay and the reverb; the echoes grow into a wall of noise within about two bars. A high-pass keeps the bass out of both and rises from 200 to 800 Hz over one bar |
 | 16 | `Short` | cuts every sound to about 60 ms |
 
+- **Swap** throws a new mix each time you press, and keeps it as long as you hold (a new pattern gets a new one). It starts and ends with a 1/16.
+  Tracks 2 to 7 get the rhythm of another track: its steps with velocity, probability, condition, flam, length and speed. Each sound keeps its own
+  notes and plays the one of its last own step, so a bass line follows its melody in another rhythm. Empty and muted tracks stay out. Track 1
+  always counts as the kick: it pauses, and so does its ducking, but its roll on step 1 still works. Step automation keeps controlling the setting it was made for.
 - **Loops** repeat the steps of the 1/4, 1/8 or 1/16 in which you press, always on the beat. If there is no hit in it, the last one with a hit is
   repeated. They work on MIDI tracks too. The pattern goes on silently underneath: let go and it is where it would have been.
   Hold several and the last one pressed plays.
@@ -341,7 +346,7 @@ in the kit or the pattern.
   over the first bar. It uses the kit's delay. With another effect or none, a synced delay (`8D`) takes its place while you hold the button; its
   echoes then fade out within a second. The dry sound keeps its bass.
 - **Short** leaves delay and reverb ringing. MIDI tracks send their note offs earlier; audio coming in by USB is not cut.
-- Effects can be combined, e.g. `Loop 32` with `Short`.
+- Effects can be combined, e.g. `Loop 32` with `Short` or `Loop 4` with `Swap`.
 
 ### DJ filter
 The filter is a live control: it is not saved and stays where it is when the pattern changes. SHIFT + RELOAD switches it
