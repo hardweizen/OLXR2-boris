@@ -62,6 +62,7 @@ add_library(lxr_ui OBJECT
     Src/menu/menu.c
     Src/menu/menuUnits.c
     Src/menu/streamBrowser.c
+    Src/menu/tempChanges.c
     Src/menu/screensaver.c
 )
 

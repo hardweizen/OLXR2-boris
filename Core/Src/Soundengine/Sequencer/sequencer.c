@@ -12,6 +12,7 @@
  */
 
 
+#include "menu/tempChanges.h"
 #include "stm32f7xx_hal.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/DrumVoice.h"
@@ -1002,6 +1003,7 @@ IN_ITCM_RAM void seq_setPendingPatternActive()
 		//a pattern loaded from another project replaces the slot's restored version now
 		preset_patternActivated();
 
+		tempChanges_forget(PAR_SHUFFLE);
 		activeParameters[PAR_SHUFFLE] = seq_patternSet.shuffle[seq_activePattern];
 		seq_setShuffle(activeParameters[PAR_SHUFFLE]/127.f);
 

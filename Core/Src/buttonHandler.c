@@ -32,6 +32,7 @@
 #include "Soundengine/CpuMeter.h"
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/PerfFx.h"
+#include "menu/tempChanges.h"
 
 //used to remember the last active page when entering the sequencer mode
 //needed to return to the previously shown page when seq mode button is released
@@ -321,12 +322,63 @@ static void buttonHandler_setTimeraction(uint8_t buttonNr) {
 static uint8_t buttonHandler_perfName = PERF_NONE;	//effect whose name is on the display
 static uint32_t buttonHandler_perfNameTime;
 #define PERF_NAME_TICKS	4000		//1 s
+//PERF held: changes of the settings are temporary (tempChanges.h)
+static uint8_t buttonHandler_perfHeld = 0;
+static uint8_t buttonHandler_perfNextScreen = 0;	//PERF was pressed on its page and nothing else since then
+static uint8_t buttonHandler_perfReturn = 0;		//settings were changed: back to the PERF page
+static uint32_t buttonHandler_perfPressTime;
+static uint8_t buttonHandler_keptShown = 0;
+#define PERF_TAP_TICKS	2000		//0.5 s
 const char* buttonHandler_shownPerfEffect(void)
 {
+	if(buttonHandler_keptShown)
+		return "Changes kept";
 	return buttonHandler_perfName != PERF_NONE && menu_activePage == PERF_PAGE ? perfFx_name(buttonHandler_perfName) : NULL;
+}
+static void buttonHandler_perfHoldBegin(void)
+{
+	buttonHandler_perfHeld = 1;
+	buttonHandler_perfReturn = 0;
+	buttonHandler_perfPressTime = systick_ticks;
+	tempChanges_begin();
+}
+static void buttonHandler_perfHoldEnd(void)
+{
+	if(!buttonHandler_perfHeld)
+		return;
+	buttonHandler_perfHeld = 0;
+	const uint8_t changed = tempChanges_any();
+	tempChanges_end();
+	if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
+		return;
+	if(menu_activePage == PERF_PAGE)
+	{
+		//a short press goes to the next screen
+		if(buttonHandler_perfNextScreen && !changed && !buttonHandler_perfReturn
+				&& systick_ticks - buttonHandler_perfPressTime < PERF_TAP_TICKS)
+			menu_switchPage(PERF_PAGE);
+	}
+	else if(changed || buttonHandler_perfReturn)
+	{
+		led_clearSelectLeds();
+		menu_switchPage(PERF_PAGE);
+	}
+}
+//REC while PERF is held: the changes stay. returns 0 if there are none
+static uint8_t buttonHandler_perfKeep(void)
+{
+	if(!buttonHandler_perfHeld || !tempChanges_any())
+		return 0;
+	tempChanges_keep();
+	buttonHandler_perfReturn = 1;
+	buttonHandler_keptShown = 1;
+	buttonHandler_perfNameTime = systick_ticks;
+	menu_repaintAll();
+	return 1;
 }
 static void buttonHandler_perfEffectPressed(uint8_t effect)
 {
+	buttonHandler_keptShown = 0;
 	perfFx_press(effect);
 	led_setValue(1, led_idx2StepLed(perfFx_button(effect)));
 	buttonHandler_perfName = effect;
@@ -344,9 +396,10 @@ static void buttonHandler_perfEffectReleased(uint8_t effect)
 }
 static void buttonHandler_perfTick(void)
 {
-	if(buttonHandler_perfName != PERF_NONE && systick_ticks - buttonHandler_perfNameTime >= PERF_NAME_TICKS)
+	if((buttonHandler_perfName != PERF_NONE || buttonHandler_keptShown) && systick_ticks - buttonHandler_perfNameTime >= PERF_NAME_TICKS)
 	{
 		buttonHandler_perfName = PERF_NONE;
+		buttonHandler_keptShown = 0;
 		menu_repaintAll();
 	}
 	//a pattern change clears the step LEDs
@@ -587,7 +640,11 @@ static void buttonHandler_handleModeButtons(uint8_t mode) {
 
 		//set menu to perf page
 		lastActiveSubPage = menu_getSubPage();
-		menu_switchPage(PERF_PAGE);
+		//already there: the next screen comes when the button is let go, holding it keeps this one
+		buttonHandler_perfNextScreen = menu_activePage == PERF_PAGE;
+		if(!buttonHandler_perfNextScreen)
+			menu_switchPage(PERF_PAGE);
+		buttonHandler_perfHoldBegin();
 		//menu_switchSubPage(0);
 		menu_repaintAll();
 
@@ -1800,6 +1857,7 @@ static void buttonHandler_voiceButtonPressed(uint8_t voiceNr)
 void buttonHandler_buttonPressed(uint8_t buttonNr) {
 
 	screensaver_touch();
+	buttonHandler_perfNextScreen = 0;
 
 
 	//------------------------------------------------------
@@ -2037,6 +2095,9 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 	case BUT_MODE2 :
 	case BUT_MODE3 :
 	case BUT_MODE4 :
+		//loading and saving work with the settings from before
+		if(buttonNr == BUT_MODE3 || buttonNr == BUT_MODE4)
+			tempChanges_undo();
 		buttonHandler_handleModeButtons((uint8_t) (buttonNr - BUT_MODE1));
 		break;
 
@@ -2158,7 +2219,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 		if (buttonHandler_getShift()) {
 			menu_switchSubPage(0,0);
 			menu_switchPage(RECORDING_PAGE);
-		} else {
+		} else if(!buttonHandler_perfKeep()) {
 			//toggle the led
 			buttonHandler_stateMemory.seqRecording = (uint8_t) ((1
 					- buttonHandler_stateMemory.seqRecording) & 0x01);
@@ -2340,6 +2401,10 @@ void buttonHandler_buttonReleased(uint8_t buttonNr) {
 		break;
 	case BUT_SEQ16:
 		buttonHandler_seqButtonReleased(15);
+		break;
+
+	case BUT_MODE2:
+		buttonHandler_perfHoldEnd();
 		break;
 
 	case BUT_MODE3:
