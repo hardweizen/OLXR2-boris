@@ -34,8 +34,8 @@
 #define MIX_SUB_PAGE 7		//voice pages: the last select button ...
 #define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
 #define NUM_SUB_PAGES 9
-#define CARD_SUB_PAGE 3			//MENU_MIDI_PAGE (config): the SD card as a USB drive
-#define LOAD_WAVES_SUB_PAGE 2	//MENU_MIDI_PAGE (config): wavetables from the card into the flash
+#define CARD_SUB_PAGE 4			//MENU_MIDI_PAGE (config): the SD card as a USB drive
+#define LOAD_WAVES_SUB_PAGE 3	//MENU_MIDI_PAGE (config): wavetables from the card into the flash
 #define MIKADO_SUB_PAGE 1		//EUKLID_PAGE: random patterns
 #define MASK_PARAMETER 0x07
 
@@ -406,6 +406,7 @@ enum NamesEnum
 	TEXT_WAVETABLE_SHAPE,
 	TEXT_LOAD_WAVES,
 	TEXT_CARD,
+	TEXT_MENU_WRAP,
 
 
 	NUM_NAMES
@@ -591,6 +592,7 @@ enum shortNamesEnum
 	SHORT_POSITION,
 	SHORT_LOAD,
 	SHORT_SUB_WAVE,
+	SHORT_MENU_WRAP,
 
 	
 };
@@ -820,6 +822,7 @@ enum longNamesEnum
 	LONG_LOAD_WAVES,
 	LONG_SUB_WAVE,
 	LONG_CARD,
+	LONG_MENU_WRAP,
 	
 };
 

@@ -379,6 +379,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SUB_WAVE, CAT_WAVETABLE, LONG_SUB_WAVE},/*TEXT_WAVETABLE_SHAPE*/
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
+		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
 
 
 };
@@ -739,6 +740,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_USB_AUDIO*/	DTYPE_MENU | (MENU_USB_AUDIO<<8),
 		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
 		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
+		/*PAR_MENU_WRAP*/	DTYPE_ON_OFF,
 };
 //---------------------------------------------------------------
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
@@ -4195,9 +4197,315 @@ static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 	else if(paramNr == PAR_MIKADO_RANGE && *value > MIKADO_MAX_RANGE)
 		*value = MIKADO_MAX_RANGE;
 }
+static uint8_t limitPotValue(int8_t diff, uint16_t paramNr);
+//only runs when a knob is turned: small instead of fast, -O3 made 11 KB of it
+#define HELD_STEP_CODE	__attribute__((noinline, optimize("Os")))
+//-----------------------------------------------------------------
+//a held step on a voice page: the change is only for the step, the kit gets its value back afterwards
+HELD_STEP_CODE static void menu_lockParameter(uint16_t paramNr)
+{
+	static uint8_t overwriteBufNr = 0;
+
+	// make changes temporary while an automation step is armed - save original value
+	if(buttonHandler_getArmedAutomationStep() != NO_STEP_SELECTED)
+	{
+    if(buttonHandler_originalParameter[0] == 0 && (buttonHandler_resetLock1 == 0)) // Space in buf 1
+    {
+      buttonHandler_originalParameter[0] = paramNr;
+      buttonHandler_originalValue[0] = activeParameters[paramNr];
+      seq_setActiveAutomationTrack(0);
+      buttonHandler_resetLock1 = 1;
+    }
+    else if (buttonHandler_originalParameter[0] == paramNr)
+    {
+      seq_setActiveAutomationTrack(0);
+      buttonHandler_resetLock1 = 1;
+    }
+    else if (buttonHandler_originalParameter[1] == 0 && (buttonHandler_resetLock2 == 0)) // No space in buf 1, but space in buf 2
+    {
+      buttonHandler_originalParameter[1] = paramNr;
+      buttonHandler_originalValue[1] = activeParameters[paramNr];
+      seq_setActiveAutomationTrack(1);
+      buttonHandler_resetLock2 = 1;
+    }
+    else if (buttonHandler_originalParameter[1] == paramNr)
+    {
+      seq_setActiveAutomationTrack(1);
+      buttonHandler_resetLock2 = 1;
+    }
+    else if (buttonHandler_originalParameter[0] != 0 && // New param but both DESTINATION buffers taken
+             buttonHandler_originalParameter[1] != 0)
+    {
+      if (overwriteBufNr == 0)
+      {
+        overwriteBufNr = 1; // Next overwrite on buf 1
+        seq_setActiveAutomationTrack(0);
+        buttonHandler_resetLock1 = 1;
+        //(the held step's lane 1 is overwritten by the recording; this cleared
+        //lane 1 of track 0 = voice 1 for the whole pattern)
+        activeParameters[buttonHandler_originalParameter[0]] = buttonHandler_originalValue[0];
+        if (buttonHandler_originalParameter[0] < 128) // => Sound Parameter
+        {
+          frontPanel_sendData(MIDI_CC,
+              (uint8_t) (buttonHandler_originalParameter[0]),
+              buttonHandler_originalValue[0]);
+        } 
+        else if (buttonHandler_originalParameter[0] >= 128 && (buttonHandler_originalParameter[0] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
+        {
+          frontPanel_sendData(CC_2,
+          (uint8_t) (buttonHandler_originalParameter[0] - 128),
+          buttonHandler_originalValue[0]);
+        } 
+        else
+        {
+          menu_parseGlobalParam(buttonHandler_originalParameter[0],
+          activeParameters[buttonHandler_originalParameter[0]]);
+        }
+
+        menu_repaintAll();
+
+        buttonHandler_originalParameter[0] = paramNr;
+        buttonHandler_originalValue[0] = activeParameters[paramNr];
+      }
+      else if (overwriteBufNr == 1)
+      {
+        overwriteBufNr = 0; // Next overwrite on buf 1
+        seq_setActiveAutomationTrack(1);
+        buttonHandler_resetLock2 = 1;
+        //(the held step's lane 2 is overwritten by the recording; this cleared
+        //lane 2 of track 1 = voice 2 for the whole pattern)
+        activeParameters[buttonHandler_originalParameter[1]] = buttonHandler_originalValue[1];
+        if (buttonHandler_originalParameter[1] < 128) // => Sound Parameter
+        {
+          frontPanel_sendData(MIDI_CC,
+              (uint8_t) (buttonHandler_originalParameter[1]),
+              buttonHandler_originalValue[1]);
+        } 
+        else if (buttonHandler_originalParameter[1] >= 128 && (buttonHandler_originalParameter[1] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
+        {
+          frontPanel_sendData(CC_2,
+          (uint8_t) (buttonHandler_originalParameter[1] - 128),
+          buttonHandler_originalValue[1]);
+        } 
+        else
+        {
+          menu_parseGlobalParam(buttonHandler_originalParameter[1],
+          activeParameters[buttonHandler_originalParameter[1]]);
+        }
+
+        menu_repaintAll();
+
+        buttonHandler_originalParameter[1] = paramNr;
+        buttonHandler_originalValue[1] = activeParameters[paramNr];
+      }
+    }
+  }
+}
+//-----------------------------------------------------------------
+//several held steps: a knob or the encoder moves each one up or down from its own value
+static struct
+{
+	uint16_t paramNr;		//what "start" and "moved" belong to
+	uint8_t pattern;
+	uint8_t changes;		//of the held buttons
+	int16_t moved;			//since then
+	uint8_t start[16];		//value of each held step
+} heldEdit;
+HELD_STEP_CODE static uint8_t menu_movedValue(uint16_t paramNr, uint8_t start, int16_t moved)
+{
+	const uint8_t shown = activeParameters[paramNr];
+	activeParameters[paramNr] = start;
+	const uint8_t value = limitPotValue((int8_t)moved, paramNr);
+	activeParameters[paramNr] = shown;
+	return value;
+}
+//a setting of the step menu that moves, -1 for others and those that all held steps get alike. newValue >= 0 sets it
+HELD_STEP_CODE static int16_t menu_stepValue(uint16_t paramNr, uint8_t stepNr, int16_t newValue)
+{
+	const uint8_t pattern = menu_getViewedPattern();
+	const uint8_t track = menu_getActiveVoice();
+	Step* step = &seq_patternSet.seq_subStepPattern[pattern][track][stepNr];
+	StepTiming* timing = &seq_patternSet.seq_stepTiming[pattern][track][stepNr];
+	const uint8_t set = newValue >= 0;
+	const uint8_t value = (uint8_t)newValue;
+	switch(paramNr)
+	{
+	case PAR_STEP_VOLUME:
+		if(set) step->volume = (uint8_t)((step->volume & ~STEP_VOLUME_MASK) | (value & STEP_VOLUME_MASK));
+		return step->volume & STEP_VOLUME_MASK;
+	case PAR_STEP_PROB:
+		if(set) step->prob = value;
+		return step->prob;
+	case PAR_STEP_NOTE:
+		if(set) step->note = value;
+		return step->note;
+	case PAR_STEP_FLAM:
+		if(set) timing->flam = value;
+		return timing->flam;
+	case PAR_STEP_SHIFT:
+		if(set) timing->shift = value;
+		return timing->shift;
+	case PAR_P1_VAL:
+		if(set) step->param1Val = value;
+		return step->param1Val;
+	case PAR_P2_VAL:
+		if(set) step->param2Val = value;
+		return step->param2Val;
+	default:
+		return -1;
+	}
+}
+static Step* menu_heldAutomation(uint8_t button)
+{
+	return &seq_patternSet.seq_subStepPattern[seq_activePattern][menu_getActiveVoice()][buttonHandler_getHeldStep(button)];
+}
+//in the lane that has the setting already, otherwise a free one, otherwise the one the display uses
+HELD_STEP_CODE static void menu_automateStep(Step* step, uint16_t paramNr, uint8_t value)
+{
+	const uint16_t target1 = seq_automationTarget(step->param1Nr);
+	const uint16_t target2 = seq_automationTarget(step->param2Nr);
+	const uint8_t stored = (uint8_t)(paramNr < 127 ? paramNr + 1 : paramNr);
+	uint8_t lane = seq_getActiveAutomationTrack();
+	if(target1 == paramNr)
+		lane = 0;
+	else if(target2 == paramNr)
+		lane = 1;
+	else if(target1 == PAR_NONE)
+		lane = 0;
+	else if(target2 == PAR_NONE)
+		lane = 1;
+	if(lane == 0)
+	{
+		step->param1Nr = stored;
+		step->param1Val = value;
+	}
+	else
+	{
+		step->param2Nr = stored;
+		step->param2Val = value;
+	}
+}
+HELD_STEP_CODE static uint8_t menu_isMovable(uint16_t paramNr)
+{
+	if(menu_activePage == SEQ_PAGE)
+		return menu_stepValue(paramNr, 0, -1) >= 0;
+	if(paramNr >= END_OF_SOUND_PARAMETERS || paramNr == 127 || paramNr == PAR_NONE)
+		return 0;
+	switch(menu_paramDtype(paramNr) & 0xFF)
+	{
+	case DTYPE_0B127:
+	case DTYPE_PM63:
+	case DTYPE_0B100:
+	case DTYPE_1B16:
+	case DTYPE_1B64:
+	case DTYPE_0B15:
+	case DTYPE_NOTE_NAME:
+		return 1;
+	default:				//lists and switches: all steps get the same
+		return 0;
+	}
+}
+//returns 0 if there is nothing to do here: less than two held steps, or a setting they all get alike
+HELD_STEP_CODE static uint8_t menu_changeHeldSteps(uint16_t paramNr, int16_t diff)
+{
+	const uint16_t buttons = buttonHandler_getHeldSteps();
+	if(!(buttons & (buttons-1)) || !menu_isMovable(paramNr))
+		return 0;
+
+	const uint8_t isStepMenu = menu_activePage == SEQ_PAGE;
+	const uint8_t pattern = isStepMenu ? menu_getViewedPattern() : seq_activePattern;
+	if(!isStepMenu)
+		menu_lockParameter(paramNr);
+
+	if(heldEdit.paramNr != paramNr || heldEdit.pattern != pattern || heldEdit.changes != buttonHandler_getHeldChanges())
+	{
+		heldEdit.paramNr = paramNr;
+		heldEdit.pattern = pattern;
+		heldEdit.changes = buttonHandler_getHeldChanges();
+		heldEdit.moved = 0;
+		//a step without its own value starts from the kit's
+		const uint8_t kitValue = buttonHandler_originalValue[buttonHandler_originalParameter[0] == paramNr ? 0 : 1];
+		for(uint8_t i=0;i<16;i++)
+		{
+			if(!(buttons & (1<<i)))
+				continue;
+			if(isStepMenu)
+				heldEdit.start[i] = (uint8_t)menu_stepValue(paramNr, buttonHandler_getHeldStep(i), -1);
+			else
+			{
+				const Step* step = menu_heldAutomation(i);
+				heldEdit.start[i] = seq_automationTarget(step->param1Nr) == paramNr ? step->param1Val
+								  : seq_automationTarget(step->param2Nr) == paramNr ? step->param2Val : kitValue;
+			}
+		}
+	}
+
+	int16_t moved = heldEdit.moved + diff;
+	moved = moved > 127 ? 127 : moved < -127 ? -127 : moved;
+	const uint8_t shownStep = isStepMenu ? activeParameters[PAR_ACTIVE_STEP] : (uint8_t)buttonHandler_getArmedAutomationStep();
+	uint8_t changed = 0;
+	for(uint8_t i=0;i<16;i++)
+	{
+		if(!(buttons & (1<<i)))
+			continue;
+		const uint8_t value = menu_movedValue(paramNr, heldEdit.start[i], moved);
+		if(value != menu_movedValue(paramNr, heldEdit.start[i], heldEdit.moved))
+			changed = 1;
+		const uint8_t stepNr = buttonHandler_getHeldStep(i);
+		if(isStepMenu)
+			menu_stepValue(paramNr, stepNr, value);
+		else
+			menu_automateStep(menu_heldAutomation(i), paramNr, value);
+		if(stepNr == shownStep)
+			activeParameters[paramNr] = value;
+	}
+	//all at the limit: turning back has an effect at once. Those that got there earlier keep their distance
+	if(changed)
+		heldEdit.moved = moved;
+	preset_touchTimer(PRESET_PAT_TIMER);
+	return 1;
+}
+//lists and switches: after the change of the step on the display the other held ones get its value
+HELD_STEP_CODE static void menu_copyToHeldSteps(uint16_t paramNr)
+{
+	const uint16_t buttons = buttonHandler_getHeldSteps();
+	if(!(buttons & (buttons-1)))
+		return;
+
+	const uint8_t pattern = menu_getViewedPattern();
+	const uint8_t track = menu_getActiveVoice();
+	const uint8_t shownStep = activeParameters[PAR_ACTIVE_STEP];
+	uint8_t automation = 0;
+	if(menu_activePage != SEQ_PAGE)
+	{
+		//(not everything on a voice page can be set per step)
+		const Step* step = &seq_patternSet.seq_subStepPattern[seq_activePattern][track][buttonHandler_getArmedAutomationStep()];
+		const uint8_t lane = seq_getActiveAutomationTrack();
+		if(paramNr == PAR_NONE || seq_automationTarget(lane == 0 ? step->param1Nr : step->param2Nr) != paramNr)
+			return;
+		automation = lane == 0 ? step->param1Val : step->param2Val;
+	}
+	for(uint8_t i=0;i<16;i++)
+	{
+		if(!(buttons & (1<<i)))
+			continue;
+		const uint8_t stepNr = buttonHandler_getHeldStep(i);
+		Step* steps = seq_patternSet.seq_subStepPattern[pattern][track];
+		if(menu_activePage != SEQ_PAGE)
+			menu_automateStep(menu_heldAutomation(i), paramNr, automation);
+		else if(paramNr == PAR_STEP_CONDITION)
+			seq_patternSet.condition[pattern][track][stepNr] = seq_patternSet.condition[pattern][track][shownStep];
+		else if(paramNr == PAR_P1_DEST)
+			steps[stepNr].param1Nr = steps[shownStep].param1Nr;
+		else if(paramNr == PAR_P2_DEST)
+			steps[stepNr].param2Nr = steps[shownStep].param2Nr;
+	}
+	preset_touchTimer(PRESET_PAT_TIMER);
+}
 //-----------------------------------------------------------------
 static void menu_encoderChangeParameter(int8_t inc)
 {
+	buttonHandler_valueTurned();
 	menu_fetchTrackPlay();
 	preset_touchTimer(PRESET_KIT_TIMER);
 
@@ -4206,6 +4514,11 @@ static void menu_encoderChangeParameter(int8_t inc)
 
 	//get address from top1-8 from activeParameter (base adress top1 + offset)
 	uint16_t paramNr		= pgm_read_word(&menu_getPage(menu_activePage,activePage)->bot1 + activeParameter);
+	if(menu_changeHeldSteps(paramNr, inc))
+		return;
+	//(this changed the kit too)
+	if(buttonHandler_getArmedAutomationStep() != NO_STEP_SELECTED && paramNr != PAR_NONE && paramNr < END_OF_SOUND_PARAMETERS)
+		menu_lockParameter(paramNr);
 	//uint8_t *paramValue = &mainParameters[paramNr];
 	uint8_t *paramValue;
 
@@ -4405,115 +4718,78 @@ static void menu_encoderChangeParameter(int8_t inc)
 		frontPanel_sendData(CC_2,(uint8_t)(paramNr-128),*paramValue);
 	else // non sound parameters (ie current step data, etc)
 		menu_parseGlobalParam(paramNr,activeParameters[paramNr]);
+	menu_copyToHeldSteps(paramNr);
 
 	//frontPanel_sendData(0xb0,paramNr,*paramValue);
 }
 
 //-----------------------------------------------------------------
-// given an encoder wheel change, will set the menu item to the correct new one
-// or not change it if boundaries are reached
-static void menu_moveToMenuItem(int8_t inc)
+//the sub pages the encoder goes round on the active page, in their order. Returns how many
+static uint8_t menu_getRound(uint8_t* subPages)
 {
-
-	int8_t activeParameter	= menuIndex & MASK_PARAMETER; // will be 0 to 7
-	int8_t activePage		= (int8_t)(menuIndex >> PAGE_SHIFT); // will be 0 to 31
-
-	uint8_t param;
-	uint8_t allowedSkips	=3; //how many skip items do we allow in a row
-
-	// clamp encoder to +/- 1 to make logic simpler
-	inc = inc>0?1:-1;
-
-checkvalid:
-	DISABLE_CONV_WARNING
-	activeParameter+=inc; // set new desired active parameter value
-	END_DISABLE_CONV_WARNING
-	if(inc > 0) {
-		if(activeParameter == 4) { // move to 2nd section of sub-page
-
-		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
-			if(menu_activePage == FX_MODE_PAGE && activePage != FX_EQ_SUB_PAGE) {
-				//handled below
-			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE) { //the third screen of MIX
-				activePage = MIX_SUB_PAGE_2;
-				activeParameter = 0;
-			} else if(menu_hasScreenRow()){ // in global menu, we can move to next sub-page
-
-				activeParameter=0; // set to par 0 of next sub page
-				activePage++; // and change page
-				if(activePage >=NUM_SUB_PAGES)
-					activePage=0; // wrap around to 1st (would only happen if we fill all 8. unlikely)
-			} else
-				return; // moved past last param on section 2. not allowed in most modes
-		}
-	} else { // inc == -1
-		if(activeParameter == 3) { // move to first section of sub-page
-
-		} else if(activeParameter==-1) { // if we went past 0
-			if(menu_activePage == FX_MODE_PAGE && activePage >= FX_REVERB_SUB_PAGE) {
-				//handled below
-			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE_2) {
-				activePage = MIX_SUB_PAGE;
-				activeParameter = 7;
-			} else if(menu_hasScreenRow()) { // in global menu, we can move to previous sub-page
-
-				activeParameter=7; // put us on the last param of the previous sub-page
-				activePage--; // and change page
-				if(activePage < 0)
-					activePage=NUM_SUB_PAGES-1; //wrap around to last page (would only happen if we fill all 8. unlikely)
-			} else
-				return; // move past first param on section 1. not allowed in most modes
-		}
-	}
-
-	//FX page: the reverb, the master compressor and the EQ follow the last parameter of the effect
+	uint8_t num = 0;
 	if(menu_activePage == FX_MODE_PAGE)
 	{
-		if(activePage >= FX_REVERB_SUB_PAGE && activeParameter < 0)
-		{
-			activePage = activePage > FX_REVERB_SUB_PAGE ? (int8_t)(activePage - 1) : (int8_t)fxBus.fxType;
-			activeParameter = 7;
-			while(activeParameter > 0
-					&& pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY)
-				activeParameter--;
-		}
-		else if(activePage != FX_EQ_SUB_PAGE && inc > 0
-				&& (activeParameter > 7
-					|| pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY))
-		{
-			activePage = activePage >= FX_REVERB_SUB_PAGE ? (int8_t)(activePage + 1) : FX_REVERB_SUB_PAGE;
-			activeParameter = 0;
-		}
+		//the reverb, the master compressor and the EQ follow the effect
+		subPages[num++] = fxBus.fxType;
+		for(uint8_t i=FX_REVERB_SUB_PAGE;i<=FX_EQ_SUB_PAGE;i++)
+			subPages[num++] = i;
 	}
-
-	//screens that aren't full: on to the next one, back to the last parameter of the one before
-	if(menu_hasScreenRow())
+	else if(menu_hasScreenRow())
 	{
-		const uint8_t* const texts = &menu_getPage(menu_activePage,activePage)->top1;
-		if(inc > 0 && texts[activeParameter] == TEXT_EMPTY && menu_isScreen((uint8_t)(activePage + 1)))
+		do
 		{
-			activePage++;
-			activeParameter = 0;
-		}
-		while(inc < 0 && activeParameter > 0 && texts[activeParameter] == TEXT_EMPTY)
-			activeParameter--;
+			subPages[num] = num;
+			num++;
+		} while(menu_isScreen(num));
 	}
-
-	// read the new param
-	param = pgm_read_byte(&menu_getPage(menu_activePage,activePage)->top1 + activeParameter);
-	if(param == TEXT_SKIP) {
-		if(allowedSkips--) // skip this one and check the next
-			goto checkvalid;
-		else
-			return; // would never happen unless we have > 3 skips in a row
+	else if(menu_activePage <= VOICE7_PAGE && menu_getSubPage() == MIX_SUB_PAGE)
+	{
+		subPages[num++] = MIX_SUB_PAGE;
+		subPages[num++] = MIX_SUB_PAGE_2;	//its third screen
 	}
+	else
+		subPages[num++] = (uint8_t)(menuIndex >> PAGE_SHIFT);
+	return num;
+}
+//-----------------------------------------------------------------
+//the next setting of a sub page behind (inc 1) or before (inc -1) a place; 8: none
+static uint8_t menu_nextSetting(const uint8_t subPage, int8_t place, const int8_t inc)
+{
+	const uint8_t* const texts = &menu_getPage(menu_activePage,subPage)->top1;
+	for(place = (int8_t)(place + inc);place >= 0 && place < 8;place = (int8_t)(place + inc))
+	{
+		const uint8_t text = pgm_read_byte(texts + place);
+		if(text != TEXT_EMPTY && text != TEXT_SKIP)
+			return (uint8_t)place;
+	}
+	return 8;
+}
+//-----------------------------------------------------------------
+// given an encoder wheel change, will set the menu item to the next or previous one. With PAR_MENU_WRAP
+// they go round: after the last one of the last screen comes the first one again, also backwards
+static void menu_moveToMenuItem(int8_t inc)
+{
+	uint8_t subPages[NUM_SUB_PAGES];
+	const uint8_t num = menu_getRound(subPages);
+	uint8_t place = 0;
 
-	if(param == TEXT_EMPTY) // disallow the change
-		return;
+	// clamp encoder to +/- 1: a fast turn doesn't skip settings
+	inc = inc>0?1:-1;
 
-	// set the change
-	menuIndex = (uint8_t)( (activePage << PAGE_SHIFT) | activeParameter);
+	while(place < num - 1 && subPages[place] != menuIndex >> PAGE_SHIFT)
+		place++;
 
+	uint8_t parameter = menu_nextSetting(subPages[place], menuIndex & MASK_PARAMETER, inc);
+	for(uint8_t i=0;i<num && parameter == 8;i++)
+	{
+		if(!activeParameters[PAR_MENU_WRAP] && place == (inc > 0 ? num - 1 : 0))
+			return;
+		place = (uint8_t)((place + num + inc) % num);
+		parameter = menu_nextSetting(subPages[place], inc > 0 ? -1 : 8, inc);
+	}
+	if(parameter != 8)	//8: a page without settings
+		menuIndex = (uint8_t)( (subPages[place] << PAGE_SHIFT) | parameter);
 }
 
 //-----------------------------------------------------------------
@@ -5245,7 +5521,7 @@ static void menu_processSpecialCaseValues(uint16_t paramNr/*, const uint8_t *val
 	}
 }
 //-----------------------------------------------------------------
-static uint8_t limitPotValue(int8_t diff, uint16_t paramNr)
+__attribute__((noinline)) static uint8_t limitPotValue(int8_t diff, uint16_t paramNr)
 {
 	uint8_t originalValue;
 	if(paramNr >= END_OF_SOUND_PARAMETERS)
@@ -5507,6 +5783,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		}
 		return 0;
 	}
+	buttonHandler_valueTurned();
 	preset_touchTimer(PRESET_KIT_TIMER);
 
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
@@ -5540,6 +5817,9 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	if(paramNr == PAR_NONE)
 		return 0;
 
+	if(menu_changeHeldSteps(paramNr, diff))
+		return 1;
+
 	//parameter fetch. given the value of the pot, and the parameter number
 	// fetch the actual numeric value that the parameter should be set to
 	uint8_t dtypeValue = limitPotValue(diff, paramNr);//getDtypeValue(potValue,paramNr);
@@ -5554,8 +5834,6 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	}
 
 	menu_processSpecialCaseValues(paramNr/*,&dtypeValue*/);
-
-  static uint8_t overwriteBufNr = 0;
 
   ////////////////////////////
 
@@ -5623,100 +5901,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 
 
   ////////////////////////////
-	// make changes temporary while an automation step is armed - save original value
-	if(buttonHandler_getArmedAutomationStep() != NO_STEP_SELECTED)
-	{
-    if(buttonHandler_originalParameter[0] == 0 && (buttonHandler_resetLock1 == 0)) // Space in buf 1
-    {
-      buttonHandler_originalParameter[0] = paramNr;
-      buttonHandler_originalValue[0] = activeParameters[paramNr];
-      seq_setActiveAutomationTrack(0);
-      buttonHandler_resetLock1 = 1;
-    }
-    else if (buttonHandler_originalParameter[0] == paramNr)
-    {
-      seq_setActiveAutomationTrack(0);
-      buttonHandler_resetLock1 = 1;
-    }
-    else if (buttonHandler_originalParameter[1] == 0 && (buttonHandler_resetLock2 == 0)) // No space in buf 1, but space in buf 2
-    {
-      buttonHandler_originalParameter[1] = paramNr;
-      buttonHandler_originalValue[1] = activeParameters[paramNr];
-      seq_setActiveAutomationTrack(1);
-      buttonHandler_resetLock2 = 1;
-    }
-    else if (buttonHandler_originalParameter[1] == paramNr)
-    {
-      seq_setActiveAutomationTrack(1);
-      buttonHandler_resetLock2 = 1;
-    }
-    else if (buttonHandler_originalParameter[0] != 0 && // New param but both DESTINATION buffers taken
-             buttonHandler_originalParameter[1] != 0)
-    {
-      if (overwriteBufNr == 0)
-      {
-        overwriteBufNr = 1; // Next overwrite on buf 1
-        seq_setActiveAutomationTrack(0);
-        buttonHandler_resetLock1 = 1;
-        //(the held step's lane 1 is overwritten by the recording; this cleared
-        //lane 1 of track 0 = voice 1 for the whole pattern)
-        activeParameters[buttonHandler_originalParameter[0]] = buttonHandler_originalValue[0];
-        if (buttonHandler_originalParameter[0] < 128) // => Sound Parameter
-        {
-          frontPanel_sendData(MIDI_CC,
-              (uint8_t) (buttonHandler_originalParameter[0]),
-              buttonHandler_originalValue[0]);
-        } 
-        else if (buttonHandler_originalParameter[0] >= 128 && (buttonHandler_originalParameter[0] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
-        {
-          frontPanel_sendData(CC_2,
-          (uint8_t) (buttonHandler_originalParameter[0] - 128),
-          buttonHandler_originalValue[0]);
-        } 
-        else
-        {
-          menu_parseGlobalParam(buttonHandler_originalParameter[0],
-          activeParameters[buttonHandler_originalParameter[0]]);
-        }
-
-        menu_repaintAll();
-
-        buttonHandler_originalParameter[0] = paramNr;
-        buttonHandler_originalValue[0] = activeParameters[paramNr];
-      }
-      else if (overwriteBufNr == 1)
-      {
-        overwriteBufNr = 0; // Next overwrite on buf 1
-        seq_setActiveAutomationTrack(1);
-        buttonHandler_resetLock2 = 1;
-        //(the held step's lane 2 is overwritten by the recording; this cleared
-        //lane 2 of track 1 = voice 2 for the whole pattern)
-        activeParameters[buttonHandler_originalParameter[1]] = buttonHandler_originalValue[1];
-        if (buttonHandler_originalParameter[1] < 128) // => Sound Parameter
-        {
-          frontPanel_sendData(MIDI_CC,
-              (uint8_t) (buttonHandler_originalParameter[1]),
-              buttonHandler_originalValue[1]);
-        } 
-        else if (buttonHandler_originalParameter[1] >= 128 && (buttonHandler_originalParameter[1] < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
-        {
-          frontPanel_sendData(CC_2,
-          (uint8_t) (buttonHandler_originalParameter[1] - 128),
-          buttonHandler_originalValue[1]);
-        } 
-        else
-        {
-          menu_parseGlobalParam(buttonHandler_originalParameter[1],
-          activeParameters[buttonHandler_originalParameter[1]]);
-        }
-
-        menu_repaintAll();
-
-        buttonHandler_originalParameter[1] = paramNr;
-        buttonHandler_originalValue[1] = activeParameters[paramNr];
-      }
-    }
-  }
+	menu_lockParameter(paramNr);
     /////////////////////////////
 
 	
@@ -5855,6 +6040,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		break;
 	}
 	}
+	menu_copyToHeldSteps(paramNr);
 
 	return 1;
 }

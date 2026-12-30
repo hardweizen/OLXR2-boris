@@ -14,7 +14,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
   length and speed come with the rhythm. Empty and muted tracks stay out.
 - **It goes with the other effects,** e.g. `Loop 4` with `Swap`. The roll on step 1 still plays the kick.
 
-Everything else is the same as in 1.01b.
+Everything else is the same as in 1.04b.
 
 ## What it adds to OpenElixir-02
 
@@ -34,8 +34,10 @@ Everything else is the same as in 1.01b.
 - **MIDI tracks** for VSTs and external synths, with their audio back in by USB.
 - **Scales:** one root note and scale for the kit, switched on per voice, so random knob turns stay in key.
 - **Track speed:** each track at its own speed, from a quarter to four times, with triplets.
+- **Several steps at once:** hold them and turn a knob.
 - **Track settings:** probability, random velocity, humanizer and random notes for all steps of a track, and a reset of all its steps.
 - **Mikado:** random rhythms and notes for a track, in the kit's scale.
+- **Menus that go round:** after the last setting comes the first again.
 - **DJ filter by MIDI:** CC 1, resonance NRPN 139.
 - **Less CPU load** for the Modal engine.
 

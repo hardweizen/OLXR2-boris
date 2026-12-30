@@ -186,6 +186,15 @@ uint8_t buttonHandler_getSave();
 //--------------------------------------------------------
 int8_t buttonHandler_getArmedAutomationStep();
 //--------------------------------------------------------
+/** held step buttons (bit per button) whose values a knob changes, 0 if there are none */
+uint16_t buttonHandler_getHeldSteps(void);
+/** the step of a held button */
+uint8_t buttonHandler_getHeldStep(uint8_t button);
+/** changes when a step button is pressed or released */
+uint8_t buttonHandler_getHeldChanges(void);
+/** before a value is changed by knob or encoder: the step on the display is one of the held ones */
+void buttonHandler_valueTurned(void);
+//--------------------------------------------------------
 void buttonHandler_muteVoice(uint8_t voice, uint8_t isMuted);
 //--------------------------------------------------------
 void buttonHandler_showMuteLEDs();

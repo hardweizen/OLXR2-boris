@@ -36,6 +36,7 @@ Click the encoder on any setting to see its full name and unit.
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
 On the voice pages, PERF, SHIFT + PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
+The settings go round: after the last one comes the first again, also backwards. Voice pages: round the screens of the same button. Lists (engines, kits, patterns) stop at their ends. Switch it off with `wrp` in the config menu (SHIFT + CONFIG, 5th screen).
 
 ## FX sends (MIX page of each voice, 3rd screen)
 
@@ -361,7 +362,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `flm shf`, automation |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor, EQ |
-| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `Load waves?`, `SD card to USB?` |
+| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `Load waves?`, `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
 | SHIFT + PERF | Euclid generator, again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |
@@ -370,6 +371,9 @@ Including those of OpenElixir-02 and the original firmware.
 | LOAD or SAVE + KIT, MORPH, PATTERN, SONG, PROJECT | load or save it; "Change Project" shows other projects |
 | SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off |
 | **Steps and tracks** | |
+| voice page: hold a step, turn a knob | value for this step only, up to two settings per step. An LFO or the velocity on the same setting moves it around this value |
+| step menu: hold several steps, turn a knob | `vel nte prb flm shf` and automation values go up or down from each step's own value; `cnd` and automation targets become the same |
+| voice page: hold a step until it blinks, add more, turn a knob | sound setting for all held steps, up or down from each one's own value; lists become the same |
 | hold COPY, press the source voice, then the target voice | copy a track |
 | SHIFT + COPY | clear menu: kit, track, steps, pattern, automation 1 or 2. Keep SHIFT held |
 | SHIFT + COPY while recording and playing | erase the steps of the voice while held |
@@ -388,7 +392,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

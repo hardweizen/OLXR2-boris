@@ -66,7 +66,7 @@ volatile static int8_t buttonHandler_armedAutomationStep = NO_STEP_SELECTED;
 #define DISARM_AUTOMATION	0x00
 
 //--------------------------------------------------------
-static void buttonHandler_armTimerActionStep(int8_t stepNr) {
+__attribute__((noinline)) static void buttonHandler_armTimerActionStep(int8_t stepNr) {
 #if 0
 	//check if sub or main step
 	const uint8_t isMainStep = ((stepNr % 8) == 0);
@@ -140,7 +140,7 @@ static void buttonHandler_armTimerActionStep(int8_t stepNr) {
 
 }
 //--------------------------------------------------------
-static void buttonHandler_disarmTimerActionStep() {
+__attribute__((noinline)) static void buttonHandler_disarmTimerActionStep() {
   ///////
   // buttonHandler_armedAutomationStep != NO_STEP_SELECTED;
   ///////
@@ -359,6 +359,103 @@ static void buttonHandler_perfTick(void)
 		}
 	}
 }
+//--------------------------------------------------------
+//(called now and then: small instead of fast)
+#define HELD_STEP_CODE	__attribute__((noinline, optimize("Os")))
+//held step buttons: a turned knob changes all of them (menu_changeHeldSteps)
+static struct
+{
+	uint16_t buttons;		//bit per step button
+	int8_t step[16];		//its step (the bar can be changed meanwhile)
+	uint8_t track, mode;	//when they were pressed
+	uint8_t changes;		//counts presses and releases
+	uint8_t nextScreen;		//step menu: the selected step was pressed again, its release shows the next screen
+} heldSteps;
+static uint8_t buttonHandler_heldStepsValid(void)
+{
+	return heldSteps.track == menu_getActiveVoice() && heldSteps.mode == buttonHandler_stateMemory.selectButtonMode;
+}
+HELD_STEP_CODE uint16_t buttonHandler_getHeldSteps(void)
+{
+	if(!buttonHandler_heldStepsValid())
+		return 0;
+	//a voice page: only from when they blink
+	if(heldSteps.mode == SELECT_MODE_VOICE && buttonHandler_armedAutomationStep == NO_STEP_SELECTED)
+		return 0;
+	return heldSteps.buttons;
+}
+uint8_t buttonHandler_getHeldStep(uint8_t button)
+{
+	return (uint8_t)heldSteps.step[button];
+}
+uint8_t buttonHandler_getHeldChanges(void)
+{
+	return heldSteps.changes;
+}
+HELD_STEP_CODE static void buttonHandler_blinkHeldSteps(void)
+{
+	const uint16_t buttons = buttonHandler_getHeldSteps();
+	for(uint8_t i=0;i<16;i++)
+	{
+		if(buttons & (1<<i))
+		{
+			led_setBlinkLed(led_idx2StepLed(i), 0);	//(on twice would take two places)
+			led_setBlinkLed(led_idx2StepLed(i), 1);
+		}
+	}
+}
+HELD_STEP_CODE static void buttonHandler_holdStep(uint8_t button)
+{
+	if(!buttonHandler_heldStepsValid())
+		heldSteps.buttons = 0;
+	if(!heldSteps.buttons && buttonHandler_armedAutomationStep != NO_STEP_SELECTED)
+		buttonHandler_disarmTimerActionStep();
+	heldSteps.track = menu_getActiveVoice();
+	heldSteps.mode = buttonHandler_stateMemory.selectButtonMode;
+	heldSteps.step[button] = (int8_t)(button + menu_activeBar*16);
+	heldSteps.buttons |= (uint16_t)(1<<button);
+	heldSteps.changes++;
+	heldSteps.nextScreen = 0;
+}
+//another held step is the one on the display
+HELD_STEP_CODE static void buttonHandler_armOtherStep(int8_t step)
+{
+	buttonHandler_disarmTimerActionStep();
+	buttonHandler_armTimerActionStep(step);
+	buttonHandler_blinkHeldSteps();
+}
+HELD_STEP_CODE void buttonHandler_valueTurned(void)
+{
+	heldSteps.nextScreen = 0;
+	const uint16_t buttons = buttonHandler_getHeldSteps();
+	if(!buttons)
+		return;
+
+	//the step on the display was released, others are still held: show one of them
+	const uint8_t isStepMenu = heldSteps.mode == SELECT_MODE_STEP;
+	const int8_t shown = isStepMenu ? (int8_t)activeParameters[PAR_ACTIVE_STEP] : buttonHandler_armedAutomationStep;
+	uint8_t first = 16;
+	for(uint8_t i=0;i<16;i++)
+	{
+		if(!(buttons & (1<<i)))
+			continue;
+		if(heldSteps.step[i] == shown)
+			return;
+		if(first == 16)
+			first = i;
+	}
+	if(!isStepMenu)
+	{
+		buttonHandler_armOtherStep(heldSteps.step[first]);
+		return;
+	}
+	led_setBlinkLed(selectedStepLed, 0);
+	buttonHandler_selectedStep = first;
+	selectedStepLed = led_idx2StepLed(first);
+	activeParameters[PAR_ACTIVE_STEP] = (uint8_t)heldSteps.step[first];
+	frontPanel_sendData(SEQ_CC, SEQ_REQUEST_STEP_PARAMS, (uint8_t)heldSteps.step[first]);
+	buttonHandler_blinkHeldSteps();
+}
 //periodically called handler for timed actions
 //-> hold a step button for a long time to select/rec automation
 void buttonHandler_tick() {
@@ -368,6 +465,7 @@ void buttonHandler_tick() {
 		{
 			//select step
 			buttonHandler_armTimerActionStep(buttonHandler_buttonTimerStepNr);
+			buttonHandler_blinkHeldSteps();
 			//reset
 			buttonHandler_buttonTimerStepNr = TIMER_ACTION_OCCURED; //NO_STEP_SELECTED;
 		}
@@ -856,9 +954,9 @@ static void buttonHandler_selectActiveStep(uint8_t ledNr, uint8_t seqButtonPress
 	led_setBlinkLed(selectedStepLed, 0);
 	led_setValue(0, selectedStepLed);
 
-	if (buttonHandler_selectedStep == (seqButtonPressed)) {
-		menu_switchSubPage(menu_getSubPage(), 1); //to enable toggle
-	}
+	//the selected step again: the next screen, on release (it can also be held to change values)
+	if (buttonHandler_selectedStep == seqButtonPressed && heldSteps.buttons == (1<<seqButtonPressed))
+		heldSteps.nextScreen = 1;
 
 	//update active step
 	buttonHandler_selectedStep = (uint8_t) (seqButtonPressed);
@@ -1258,9 +1356,14 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			// can record automation for the one button. The regular handling for
 			// adding/removing step is handled in the button release
 			//buttonHandler_setTimeraction((uint8_t) (seqButtonPressed * 8));
-			buttonHandler_setTimeraction((uint8_t) (seqButtonPressed + menu_activeBar*16));
+			buttonHandler_holdStep(seqButtonPressed);
+			if(buttonHandler_armedAutomationStep != NO_STEP_SELECTED)
+				buttonHandler_armOtherStep(heldSteps.step[seqButtonPressed]);	//joins the held ones
+			else
+				buttonHandler_setTimeraction((uint8_t) (seqButtonPressed + menu_activeBar*16));
 			break;
 		case SELECT_MODE_STEP:
+			buttonHandler_holdStep(seqButtonPressed);
 			led_clearAllBlinkLeds();
 			buttonHandler_selectActiveStep(ledNr, seqButtonPressed);
 
@@ -1269,6 +1372,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 
 			//set Mode button blinking again
 			led_setBlinkLed(LED_MODE1, 1);
+			buttonHandler_blinkHeldSteps();
 			break;
 
 		case SELECT_MODE_PATTERN:
@@ -1342,6 +1446,53 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 	} // is shift being held down
 }
 //--------------------------------------------------------
+HELD_STEP_CODE static int8_t buttonHandler_anyHeldStep(void)
+{
+	int8_t step = NO_STEP_SELECTED;
+	for(uint8_t i=0;i<16;i++)
+	{
+		if(heldSteps.buttons & (1<<i))
+			step = heldSteps.step[i];
+	}
+	return step;
+}
+//--------------------------------------------------------
+//returns 1 while other steps are held
+HELD_STEP_CODE static uint8_t buttonHandler_releaseHeldStep(uint8_t button)
+{
+	const uint16_t bit = (uint16_t)(1<<button);
+	if(!(heldSteps.buttons & bit))
+		return heldSteps.buttons != 0 && buttonHandler_heldStepsValid();
+
+	//(in the step menu the selected step goes on blinking)
+	if((buttonHandler_getHeldSteps() & bit) && (heldSteps.mode != SELECT_MODE_STEP || button != buttonHandler_selectedStep))
+		led_setBlinkLed(led_idx2StepLed(button), 0);
+
+	heldSteps.buttons &= (uint16_t)~bit;
+	heldSteps.changes++;
+	if(!buttonHandler_heldStepsValid())
+		heldSteps.buttons = 0;
+
+	if(heldSteps.nextScreen && buttonHandler_heldStepsValid())
+	{
+		menu_switchSubPage(menu_getSubPage(), 1); //to enable toggle
+		menu_repaintAll();
+	}
+	heldSteps.nextScreen = 0;
+
+	//a short press while another one is held: that one can still start to blink
+	if(heldSteps.buttons && buttonHandler_buttonTimerStepNr >= 0)
+		buttonHandler_buttonTimerStepNr = buttonHandler_anyHeldStep();
+	//with SHIFT (bigger steps), LOAD or SAVE the release does nothing else: the held step must still end
+	if(!heldSteps.buttons && (buttonHandler_getShift() || buttonHandler_getLoad() || buttonHandler_getSave()))
+	{
+		buttonHandler_buttonTimerStepNr = NO_STEP_SELECTED;
+		if(buttonHandler_armedAutomationStep != NO_STEP_SELECTED)
+			buttonHandler_disarmTimerActionStep();
+	}
+	return heldSteps.buttons != 0;
+}
+//--------------------------------------------------------
 static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 {
 
@@ -1349,6 +1500,8 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 
 	if(seqButtonPressed >= PERF_FIRST_BUTTON)
 		buttonHandler_perfEffectReleased(perfFx_ofButton(seqButtonPressed));
+
+	const uint8_t othersHeld = buttonHandler_releaseHeldStep(seqButtonPressed);
 
 	if(buttonHandler_stateMemory.selectButtonMode == SEQ_LAST_STEP)
 	{
@@ -1401,8 +1554,13 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 		//--- edit the pattern -> button sets and removes a step ---
 	case SELECT_MODE_VOICE:
 
+		if(othersHeld)
+		{
+			if(buttonHandler_buttonTimerStepNr == TIMER_ACTION_OCCURED)
+				return;		//ends with the last one
+		}
 		//do nothing if timer action occured
-		if (buttonHandler_TimerActionOccured())
+		else if (buttonHandler_TimerActionOccured())
 			return;
 		buttonHandler_setRemoveStep(ledNr, seqButtonPressed);
 
