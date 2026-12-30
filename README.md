@@ -21,7 +21,7 @@ synths, different speed for each track, and loads of randomization options.
 **Download:** [Releases](https://github.com/hardweizen/OLXR2-boris/releases)
 
 **Try it in the browser:** [play it here](https://hardweizen.github.io/olxr2-boris-fm1/synth/), without an LXR-02 and without installing anything. It is the same firmware on a drawn panel, and for the most
-part it does the same: no long samples from the SD card (`stream`), no USB audio, and one stereo output instead of two.
+part it does the same: only short samples (`stream`), no USB audio, and one stereo output instead of two.
 
 **Manual:** [on the website](https://hardweizen.github.io/olxr2-boris-fm1/manual/) or [here in the repository](docs/manual/index.md)
 
