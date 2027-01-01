@@ -382,6 +382,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
 		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
 		{SHORT_MOVE, CAT_TRACK, LONG_MOVE},/*TEXT_TRACK_MOVE*/
+		{SHORT_SIDEBAND, CAT_FX, LONG_SIDEBAND},/*TEXT_FX_SIDEBAND*/
 
 
 };
@@ -831,9 +832,14 @@ static const Page menu_syncedDelayPage =
 	TEXT_FX_TYPE,	TEXT_FX_ROUTING,	TEXT_FX_TYPE,	TEXT_SKIP,	TEXT_FX_TIME,	TEXT_SKIP,	TEXT_FX_TONE,	TEXT_FX_FEEDBACK,
 	PAR_FX_TYPE,	PAR_FX_ROUTING,	PAR_FX_DELAY_TYPE,	PAR_NONE,	PAR_FX_P1,	PAR_NONE,	PAR_FX_P3,	PAR_FX_P4
 };
+//the delay and the spiral delay share type and time
+static uint8_t menu_isDelay(const uint8_t fxType)
+{
+	return fxType == FX_DELAY || fxType == FX_SPIRAL;
+}
 static uint8_t menu_isDelaySynced(void)
 {
-	return activeParameters[PAR_FX_TYPE] == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
+	return menu_isDelay(activeParameters[PAR_FX_TYPE]) && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
 }
 
 //Last Step page
@@ -876,6 +882,13 @@ uint16_t menu_paramDtype(const uint16_t par)
 		return DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
+	if(activeParameters[PAR_FX_TYPE] == FX_SPIRAL)
+	{
+		if(par == PAR_FX_DELAY_TYPE)
+			return DTYPE_MENU | (MENU_SPIRAL_TYPE<<8);
+		if(par == PAR_FX_P3)
+			return DTYPE_PM63;
+	}
 	return parameter_dtypes[menu_stockParam(par)];
 }
 
@@ -888,8 +901,14 @@ static uint8_t menu_oldDelayTime = NO_DELAY_TIME;
 //brings back the time, which is a setting of the other effects, too
 static uint8_t menu_keepDelayType = 0;
 static uint8_t menu_startedDelayType = DELAY_SYNC;	//the type it had before, DELAY_SYNC: not started here
+//The spiral delay starts with its own frequency and sideband, as they are the range and the tone of the delay. These come
+//back with the other effects, and so do its own
+#define SPIRAL_FREQ_INIT	57		//6 Hz
+static uint8_t menu_otherFx[2];		//PAR_FX_P2, PAR_FX_P3
+static uint8_t menu_otherFxKept = 0;
 void menu_forgetDelayTime(void)
 {
+	menu_otherFxKept = 0;
 	menu_oldDelayTime = NO_DELAY_TIME;
 	menu_keepDelayType = 0;
 	menu_startedDelayType = DELAY_SYNC;
@@ -917,17 +936,40 @@ static void menu_setDelayType(const uint8_t oldType, const uint8_t type)
 	if(enter)
 		frontPanel_sendData(CC_2, PAR_FX_P1-128, activeParameters[PAR_FX_P1]);
 }
+static void menu_swapSpiral(const uint8_t toSpiral)
+{
+	if(!menu_otherFxKept)
+	{
+		//(as in a new kit)
+		menu_otherFx[0] = toSpiral ? SPIRAL_FREQ_INIT : 127;
+		menu_otherFx[1] = toSpiral ? 127 : 90;
+		menu_otherFxKept = 1;
+	}
+	for(uint8_t i=0;i<2;i++)
+	{
+		const uint16_t par = PAR_FX_P2 + i;
+		tempChanges_undoOne(par);
+		const uint8_t value = activeParameters[par];
+		activeParameters[par] = menu_otherFx[i];
+		menu_otherFx[i] = value;
+		frontPanel_sendData(CC_2, (uint8_t)(par-128), activeParameters[par]);
+	}
+}
 static void menu_setFxType(const uint8_t oldType, const uint8_t type)
 {
+	if(oldType != FX_SPIRAL && type == FX_SPIRAL)
+		menu_swapSpiral(1);
 	const uint8_t delayType = activeParameters[PAR_FX_DELAY_TYPE];
-	if(oldType != FX_DELAY && type == FX_DELAY && !menu_keepDelayType && delayType != DELAY_SYNC)
+	if(!menu_isDelay(oldType) && menu_isDelay(type) && !menu_keepDelayType && delayType != DELAY_SYNC)
 	{
 		menu_startedDelayType = delayType;
 		activeParameters[PAR_FX_DELAY_TYPE] = DELAY_SYNC;
 		menu_setDelayType(delayType, DELAY_SYNC);
 	}
 	frontPanel_sendData(CC_2, PAR_FX_TYPE-128, type);
-	if(oldType == FX_DELAY && type != FX_DELAY)
+	if(oldType == FX_SPIRAL && type != FX_SPIRAL)
+		menu_swapSpiral(0);
+	if(menu_isDelay(oldType) && !menu_isDelay(type))
 	{
 		if(menu_startedDelayType != DELAY_SYNC && delayType == DELAY_SYNC && activeParameters[PAR_FX_P1] == Delay_timeOfNote(DELAY_NOTE_DEFAULT))
 		{
@@ -3636,6 +3678,8 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_noteOfTime(value);
+	if(menuId == MENU_SPIRAL_TYPE)
+		return value == DELAY_SYNC;
 	if(menuId == MENU_USB_AUDIO)
 		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
@@ -3649,6 +3693,8 @@ static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_timeOfNote(place);
+	if(menuId == MENU_SPIRAL_TYPE)
+		return place ? DELAY_SYNC : DELAY_NORMAL;
 	if(menuId == MENU_USB_AUDIO)
 		return menu_usbAudioOrder[place < sizeof(menu_usbAudioOrder) ? place : sizeof(menu_usbAudioOrder) - 1];
 	if(menuId != MENU_AUDIO_OUT)
@@ -3709,6 +3755,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_DELAY:
 		return delayNames[0][0];
+
+	case MENU_SPIRAL_TYPE:
+		return 2;
 
 	case MENU_DELAY_NOTE:
 		return delayNoteNames[0][0];
@@ -3860,6 +3909,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(delayNames);
 		break;
 
+	case MENU_SPIRAL_TYPE:
+		p = delayNames[curParmVal == DELAY_SYNC ? DELAY_SYNC+1 : DELAY_NORMAL+1];
+		break;
+
 	case MENU_DELAY_NOTE:
 		p = delayNoteNames[Delay_noteOfTime(curParmVal) + 1];
 		break;
@@ -3975,6 +4028,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
 	case MENU_DELAY:			return LONG_ITEM(delayNames, delayLongNames);
+	case MENU_SPIRAL_TYPE:		return delayLongNames[curParmVal == DELAY_SYNC ? DELAY_SYNC : DELAY_NORMAL];
 	case MENU_DELAY_NOTE:		return delayNoteLongNames[Delay_noteOfTime(curParmVal)];
 	case MENU_SCALE_TYPE:		return LONG_ITEM(scaleNames, scaleLongNames);
 	case MENU_PAT_MODE:			return LONG_ITEM(patModeNames, patModeLongNames);

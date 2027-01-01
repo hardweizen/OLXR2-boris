@@ -182,6 +182,8 @@ void kitEngines_convertDryWet(const uint8_t* block, const uint16_t size, uint8_t
 	const uint8_t type = params[PAR_FX_TYPE];
 	//always wet from now on, also for older firmware
 	params[PAR_FX_DRY_WET] = 100;
+	if(type > FX_DELAY)
+		params[PAR_FX_TYPE] = FX_OFF;	//the effect "usb" (5) of a test version
 	if(type == FX_OFF || type > FX_DELAY)
 		return;		//was not used
 	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
@@ -216,8 +218,7 @@ void kitEngines_convertUsbOutputs(uint8_t* params)
 	const uint8_t old = params[PAR_FX_ROUTING] - MIXER_ROUTING_FX_BUS;
 	if(old < 3)
 		params[PAR_FX_ROUTING] = output[old];
-	//the effect "usb" (5) of a test version
-	if(params[PAR_FX_TYPE] > FX_DELAY)
+	if(params[PAR_FX_TYPE] > FX_SPIRAL)
 		params[PAR_FX_TYPE] = FX_OFF;
 }
 //---------------------------------------------------

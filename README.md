@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.10b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.11b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -13,7 +13,7 @@ So, the idea here is to build a "improvised techno machine in one box" (maybe tw
 Obviously a lot of the added functionality are "inspired" by other devices (most of which I owned over the years). So, you might call it my personal "best of" compilation. 
 
 So, you get 
-[OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
+[OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a spiral delay, a reverb, a master
 compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
 synths, different speed for each track, and loads of randomization options. 
 
@@ -81,7 +81,7 @@ Every voice has two sends on the 3rd screen of its MIX page (press MIX again), a
 
 | Setting | What it does |
 |---|---|
-| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor) |
+| `fx` | send to the effect of the FX page (delay, spiral delay, drive, ring modulator, compressor) |
 | `rev` | send straight to the reverb, past the effect |
 
 - `out` on the 2nd screen sets where the dry sound goes. `FX` is no longer in that list, the sends replace it.
@@ -102,6 +102,25 @@ The effect `del` starts with `Syn` when you choose it, also in new kits.
 - The delay holds 0.74 s. A note that is longer at a slow tempo is halved and so stays in time: `8D` below 61 bpm, `4` below 81 bpm.
 - Going back to `Del` or `Pp` brings back the time from before.
 - Saved with the kit. Versions before 0.11 play such a kit with the ping-pong delay.
+
+### Spiral delay
+The effect `spi` is a delay with a frequency shifter in its loop: every echo is a few or a lot of Hz higher or lower than the one before. The echoes
+climb, fall, drift out of tune or turn into metal. It is not a pitch shifter, so the overtones don't stay in tune, and that is the fun of it.
+
+| Setting | What it does |
+|---|---|
+| `typ` | `Syn`: in time with the tempo, `tim` chooses a note length as with the [synced delay](#synced-delay). `Del`: free time |
+| `frq` | frequency, the shift per echo: 0 to 2000 Hz. It starts with 6 Hz |
+| `tim` | time: 1 ms to 0.74 s, or the note length. Turning it bends the pitch of the echoes like a tape |
+| `sid` | sideband, the direction: left down, right up, in the middle both at once |
+| `fbk` | feedback up to 110 %, softly limited: above 115 the echoes don't end by themselves |
+
+- **Phaser:** type `Del`, `tim` at 0, `frq` around 27 (0.5 Hz), some `fbk`. The dry sound has to be there too, so leave `out` of the voice on.
+- **Out of tune echoes:** `frq` between 40 and 65. **Spirals:** from 75 on with a lot of `fbk`. **Metal:** from 95 on, `sid` in the middle.
+- An LFO or the step automation can move all four settings.
+- It uses the memory of the delay, so there is either one or the other. The echoes are mono.
+- `frq` and `sid` keep their values when you go to another effect and back, until you load a kit. Saved with the kit. Versions before 1.11b
+  play such a kit without an effect.
 
 ### Reverb
 Behind the effect of the FX page (e.g. the delay), with a tail of up to about 15 s. Press SHIFT + FX again for
@@ -358,7 +377,7 @@ in the kit or the pattern.
   Hold several and the last one pressed plays.
 - **Filters** use the DJ filter: they start at the position of its knob and go back there. Only one of the two plays at a time.
 - **Dub** ends quickly: the noise is gone about two seconds after you let go, only the reverb rings on with the kit's `dec`. The reverb sends rise
-  over the first bar. It uses the kit's delay. With another effect or none, a synced delay (`8D`) takes its place while you hold the button; its
+  over the first bar. It uses the kit's delay or spiral delay. With another effect or none, a synced delay (`8D`) takes its place while you hold the button; its
   echoes then fade out within a second. The dry sound keeps its bass.
 - **Short** leaves delay and reverb ringing. MIDI tracks send their note offs earlier; audio coming in by USB is not cut.
 - Effects can be combined, e.g. `Loop 32` with `Short` or `Loop 4` with `Swap`.

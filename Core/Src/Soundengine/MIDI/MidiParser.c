@@ -1177,7 +1177,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 #if USE_REVERB
 				if(value.itg > FX_REVERB) break;
 #else
-				if(value.itg > FX_DELAY) break;
+				if(value.itg > FX_SPIRAL) break;
 #endif
 #if 1
 #if USE_REVERB
