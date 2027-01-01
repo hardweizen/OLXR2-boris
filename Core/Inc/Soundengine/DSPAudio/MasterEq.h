@@ -10,7 +10,7 @@
  *
  * Three band EQ on both outputs like that of a DJ mixer: low shelf, mid bell
  * with a movable frequency, high shelf. Behind
- * the master compressor and the tape, in front of the DJ filter and the limiter. Settings of the kit (MFX_EQ_LOW ...,
+ * the master compressor, in front of the DJ filter and the limiter. Settings of the kit (MFX_EQ_LOW ...,
  * MasterFx.h). A band in the center takes no CPU time; with all of them there, the output
  * is bit-identical to no EQ.
  */

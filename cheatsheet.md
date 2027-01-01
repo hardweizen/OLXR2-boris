@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.09b
+# Cheat sheet: OLXR2+boris 1.10b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -11,7 +11,7 @@ Click the encoder on any setting to see its full name and unit.
 | I want to ... | Do this |
 |---|---|
 | change a voice's engine | select the voice, SHIFT + KIT, turn the encoder, click (opens its OSC page) |
-| open effect, reverb, compressor, tape, EQ | SHIFT + FX, again for the next screen |
+| open effect, reverb, compressor, EQ | SHIFT + FX, again for the next screen |
 | set root note and scale | PERF, press again until `roo` `scl` appear |
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
@@ -55,9 +55,9 @@ FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
 The MIX page has three screens, press MIX again for the next: `vol pan srt drv` · `out len ch note` · `fx rev`.
 
-Signal path: voices > effect > reverb > master compressor with ducking > tape > EQ > DJ filter > limiter.
+Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter.
 
-## Effect, reverb, master compressor, tape and EQ (SHIFT + FX)
+## Effect, reverb, master compressor and EQ (SHIFT + FX)
 
 | Screen | Setting | What it does |
 |---|---|---|
@@ -72,10 +72,6 @@ Signal path: voices > effect > reverb > master compressor with ducking > tape > 
 | Compressor | `thr` | threshold for the level of voice 1: the lower, the longer it ducks |
 | | `atk` `rel` | attack and release time |
 | | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
-| Tape | `sat` | saturation: how much of the saturated sound is mixed in, 0 = off |
-| | `drv` | drive: how hard it hits the tape, -7.5 to +16 dB. Low rounds the peaks, high makes it dense and gritty |
-| | `bia` | bias, 0 = normal. Left: gritty, bright, tails break up. Right: dark and soft. Only heard with `sat` up |
-| | `los` | loss of a worn tape: softer highs (down to 3.8 kHz) and more bass around 80 Hz, 0 = off. Works without `sat` too |
 | EQ | `low` `mid` `hi` | below 200 Hz, around `frq`, above 4 kHz: 0 = unchanged, -26 to +6 dB |
 | | `frq` | center frequency of the mids, 160 Hz to 6.3 kHz (between `mid` and `hi`) |
 
@@ -354,7 +350,7 @@ SHIFT + CONFIG, press again until `usb` appears. 44.1 kHz, 16 bit.
 
 Changing `usb` disconnects the LXR for a moment. `2ch` and `6ch` are two devices for the computer: choose the new one in your DAW.
 
-**`2ch`:** all that plays on stereo output 1, with effect, reverb, compressor, tape, EQ, DJ filter and limiter. Not in it: stereo output 2, and
+**`2ch`:** all that plays on stereo output 1, with effect, reverb, compressor, EQ, DJ filter and limiter. Not in it: stereo output 2, and
 1+2 from the computer straight to an output. In it: 3+4 on output 1 or in the reverb, and 1+2 through a MIDI track. Switch off the
 monitoring of the recorded track in the DAW, otherwise it can feed back there.
 
@@ -417,7 +413,7 @@ Including those of OpenElixir-02 and the original firmware.
 | **Menus** | |
 | SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `flm shf`, automation |
 | SHIFT + KIT | engine menu of the voice |
-| SHIFT + FX | effect, reverb, compressor, tape, EQ |
+| SHIFT + FX | effect, reverb, compressor, EQ |
 | SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `Load waves?`, `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
 | SHIFT + PERF | Euclid generator and [`mov`](#rotate-a-track-shift--perf-first-screen), again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
@@ -451,7 +447,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, tape, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

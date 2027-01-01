@@ -26,7 +26,7 @@ static uint8_t temp_oldValue[NUM_TEMP_PARAMS];
 //---------------------------------------------------
 static uint8_t temp_isKitParam(const uint16_t par)
 {
-	return par < END_OF_SOUND_PARAMETERS || (par >= PAR_RVB_SEND && par <= PAR_TAPE_LOSS);
+	return par < END_OF_SOUND_PARAMETERS || (par >= PAR_RVB_SEND && par <= PAR_EQ_FREQ);
 }
 //settings of the steps and tracks belong to the selected step or track, they are not temporary. Nor are the
 //effect and the delay type: they change other settings

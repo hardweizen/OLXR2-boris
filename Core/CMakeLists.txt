@@ -90,7 +90,6 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/ModalVoice.c
     Src/Soundengine/DSPAudio/MasterComp.c
     Src/Soundengine/DSPAudio/MasterEq.c
-    Src/Soundengine/DSPAudio/MasterTape.c
     Src/Soundengine/DSPAudio/MasterFx.c
     Src/Soundengine/DSPAudio/MidiVoice.c
     Src/Soundengine/DSPAudio/mixer.c

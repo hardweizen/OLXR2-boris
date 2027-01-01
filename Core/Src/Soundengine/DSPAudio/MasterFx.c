@@ -17,10 +17,6 @@
 #define EQ_MAX_DB			6.f
 #define EQ_MID_MIN_HZ		160.f
 #define EQ_MID_MAX_HZ		6300.f
-#define TAPE_DRIVE_MIN_DB	-7.5f
-#define TAPE_DRIVE_MAX_DB	16.f
-#define TAPE_LOSS_MAX_HZ	26000.f
-#define TAPE_LOSS_MIN_HZ	3800.f
 //release: the lower half of the knob is linear and fine, the upper half exponential
 #define RELEASE_KNEE		64
 #define RELEASE_MIN_MS		1.f
@@ -28,7 +24,7 @@
 #define RELEASE_MAX_MS		2000.f
 
 #define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0, \
-							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0,	EQ_CENTER, EQ_CENTER, EQ_CENTER, 64,	0, 64, TAPE_BIAS_NORMAL, 0 }
+							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0,	EQ_CENTER, EQ_CENTER, EQ_CENTER, 64 }
 const uint8_t masterFx_defaults[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 volatile uint8_t masterFx_value[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 
@@ -73,9 +69,6 @@ float masterFx_unit(uint8_t idx, uint8_t value)
 			return EQ_MIN_DB * (EQ_CENTER - value) / EQ_CENTER;
 		return EQ_MAX_DB * (value - EQ_CENTER) / (127 - EQ_CENTER);
 	case MFX_EQ_FREQ:		return EQ_MID_MIN_HZ * powf(EQ_MID_MAX_HZ / EQ_MID_MIN_HZ, x);	//Hz
-	case MFX_TAPE_SAT:		return x * 100.f;						//% of the saturated sound
-	case MFX_TAPE_DRIVE:	return TAPE_DRIVE_MIN_DB + (TAPE_DRIVE_MAX_DB - TAPE_DRIVE_MIN_DB) * x;	//dB
-	case MFX_TAPE_LOSS:		return TAPE_LOSS_MAX_HZ * powf(TAPE_LOSS_MIN_HZ / TAPE_LOSS_MAX_HZ, x);	//Hz
 	default:				return 0.f;
 	}
 }

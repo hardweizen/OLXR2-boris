@@ -366,10 +366,6 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_EQ_MID, CAT_EQ, LONG_EQ_MID},/*TEXT_MASTER_EQ_MID*/
 		{SHORT_EQ_HIGH, CAT_EQ, LONG_EQ_HIGH},/*TEXT_MASTER_EQ_HIGH*/
 		{SHORT_FREQ, CAT_EQ, LONG_EQ_MID_FREQ},/*TEXT_MASTER_EQ_FREQ*/
-		{SHORT_TAPE_SAT, CAT_TAPE, LONG_TAPE_SAT},/*TEXT_TAPE_SAT*/
-		{SHORT_DRIVE, CAT_TAPE, LONG_TAPE_DRIVE},/*TEXT_TAPE_DRIVE*/
-		{SHORT_TAPE_BIAS, CAT_TAPE, LONG_TAPE_BIAS},/*TEXT_TAPE_BIAS*/
-		{SHORT_TAPE_LOSS, CAT_TAPE, LONG_TAPE_LOSS},/*TEXT_TAPE_LOSS*/
 		{SHORT_DENSITY, CAT_MIKADO, LONG_DENSITY},/*TEXT_MIKADO_DENSITY*/
 		{SHORT_RANGE, CAT_MIKADO, LONG_RANGE},/*TEXT_MIKADO_RANGE*/
 		{SHORT_SAMPLE, CAT_STREAM, LONG_SAMPLE},/*TEXT_SAMPLE_NUMBER*/
@@ -707,10 +703,6 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_EQ_MID*/			DTYPE_PM63,
 		/*PAR_EQ_HIGH*/			DTYPE_PM63,
 		/*PAR_EQ_FREQ*/			DTYPE_0B127,
-		/*PAR_TAPE_SAT*/		DTYPE_0B127,
-		/*PAR_TAPE_DRIVE*/		DTYPE_0B127,
-		/*PAR_TAPE_BIAS*/		DTYPE_PM63,
-		/*PAR_TAPE_LOSS*/		DTYPE_0B127,
 		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
 		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
 		/*PAR_STEP_CONDITION*/	DTYPE_MENU | (MENU_STEP_CONDITION<<8),
@@ -756,7 +748,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
 //page (an engine without stock slot: its template page with its own role names, unused
 //parameters hidden), every parameter moved to the slot's parameter with the same function
-static Page menu_voicePages[VOICE7_PAGE-VOICE1_PAGE+1][NUM_VOICE_SUB_PAGES];
+static Page menu_voicePages[VOICE7_PAGE-VOICE1_PAGE+1][NUM_SUB_PAGES];
 static uint8_t menu_voicePageBuilt[VOICE7_PAGE-VOICE1_PAGE+1];
 
 static uint16_t menu_trackPar(const uint16_t par, const uint8_t fromTrack, const uint8_t toTrack)
@@ -788,7 +780,7 @@ void menu_updateVoicePages()
 			continue;
 
 		const uint8_t stockSlot = kitEngines_pageSlot(engine);	//its page: VOICE1_PAGE + stockSlot
-		for(uint8_t sub=0;sub<NUM_VOICE_SUB_PAGES;sub++)
+		for(uint8_t sub=0;sub<NUM_SUB_PAGES;sub++)
 		{
 			Page* dst = &menu_voicePages[page][sub];
 			*dst = engine == ENGINE_MIDI ? midiPages[sub] : engine == ENGINE_WAVETABLE && sub == 0 ? wavetableOscPage :
@@ -856,7 +848,7 @@ const Page* menu_getPage(const uint8_t page, const uint8_t sub)
 {
 	if(page == FX_MODE_PAGE && sub == FX_DELAY && menu_isDelaySynced())
 		return &menu_syncedDelayPage;
-	if(page <= VOICE7_PAGE && menu_voicePageBuilt[page] && sub < NUM_VOICE_SUB_PAGES)
+	if(page <= VOICE7_PAGE && menu_voicePageBuilt[page])
 		return &menu_voicePages[page][sub];
 	return &menuPages[page][sub];
 }
@@ -2213,7 +2205,7 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 	}
 #endif
 	else if(menu_activePage==FX_MODE_PAGE) {
-		//effect (1 or 2 screens), reverb, master compressor, tape, EQ
+		//effect (1 or 2 screens), reverb, master compressor, EQ
 		if(activePage == FX_EQ_SUB_PAGE)
 			return '<';
 		return (is2ndPage || activePage >= FX_REVERB_SUB_PAGE) ? '*' : '>';
@@ -4769,7 +4761,7 @@ static uint8_t menu_getRound(uint8_t* subPages)
 	uint8_t num = 0;
 	if(menu_activePage == FX_MODE_PAGE)
 	{
-		//the reverb, the master compressor, the tape and the EQ follow the effect
+		//the reverb, the master compressor and the EQ follow the effect
 		subPages[num++] = fxBus.fxType;
 		for(uint8_t i=FX_REVERB_SUB_PAGE;i<=FX_EQ_SUB_PAGE;i++)
 			subPages[num++] = i;
@@ -5274,7 +5266,6 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_SEND_FX1 ... PAR_SEND_RVB6:
 	case PAR_RVB_USB:
 	case PAR_EQ_LOW ... PAR_EQ_FREQ:
-	case PAR_TAPE_SAT ... PAR_TAPE_LOSS:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 

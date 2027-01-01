@@ -412,10 +412,6 @@ enum ParamEnums
 	PAR_EQ_MID,
 	PAR_EQ_HIGH,
 	PAR_EQ_FREQ,
-	PAR_TAPE_SAT,						// master tape, between the compressor and the EQ
-	PAR_TAPE_DRIVE,
-	PAR_TAPE_BIAS,
-	PAR_TAPE_LOSS,
 	PAR_TRACK_HUMANIZE,					// like PAR_TRACK_PROB (here: the numbers above are NRPNs)
 	PAR_TRACK_NOTE_RANDOM,
 	PAR_STEP_CONDITION,					// of the active step
