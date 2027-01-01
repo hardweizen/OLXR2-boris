@@ -327,6 +327,14 @@ void seq_sendStepInfoToFront(uint16_t stepNr);
 //------------------------------------------------------------------------------
 void seq_setRoll(uint8_t voice, uint8_t onOff);
 //------------------------------------------------------------------------------
+/** selected breaks: while steps are held, all tracks play only these, one per 1/16 in the order in which they were pressed.
+ step: place in the pattern in 1/16 (0-63) */
+void seq_breakHold(const uint8_t step);
+/** button: step button 0-15. returns 0 if it wasn't held for a break */
+uint8_t seq_breakRelease(const uint8_t button);
+/** a bit per held step button */
+uint16_t seq_breakButtons(void);
+//------------------------------------------------------------------------------
 void seq_setRollRate(uint8_t rate);
 //------------------------------------------------------------------------------
 /** add a note to the current pattern position*/

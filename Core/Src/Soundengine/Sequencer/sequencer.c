@@ -591,7 +591,9 @@ static void seq_parseAutomationNodes(uint8_t track, Step* stepData)
 #define SEQ_NUM_LOOPS	4		//PERF_LOOP_4...PERF_LOOP_32
 //pressed in the last quarter of a step: meant for the next one
 #define SEQ_LOOP_EARLY	18
-static const uint8_t seq_loopSteps[SEQ_NUM_LOOPS] = {4, 2, 1, 1};
+//selected breaks: the step buttons held on SHIFT + PERF play one after the other. A loop of one grid step that starts somewhere else each time
+#define SEQ_LOOP_BREAK	SEQ_NUM_LOOPS
+static const uint8_t seq_loopSteps[SEQ_NUM_LOOPS+1] = {4, 2, 1, 1, 1};
 static uint16_t seq_loopStart[SEQ_NUM_LOOPS][NUM_TRACKS];	//start of the window in the track, in units
 static uint8_t seq_loopCaptured;			//bit per loop: its window is set
 static uint8_t seq_loopPass[SEQ_NUM_LOOPS][NUM_TRACKS];	//and its pass
@@ -600,6 +602,118 @@ static uint8_t seq_loopClock;				//steps, counted from a full quarter
 
 static uint8_t seq_trackLength(uint8_t pattern, uint8_t track);
 uint8_t seq_getLongestTrack();
+
+//------------------------------------------------------------------------------
+//The held steps in the order in which they were pressed: places in the pattern in 1/16, the same for all tracks. The buttons may
+//come while the sequencer runs in the interrupt (saving)
+#define SEQ_BREAK_PLACE		0x3f
+#define SEQ_BREAK_PLAYED	0x40
+#define SEQ_BREAK_LET_GO	0x80		//a short press between two 1/16: it still plays once
+#define SEQ_BREAK_MAX		16
+#define SEQ_BREAK_CODE		__attribute__((noinline, optimize("Os")))
+static uint8_t seq_breakSteps[SEQ_BREAK_MAX];
+static uint8_t seq_breakNum;
+static int8_t seq_breakPos = -1;		//the one that plays
+static uint8_t seq_breakPlace;			//its place
+static uint8_t seq_breakEnded;			//the first grid step of the pattern after a break
+
+static void seq_breakRemove(const uint8_t pos)
+{
+	seq_breakNum--;
+	for(uint8_t i=pos;i<seq_breakNum;i++)
+		seq_breakSteps[i] = seq_breakSteps[i+1];
+	if(pos <= seq_breakPos)
+		seq_breakPos--;
+}
+SEQ_BREAK_CODE void seq_breakHold(const uint8_t step)
+{
+	const uint32_t primask = __get_PRIMASK();
+	__disable_irq();
+	uint8_t i = 0;
+	while(i < seq_breakNum && (seq_breakSteps[i] & SEQ_BREAK_PLACE) != step)
+		i++;
+	if(i < seq_breakNum)
+		seq_breakSteps[i] &= (uint8_t)~SEQ_BREAK_LET_GO;
+	else if(seq_breakNum < SEQ_BREAK_MAX)
+		seq_breakSteps[seq_breakNum++] = step;
+	__set_PRIMASK(primask);
+}
+SEQ_BREAK_CODE uint8_t seq_breakRelease(const uint8_t button)
+{
+	uint8_t found = 0;
+	const uint32_t primask = __get_PRIMASK();
+	__disable_irq();
+	for(uint8_t i=0;i<seq_breakNum;i++)
+	{
+		//(the bar may be another one by now)
+		if((seq_breakSteps[i] & SEQ_BREAK_LET_GO) || (seq_breakSteps[i] & 15) != button)
+			continue;
+		found = 1;
+		if(seq_running && !(seq_breakSteps[i] & SEQ_BREAK_PLAYED))
+			seq_breakSteps[i] |= SEQ_BREAK_LET_GO;
+		else
+			seq_breakRemove(i);
+		break;
+	}
+	__set_PRIMASK(primask);
+	return found;
+}
+SEQ_BREAK_CODE uint16_t seq_breakButtons(void)
+{
+	uint16_t buttons = 0;
+	for(uint8_t i=0;i<seq_breakNum;i++)
+	{
+		if(!(seq_breakSteps[i] & SEQ_BREAK_LET_GO))
+			buttons |= (uint16_t)(1 << (seq_breakSteps[i] & 15));
+	}
+	return buttons;
+}
+//before the tracks go on to a grid step: which one is heard
+SEQ_BREAK_CODE static void seq_updateBreak(void)
+{
+	for(uint8_t i=seq_breakNum;i>0;i--)
+	{
+		if((seq_breakSteps[i-1] & (SEQ_BREAK_LET_GO | SEQ_BREAK_PLAYED)) == (SEQ_BREAK_LET_GO | SEQ_BREAK_PLAYED))
+			seq_breakRemove(i-1);
+	}
+	seq_breakEnded = 0;
+	if(seq_breakNum == 0)
+	{
+		if(seq_loop == SEQ_LOOP_BREAK)
+		{
+			seq_loop = PERF_NONE;
+			seq_breakEnded = 1;
+		}
+		return;
+	}
+	seq_breakPos++;
+	if(seq_breakPos >= seq_breakNum)
+		seq_breakPos = 0;
+	seq_breakSteps[seq_breakPos] |= SEQ_BREAK_PLAYED;
+	seq_breakPlace = seq_breakSteps[seq_breakPos] & SEQ_BREAK_PLACE;
+	seq_loop = SEQ_LOOP_BREAK;
+}
+//stopped: held steps begin anew with the next start, short presses are gone
+SEQ_BREAK_CODE static void seq_stopBreak(void)
+{
+	for(uint8_t i=seq_breakNum;i>0;i--)
+	{
+		if(seq_breakSteps[i-1] & SEQ_BREAK_LET_GO)
+			seq_breakRemove(i-1);
+		else
+			seq_breakSteps[i-1] &= (uint8_t)~SEQ_BREAK_PLAYED;
+	}
+	seq_breakPos = -1;
+	seq_breakEnded = 0;
+}
+//start of the loop's window in the track, in units
+static uint16_t seq_loopFrom(const uint8_t track)
+{
+	if(seq_loop != SEQ_LOOP_BREAK)
+		return seq_loopStart[seq_loop][track];
+	return (uint16_t)(seq_breakPlace * SEQ_GRID % (seq_getStepUnits(track) * seq_trackLength(seq_activePattern, track)));
+}
+//------------------------------------------------------------------------------
 
 //where the track is at the start of this grid step, in units (< 0: its last pass)
 static int16_t seq_gridUnit(const uint8_t track)
@@ -630,7 +744,7 @@ static int8_t seq_playedStep(const uint8_t track, const int8_t offset)
 			return (step + 1) % length;
 		return step != 0 ? step - 1 : length - 1;
 	}
-	return (int8_t)((seq_loopStart[seq_loop][track] + seq_loopUnit(track, offset)) / seq_getStepUnits(track) % length);
+	return (int8_t)((seq_loopFrom(track) + seq_loopUnit(track, offset)) / seq_getStepUnits(track) % length);
 }
 //in which pass of its track (0-11, counted from the start or the pattern change) seq_playedStep is
 static uint8_t seq_playedPass(const uint8_t track, const int8_t offset)
@@ -647,8 +761,9 @@ static uint8_t seq_playedPass(const uint8_t track, const int8_t offset)
 	}
 	else
 	{
-		pass = (uint8_t)(seq_loopPass[seq_loop][track]
-			+ (seq_loopStart[seq_loop][track] + seq_loopUnit(track, offset)) / (seq_getStepUnits(track) * length));
+		//(a break: the pass the track is in)
+		pass = (uint8_t)((seq_loop == SEQ_LOOP_BREAK ? seq_pass[track] : seq_loopPass[seq_loop][track])
+			+ (seq_loopFrom(track) + seq_loopUnit(track, offset)) / (seq_getStepUnits(track) * length));
 	}
 	return pass % STEP_NUM_PASSES;
 }
@@ -793,9 +908,12 @@ static void seq_updateLoop(const uint8_t idx)
 	{
 		seq_loop = PERF_NONE;
 		seq_loopCaptured = 0;
+		seq_stopBreak();
 		return;
 	}
 	seq_loopCaptured &= perfFx_held;
+	if(seq_loop == SEQ_LOOP_BREAK)
+		return;
 	const uint8_t wanted = perfFx_loop;
 	if(wanted == seq_loop && (wanted == PERF_NONE || (seq_loopCaptured & (1<<wanted))))
 		return;
@@ -1669,6 +1787,9 @@ static int8_t seq_stepShift(const uint8_t track, const uint8_t step, const StepP
 	//we have 24 pulses per step (96ppq) but only 8 possible shift values (0-7)
 	const int8_t shift = (int8_t)(getShiftValue(seq_patternSet.seq_stepTiming[seq_activePattern][track][step].shift) * 3
 			+ seq_timingOf(track, stepPos)->ticks);
+	//a break: what comes before an early step is another one, so it plays on the beat. The same when the pattern goes on after it
+	if(shift < 0 && (seq_loop == SEQ_LOOP_BREAK || (seq_breakEnded && stepPos == STEP_CURRENT && seq_loop == PERF_NONE && seq_stepAt[track] == 0)))
+		return 0;
 	return shift < -23 ? -23 : shift > 23 ? 23 : shift;
 }
 //the note some notes of the kit's scale away from what the track plays with this one (its coarse tuning
@@ -1922,7 +2043,7 @@ static uint8_t seq_ownTick(const uint8_t track, const uint8_t idx, const uint8_t
 	if(looped && seq_loop != PERF_NONE)
 	{
 		seq_unit[track] = idx / 2;
-		ticks = (uint8_t)((seq_loopStart[seq_loop][track] + seq_loopUnit(track, 0)) % units * 2 + idx % 2);
+		ticks = (uint8_t)((seq_loopFrom(track) + seq_loopUnit(track, 0)) % units * 2 + idx % 2);
 	}
 	else if(idx < 2 * seq_stepAt[track])
 	{
@@ -1949,6 +2070,9 @@ static uint8_t seq_hitsAt(const uint8_t track, const uint8_t idx)
 	if(count == 0)
 		return 0;
 	const uint32_t ticks = ((1UL<<count) - 1) << (24 - first - count);
+	//a break: nothing reaches over from other steps
+	if(seq_loop == SEQ_LOOP_BREAK)
+		return seq_getShiftFlamPattern(track, seq_playedStep(track, 0), STEP_CURRENT) & ticks ? SEQ_HIT_CURRENT : 0;
 	uint8_t hits = 0;
 	if(seq_getShiftFlamPattern(track, seq_playedStep(track, 1), STEP_NEXT) & ticks)
 		hits |= SEQ_HIT_NEXT;
@@ -2457,6 +2581,7 @@ IN_ITCM_RAM void seq_nextStep()
 //	trigger_clockTick(1, 0);
 
 	seq_loopClock++;
+	seq_updateBreak();
 	seq_updateSwap(1);
 	seq_updateSpeeds();		//(of a new pattern)
 	seq_longest = seq_getLongestTrack();

@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.06b
+# Cheat sheet: OLXR2+boris 1.08b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -32,6 +32,7 @@ Click the encoder on any setting to see its full name and unit.
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
 | play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-8-16) |
 | play a break: no kick, the other tracks swap their rhythms | PERF, then hold step 8: [`Swap`](#performance-effects-perf-hold-step-8-16) |
+| play only the steps I hold, as a loop | SHIFT + PERF, let go, then hold step buttons: [selected breaks](#selected-breaks-shift--perf-hold-steps) |
 | change sounds for a moment and get the old ones back | hold PERF, press OSC, FILTER ..., turn knobs, let go: [temporary changes](#temporary-changes-hold-perf) |
 | get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
@@ -95,6 +96,25 @@ filters one plays at a time, the last one pressed. Nothing is saved.
 `Swap` starts and ends with a 1/16. Velocity, probability, condition, flam, length and speed move with the rhythm; every sound keeps its own notes
 and plays the one of its last own step. Empty and muted tracks stay out, with fewer than two others only the kick pauses. Without the kick there is no
 ducking. Rolls still play their own track, also the kick.
+
+## Selected breaks (SHIFT + PERF, hold steps)
+
+Open SHIFT + PERF (any of its screens), let go of SHIFT and hold step buttons while the sequencer runs:
+
+| Held | What plays, on all tracks |
+|---|---|
+| one step | this step on every 1/16 |
+| several steps | one after the other on every 1/16, **in the order in which you pressed them**, then from the first again: 5, 1, 7 = 5-1-7-5-1-7 |
+| another one added | joins at the end of the order |
+| one let go | drops out, the others go on |
+| all let go | the pattern is where it would have been |
+
+- It starts and ends with a 1/16. A short press between two of them still plays its step once. The held buttons blink.
+- The buttons are the 16 places of the bar you see when you press. Change the bar and add steps from another one.
+- All tracks play what they have at this place, counted from the start of the pattern: a track of 12 steps plays its step 1 on button 13. At half speed a new
+  step begins only on every second button, at double speed both steps of a button play.
+- Velocity, notes, flam, probability, conditions (of the current pass) and mutes count as always. Steps shifted early play on the beat.
+- Nothing is saved or changed. Hold the steps and open another page to turn knobs meanwhile.
 
 ## Temporary changes (hold PERF)
 
@@ -402,6 +422,7 @@ Including those of OpenElixir-02 and the original firmware.
 | PERF, then voice | mute, unmute |
 | PERF, then hold step 1-7 | roll |
 | PERF, then hold step 8-16 | [performance effect](#performance-effects-perf-hold-step-8-16) |
+| SHIFT + PERF, then hold steps | [selected breaks](#selected-breaks-shift--perf-hold-steps): only these play |
 | hold PERF, page button, turn knobs | [temporary changes](#temporary-changes-hold-perf), back when you let go |
 | hold PERF, turn knobs, REC | keep the changes |
 | SHIFT + knob | bigger steps |
