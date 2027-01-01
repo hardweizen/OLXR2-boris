@@ -270,6 +270,21 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	}
 	case PAR_EQ_FREQ:
 		return units_print(buf, lroundf(masterFx_unit(MFX_EQ_FREQ, v)), "Hz");
+	case PAR_TAPE_SAT:
+		return units_print(buf, lroundf(masterFx_unit(MFX_TAPE_SAT, v)), "%");
+	case PAR_TAPE_DRIVE:
+	{
+		const long tenths = lroundf(masterFx_unit(MFX_TAPE_DRIVE, v) * 10.f);
+		snprintf(buf, MENU_UNITS_LEN, "%s%ld.%ld dB", tenths < 0 ? "-" : tenths > 0 ? "+" : "", labs(tenths) / 10, labs(tenths) % 10);
+		return 1;
+	}
+	case PAR_TAPE_LOSS:		//two poles for the highs
+		if(v == 0)
+		{
+			snprintf(buf, MENU_UNITS_LEN, "off");
+			return 1;
+		}
+		return units_print(buf, lroundf(masterFx_unit(MFX_TAPE_LOSS, v)), "Hz");
 	case PAR_COMP_THRESH:
 		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
 	case PAR_MIKADO_DENSITY:

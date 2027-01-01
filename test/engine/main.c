@@ -2549,6 +2549,127 @@ static int eqTest(void)
 	return fail;
 }
 #endif
+#if __has_include("Soundengine/DSPAudio/MasterTape.h")
+#include "Soundengine/DSPAudio/MasterTape.h"
+#define HAVE_MASTER_TAPE 1
+static void tapeSet(uint8_t sat, uint8_t drive, uint8_t bias, uint8_t loss)
+{
+	masterFx_set(MFX_TAPE_SAT, sat); masterFx_set(MFX_TAPE_DRIVE, drive); masterFx_set(MFX_TAPE_BIAS, bias); masterFx_set(MFX_TAPE_LOSS, loss);
+}
+//a sine on both outputs after it has settled: level change in dB, *thd: everything else relative to the sine
+static float tapeSine(float hz, double amp, float* thd)
+{
+	double phase = 0, re = 0, im = 0, sum = 0;
+	int32_t x[OUTPUT_DMA_SIZE * 2], x2[OUTPUT_DMA_SIZE * 2];
+	const int from = 200, blocks = 200 + 689;	//1 s
+	int n = 0;
+	for(int b = 0; b < blocks; b++)
+	{
+		double ph[OUTPUT_DMA_SIZE];
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++, phase += 2 * M_PI * hz / REAL_FS)
+		{
+			ph[i] = phase;
+			x[2*i] = x[2*i+1] = x2[2*i] = x2[2*i+1] = lround(amp * sin(phase));
+		}
+		masterTape_process(x, x2);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			if(x[2*i] != x[2*i+1] || x[2*i] != x2[2*i] || x[2*i] != x2[2*i+1]) return 999;
+			if(b < from) continue;
+			re += x[2*i] * sin(ph[i]); im += x[2*i] * cos(ph[i]); sum += (double)x[2*i] * x[2*i]; n++;
+		}
+	}
+	const double a = 2 * sqrt(re * re + im * im) / n, rest = sum / n - a * a / 2;
+	*thd = 100 * sqrt(rest > 0 ? rest * 2 : 0) / a;
+	return 20 * log10(a / amp);
+}
+static int tapeTest(void)
+{
+	int fail = 0;
+	const uint8_t N = TAPE_BIAS_NORMAL;
+	const struct { const char* name; uint8_t sat, drive, bias, loss; } s[] = {
+		{ "sat 127", 127, 64, N, 0 }, { "sat+drv 127", 127, 127, N, 0 }, { "bias 0", 127, 64, 0, 0 }, { "bias 127", 127, 64, 127, 0 }, { "loss 127", 0, 64, N, 127 } };
+	float g[5][4], thd[5][4];
+	const float hz[4] = { 80, 1000, 5000, 10000 };
+	mfxDefaults();
+	printf("  tape, sine at -6 dB: level in dB / distortion in %%\n             ");
+	for(int f = 0; f < 4; f++) printf("%8.0f Hz     ", hz[f]);
+	printf("\n");
+	for(int i = 0; i < 5; i++)
+	{
+		tapeSet(s[i].sat, s[i].drive, s[i].bias, s[i].loss);
+		printf("  %-11s", s[i].name);
+		for(int f = 0; f < 4; f++) { g[i][f] = tapeSine(hz[f], 16384, &thd[i][f]); printf("%7.1f /%5.1f ", g[i][f], thd[i][f]); }
+		printf("\n");
+	}
+	fail |= mfxCheck("tape: more distortion with more drive", thd[0][1] > 1 && thd[1][1] > 2 * thd[0][1] && thd[1][1] < 40);
+	fail |= mfxCheck("tape bias: gritty below, darker above", thd[2][0] > thd[0][0] + 1 && g[3][3] < g[0][3] - 3);
+	fail |= mfxCheck("tape loss: more at 80 Hz, less at 10 kHz, clean", g[4][0] > 2 && g[4][3] < -12 && thd[4][1] < 0.2f);
+
+	//on, off, and knobs turned at once on a 60 Hz sine, also loud and silent: no clicks, no NaN, off = untouched
+	double phase = 0;
+	int32_t x[OUTPUT_DMA_SIZE * 2], x2[OUTPUT_DMA_SIZE * 2], last = 0, jump = 0, most = 0;
+	int same = 1;
+	tapeSet(0, 64, N, 0);
+	for(int b = 0; b < 200; b++) { memset(x, 0, sizeof(x)); memset(x2, 0, sizeof(x2)); masterTape_process(x, x2); }
+	for(int b = 0; b < 1600; b++)
+	{
+		if(b == 200) tapeSet(127, 64, N, 0);
+		if(b == 400) tapeSet(127, 127, N, 127);
+		if(b == 600) tapeSet(100, 0, 127, 20);
+		if(b == 800) tapeSet(127, 40, 90, 127);
+		if(b == 1000) tapeSet(0, 64, N, 0);
+		if(b == 1200) tapeSet(0, 64, N, 127);
+		if(b == 1400) tapeSet(0, 64, N, 0);
+		int32_t dry[OUTPUT_DMA_SIZE * 2];
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++, phase += 2 * M_PI * 60 / REAL_FS) x[2*i] = x[2*i+1] = lround(16000 * sin(phase));
+		memcpy(dry, x, sizeof(x));
+		memset(x2, 0, sizeof(x2));
+		masterTape_process(x, x2);
+		if((b < 200 || (b > 1050 && b < 1200) || b > 1450) && memcmp(x, dry, sizeof(x))) same = 0;
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			if(b + i && abs(x[2*i] - last) > jump) jump = abs(x[2*i] - last);
+			last = x[2*i];
+			if(abs(last) > most) most = abs(last);
+			if(x2[2*i]) same = 0;
+		}
+	}
+	printf("  knobs turned at once: largest step %d (the sine itself: %d), peak %d\n", jump, (int)(16000 * 2 * M_PI * 60 / REAL_FS), most);
+	fail |= mfxCheck("tape: no clicks", jump < 1100);
+	fail |= mfxCheck("tape off: bit-identical, also after it was used", same);
+
+	int bounded = 1;
+	for(int b = 0; b < 4000; b++)
+	{
+		if(b % 20 == 0) tapeSet(rnd(128), rnd(128), rnd(128), rnd(128));
+		for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) { x[i] = (int32_t)rnd(400000) - 200000; x2[i] = b % 400 < 200 ? 0 : x[i]; }
+		masterTape_process(x, x2);
+		for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(abs(x[i]) > 600000 || x[i] == INT32_MIN) bounded = 0;
+	}
+	fail |= mfxCheck("tape: far too loud noise at random settings stays bounded", bounded);
+	tapeSet(127, 127, 0, 127);
+	for(int b = 0; b < 2000; b++) { memset(x, 0, sizeof(x)); memset(x2, 0, sizeof(x2)); masterTape_process(x, x2); }
+	int silent = 1;
+	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(x[i] || x2[i]) silent = 0;
+	fail |= mfxCheck("tape: silence stays silent", silent);
+	mfxDefaults();
+
+	//kits up to 1.08b have no tape
+	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[KIT_BLOCK_SIZE + 8], fx[NUM_MASTER_FX], out[NUM_MASTER_FX];
+	kitEngines_setStock(engines);
+	for(int i = 0; i < NUM_MASTER_FX; i++) fx[i] = masterFx_defaults[i];
+	fx[MFX_EQ_LOW] = 7;
+	for(int i = 0; i < 4; i++) fx[MFX_TAPE_SAT + i] = 11 + i;
+	const uint8_t size = kitEngines_encodeKit(engines, params, fx, block);
+	kitEngines_decodeMasterFx(block, size, out);
+	fail |= mfxCheck("tape: saved with the kit", size == KIT_BLOCK_SIZE && !memcmp(out, fx, sizeof(out)));
+	block[4] = size - 4 - 5;
+	kitEngines_decodeMasterFx(block, size - 4, out);
+	fail |= mfxCheck("kits of 1.08b: tape off, EQ as saved", out[MFX_EQ_LOW] == 7 && !memcmp(&out[MFX_TAPE_SAT], &masterFx_defaults[MFX_TAPE_SAT], 4));
+	return fail;
+}
+#endif
 static int masterFxTest(void)
 {
 	int fail = kitBlockTest();
@@ -2562,6 +2683,9 @@ static int masterFxTest(void)
 	fail |= masterCompTest();
 #ifdef EQ_CENTER
 	fail |= eqTest();
+#endif
+#ifdef HAVE_MASTER_TAPE
+	fail |= tapeTest();
 #endif
 	fail |= routeTest();
 #ifdef DELAY_NUM_NOTES

@@ -9,7 +9,7 @@
  * the root of the repository.
  *
  * Kit settings of the reverb behind the FX bus (FX/TailReverb.c) and of the
- * master compressor (MasterComp.c), the EQ (MasterEq.c), the kit's scale (Scale.c) and the voices'
+ * master compressor (MasterComp.c), the tape (MasterTape.c), the EQ (MasterEq.c), the kit's scale (Scale.c) and the voices'
  * sends to the effect and the reverb (mixer.c). They are stored in the kit block (see
  * Preset/KitEngines.h) and are not morphed, automated or modulated.
  */
@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_EQ_FREQ (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_TAPE_LOSS (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -44,6 +44,10 @@ enum
 	MFX_EQ_MID,
 	MFX_EQ_HIGH,
 	MFX_EQ_FREQ,		//of the mid band
+	MFX_TAPE_SAT,		//MasterTape.c, 0 = off
+	MFX_TAPE_DRIVE,
+	MFX_TAPE_BIAS,		//TAPE_BIAS_NORMAL
+	MFX_TAPE_LOSS,		//0 = off
 	NUM_MASTER_FX
 };
 
@@ -56,6 +60,8 @@ extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
 #define NUM_MASTER_FX_TEST14	(MFX_EQ_LOW + 2)
 //knob position of the EQ's bands for 0 dB (shown as 0)
 #define EQ_CENTER			63
+//knob position of the tape's bias without an effect of its own (shown as 0)
+#define TAPE_BIAS_NORMAL	63
 
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];

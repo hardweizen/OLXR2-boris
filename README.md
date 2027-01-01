@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.08b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.09b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -14,7 +14,7 @@ Obviously a lot of the added functionality are "inspired" by other devices (most
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
+compressor with ducking, tape saturation, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
 synths, different speed for each track, and loads of randomization options. 
 
 
@@ -52,7 +52,7 @@ More about it:
 
 - **Changing `usb`** disconnects the LXR for a moment. `2ch` and `6ch` are two devices for the computer, "OLXR2+boris Stereo" and
   "OLXR2+boris Audio": choose the new one in your DAW.
-- **Main Out (`2ch`):** everything that plays on stereo output 1, as it leaves the limiter, with effect, reverb, compressor, EQ and DJ
+- **Main Out (`2ch`):** everything that plays on stereo output 1, as it leaves the limiter, with effect, reverb, compressor, tape, EQ and DJ
   filter. What plays on stereo output 2 is not in it, unless only output 2 has cables: then everything plays there and is recorded.
 - **Voices (`6ch`):** always sent, mono, whatever their `out` is: after volume, drive and sample rate, before pan, ducking and the
   effects of the LXR. With `out` `off` a voice is heard only through the computer and its sends.
@@ -127,8 +127,24 @@ voices, the FX bus and incoming USB audio. Voice 1 always keeps its level.
 Before 0.14 there were also a ratio `amt` and `d/w`. Kits with the defaults of these (127 and 100) sound the same. In others `duc` is
 set to the same depth when they load; with a lower ratio they can duck longer or a little more than before.
 
+### Tape
+On the screen behind the compressor. It makes the whole mix warmer, denser or dirtier, from a little glue to a worn-out cassette.
+
+| Setting | What it does |
+|---|---|
+| `sat` | saturation: how much of the saturated sound is mixed in, 0 = off |
+| `drv` | drive: how hard it hits the tape, -7.5 to +16 dB. Low only rounds the peaks, high makes everything dense and gritty. The volume is evened out |
+| `bia` | bias, 0 = normal. Left: quiet signals don't get onto the tape properly, so it gets gritty and bright and tails break up. Right: highs are erased, dark and soft |
+| `los` | loss, a worn tape: softer highs, at the end from about 3.8 kHz, and more bass around 80 Hz. 0 = off |
+
+- `drv` and `bia` shape the saturated sound: turn up `sat` to hear them. `los` works on its own too.
+- With `sat` and `los` at 0 the sound is untouched and it takes no CPU time.
+- High tuned sounds can get a slightly digital edge with `drv` near the top.
+- Not on the tape: USB channels 1+2 when they play directly on an output, and the voices sent to the computer (`6ch`).
+- The idea of the stages and controls comes from Jatin Chowdhury's [CHOW Tape Model](https://github.com/jatinchowdhury18/AnalogTapeModel). The code is our own and much simpler.
+
 ### Three band EQ
-On the screen behind the compressor. It works on everything on the outputs, like the EQ of a DJ mixer; behind it come only the
+On the screen behind the tape. It works on everything on the outputs, like the EQ of a DJ mixer; behind it come only the
 DJ filter and the limiter.
 
 | Setting | What it does |
@@ -139,7 +155,7 @@ DJ filter and the limiter.
 - In the center a band takes no CPU time.
 - Not in the EQ: USB channels 1+2 when they play directly on an output, and the voices sent to the computer (`6ch`).
 
-Reverb, compressor and EQ are saved with the kit; older kits load with all of them off. New (init) kits have a delay that goes
+Reverb, compressor, tape and EQ are saved with the kit; older kits load with all of them off. New (init) kits have a delay that goes
 on into the reverb with 50: turn up a voice's `fx` to hear it.
 
 ### Five more voice engines

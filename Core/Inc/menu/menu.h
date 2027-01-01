@@ -30,10 +30,12 @@
 //sub pages of FX_MODE_PAGE behind the pages of the effects
 #define FX_REVERB_SUB_PAGE 6
 #define FX_COMP_SUB_PAGE 7	//master compressor
-#define FX_EQ_SUB_PAGE 8	//master EQ, the last one
+#define FX_TAPE_SUB_PAGE 8	//master tape
+#define FX_EQ_SUB_PAGE 9	//master EQ, the last one
 #define MIX_SUB_PAGE 7		//voice pages: the last select button ...
 #define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
-#define NUM_SUB_PAGES 9
+#define NUM_SUB_PAGES 10
+#define NUM_VOICE_SUB_PAGES 9	//the voice pages have fewer (their copy for other engines is in the RAM)
 #define CARD_SUB_PAGE 4			//MENU_MIDI_PAGE (config): the SD card as a USB drive
 #define LOAD_WAVES_SUB_PAGE 3	//MENU_MIDI_PAGE (config): wavetables from the card into the flash
 #define MIKADO_SUB_PAGE 1		//EUKLID_PAGE: random patterns
@@ -392,6 +394,10 @@ enum NamesEnum
 	TEXT_MASTER_EQ_MID,
 	TEXT_MASTER_EQ_HIGH,
 	TEXT_MASTER_EQ_FREQ,
+	TEXT_TAPE_SAT,
+	TEXT_TAPE_DRIVE,
+	TEXT_TAPE_BIAS,
+	TEXT_TAPE_LOSS,
 	TEXT_MIKADO_DENSITY,
 	TEXT_MIKADO_RANGE,
 	TEXT_SAMPLE_NUMBER,
@@ -595,6 +601,9 @@ enum shortNamesEnum
 	SHORT_SUB_WAVE,
 	SHORT_MENU_WRAP,
 	SHORT_MOVE,
+	SHORT_TAPE_SAT,
+	SHORT_TAPE_BIAS,
+	SHORT_TAPE_LOSS,
 
 	
 };
@@ -642,7 +651,8 @@ enum catNamesEnum
 	CAT_VA,
 	CAT_MIKADO,
 	CAT_STREAM,
-	CAT_WAVETABLE
+	CAT_WAVETABLE,
+	CAT_TAPE
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -826,6 +836,10 @@ enum longNamesEnum
 	LONG_CARD,
 	LONG_MENU_WRAP,
 	LONG_MOVE,
+	LONG_TAPE_SAT,
+	LONG_TAPE_DRIVE,
+	LONG_TAPE_BIAS,
+	LONG_TAPE_LOSS,
 	
 };
 
