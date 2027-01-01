@@ -199,6 +199,25 @@ static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 			return units_onePole(buf, x * x);
 		default:	return units_print(buf, lroundf(x * 100.f), "%");			//feedback
 		}
+	case FX_SPIRAL:
+		switch(idx)
+		{
+		case 0:		//time
+			return activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC ? 0 : units_print(buf, lroundf(Spiral_timeOf(x) * 1000.f / REAL_FS), "ms");
+		case 1:		//shift, below 10 Hz in 1/100
+		{
+			const float hz = Spiral_shiftOf(x);
+			if(hz >= 10.f)
+				return units_print(buf, lroundf(hz), "Hz");
+			const unsigned cents = (unsigned)lroundf(hz * 100.f);
+			snprintf(buf, MENU_UNITS_LEN, "%u.%02u Hz", cents / 100, cents % 100);
+			return 1;
+		}
+		case 2:		//sideband
+			snprintf(buf, MENU_UNITS_LEN, v < 32 ? "down" : v < 95 ? "both" : "up");
+			return 1;
+		default:	return units_print(buf, lroundf(x * 100.f * SPIRAL_MAX_FEEDBACK), "%");	//feedback
+		}
 	default:
 		return 0;
 	}

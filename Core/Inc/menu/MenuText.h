@@ -273,12 +273,13 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{5},		//number of entries
+	{6},		//number of entries
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
 	{"del"},
+	{"spi"},
 	//{"rev"}
 };
 //-----------------------------------------------------------------
@@ -575,7 +576,7 @@ const char retriggerLongNames[][8] =
 };
 const char fxLongNames[][11] =
 {
-	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"},
+	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"}, {"Spiral"},
 };
 const char distLongNames[][9] =
 {
@@ -786,6 +787,7 @@ const char shortNames[][4]  =
 	{"swv"},
 	{"wrp"},
 	{"mov"},
+	{"sid"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -1017,6 +1019,7 @@ const char longNames[][16] =
 	{"SD card to USB"},
 	{"Menu wrap"},
 	{"Move"},
+	{"Sideband"},
 };
 
 

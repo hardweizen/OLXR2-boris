@@ -39,6 +39,7 @@ void FxBus_init()
 	Ringmod_init(&fxBus.ringmod);
 	Compressor_init(&fxBus.compressor);
 	Delay_init(&fxBus.delay);
+	Spiral_init(&fxBus.spiral);
 
 
 
@@ -147,13 +148,38 @@ static void FxBus_startDub(void)
 	}
 	fxBus_dub.on = 1;
 }
-static void FxBus_updateSyncedDelay(void)
+static uint32_t FxBus_syncedSamples(void)
 {
 	//here and not when a setting changes: also an LFO on the time and the tempo arrive this way
 	float time = fxBus.parameter[0];
 	time = time < 0.f ? 0.f : time > 1.f ? 1.f : time;
 	const uint8_t note = Delay_noteOfTime((uint8_t)(time * 127.f + 0.5f));
-	Delay_setSyncedTime(&fxBus.delay, Delay_noteSamples(note, FxBus_syncBpm()));
+	return Delay_noteSamples(note, FxBus_syncBpm());
+}
+static __attribute__((noinline)) void FxBus_processSpiral(const int16_t *fxBuffer, int32_t* out, uint32_t size, uint8_t channels, uint8_t start)
+{
+	Spiral* const d = &fxBus.spiral;
+	if(fxBus.delay.delayType == DELAY_SYNC)
+		Spiral_setTime(d, FxBus_syncedSamples());
+	if(start)
+		Spiral_start(d);
+	//"dub" as with the delay
+	const float feedback = d->feedback;
+	const float dub = perfFx_dubFeedback();
+	const float highPass = perfFx_dubHighPass();
+	const float limit = perfFx_dubFeedbackLimit();
+	const uint32_t from = d->write;
+	if(limit < 1.f && d->feedback > limit)
+		d->feedback = limit;
+	if(d->feedback < 1.f)
+		d->feedback += (1.f - d->feedback) * dub;
+	Spiral_process(d, fxBuffer, out, size, channels);
+	d->feedback = feedback;
+	//(fxBus_dub.delay is never a ping-pong delay: one line)
+	if(highPass != 0.f)
+		Delay_highPass(&fxBus_dub.delay, from, size, highPass, perfFx_dubDrive(), fxBus_dubFilter);
+	else
+		memset(fxBus_dubFilter, 0, sizeof(fxBus_dubFilter));
 }
 
 IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, const int32_t* reverbSends, uint32_t size)
@@ -207,10 +233,15 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	}
 
 	//"dub" with a kit that has another effect: the delay plays instead of it
-	const uint8_t dub = perfFx_isHeld(PERF_DUB) && fxBus.fxType != FX_DELAY;
+	static uint8_t lastType = FX_OFF;
+	const uint8_t type = fxBus.fxType;
+	const uint8_t spiralStarts = type == FX_SPIRAL && lastType != FX_SPIRAL;
+	lastType = type;
+	const uint8_t hasEchoes = type == FX_DELAY || type == FX_SPIRAL;
+	const uint8_t dub = perfFx_isHeld(PERF_DUB) && !hasEchoes;
 	if(dub)
 		FxBus_startDub();
-	else if(fxBus.fxType == FX_DELAY)
+	else if(hasEchoes)
 		fxBus_dub.on = 0;	//(they share the buffer)
 	int32_t kitOut[OUTPUT_DMA_SIZE*2];
 	int32_t* const effectOut = out;
@@ -263,8 +294,12 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 
 	case FX_DELAY:
 		if(fxBus.delay.delayType == DELAY_SYNC)
-			FxBus_updateSyncedDelay();
+			Delay_setSyncedTime(&fxBus.delay, FxBus_syncedSamples());
 		FxBus_processDelay(&fxBus.delay, fxBuffer, out, out2, size, channels);
+		break;
+
+	case FX_SPIRAL:
+		FxBus_processSpiral(fxBuffer, out, size, channels, spiralStarts);
 		break;
 #if USE_REVERB
 	case FX_REVERB:
@@ -344,6 +379,10 @@ IN_ITCM_RAM void FxBus_updateParameter()
 		Delay_setFilter(&fxBus.delay, fxBus.parameter[2]);
 		Delay_setFeedback(&fxBus.delay, fxBus.parameter[3]);
 
+		break;
+
+	case FX_SPIRAL:
+		Spiral_set(&fxBus.spiral, fxBus.parameter[0], fxBus.parameter[1], fxBus.parameter[2], fxBus.parameter[3]);
 		break;
 #if USE_REVERB
 	case FX_REVERB:

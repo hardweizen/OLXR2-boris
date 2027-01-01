@@ -105,6 +105,14 @@ void tempChanges_remember(const uint16_t par)
 	if(par >= PAR_VOICE_LFO1 && par <= PAR_VOICE_LFO6)
 		tempChanges_remember((uint16_t)(PAR_TARGET_LFO1 + (par - PAR_VOICE_LFO1)));
 }
+void tempChanges_set(const uint16_t par, const uint8_t value)
+{
+	if(activeParameters[par] == value)
+		return;
+	tempChanges_remember(par);
+	activeParameters[par] = value;
+	temp_send(par);
+}
 //---------------------------------------------------
 uint8_t tempChanges_any(void)
 {

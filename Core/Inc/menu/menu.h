@@ -86,6 +86,7 @@ extern uint32_t sucessTimer;
 #define MENU_WAVETABLE_LENGTH	41
 #define MENU_WAVETABLE_SHAPE	42
 #define MENU_WAVETABLE_NUMBER	43
+#define MENU_SPIRAL_TYPE	44		//the delay types without ping-pong
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -408,6 +409,7 @@ enum NamesEnum
 	TEXT_CARD,
 	TEXT_MENU_WRAP,
 	TEXT_TRACK_MOVE,
+	TEXT_FX_SIDEBAND,
 
 
 	NUM_NAMES
@@ -595,6 +597,7 @@ enum shortNamesEnum
 	SHORT_SUB_WAVE,
 	SHORT_MENU_WRAP,
 	SHORT_MOVE,
+	SHORT_SIDEBAND,
 
 	
 };
@@ -826,6 +829,7 @@ enum longNamesEnum
 	LONG_CARD,
 	LONG_MENU_WRAP,
 	LONG_MOVE,
+	LONG_SIDEBAND,
 	
 };
 
@@ -1042,6 +1046,8 @@ uint8_t menu_getActivePage();
 uint8_t menu_areMuteLedsShown();
 //-----------------------------------------------------------------
 /** get the currently active voice nr*/
+/** Control all begins: the next changes start from the values of now */
+void menu_controlAllBegin(void);
 uint8_t menu_getActiveVoice();
 //-----------------------------------------------------------------
 void menu_setActiveVoice(uint8_t voiceNr);

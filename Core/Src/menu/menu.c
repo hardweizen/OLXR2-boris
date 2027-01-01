@@ -382,6 +382,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
 		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
 		{SHORT_MOVE, CAT_TRACK, LONG_MOVE},/*TEXT_TRACK_MOVE*/
+		{SHORT_SIDEBAND, CAT_FX, LONG_SIDEBAND},/*TEXT_FX_SIDEBAND*/
 
 
 };
@@ -831,9 +832,14 @@ static const Page menu_syncedDelayPage =
 	TEXT_FX_TYPE,	TEXT_FX_ROUTING,	TEXT_FX_TYPE,	TEXT_SKIP,	TEXT_FX_TIME,	TEXT_SKIP,	TEXT_FX_TONE,	TEXT_FX_FEEDBACK,
 	PAR_FX_TYPE,	PAR_FX_ROUTING,	PAR_FX_DELAY_TYPE,	PAR_NONE,	PAR_FX_P1,	PAR_NONE,	PAR_FX_P3,	PAR_FX_P4
 };
+//the delay and the spiral delay share type and time
+static uint8_t menu_isDelay(const uint8_t fxType)
+{
+	return fxType == FX_DELAY || fxType == FX_SPIRAL;
+}
 static uint8_t menu_isDelaySynced(void)
 {
-	return activeParameters[PAR_FX_TYPE] == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
+	return menu_isDelay(activeParameters[PAR_FX_TYPE]) && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
 }
 
 //Last Step page
@@ -876,6 +882,13 @@ uint16_t menu_paramDtype(const uint16_t par)
 		return DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
+	if(activeParameters[PAR_FX_TYPE] == FX_SPIRAL)
+	{
+		if(par == PAR_FX_DELAY_TYPE)
+			return DTYPE_MENU | (MENU_SPIRAL_TYPE<<8);
+		if(par == PAR_FX_P3)
+			return DTYPE_PM63;
+	}
 	return parameter_dtypes[menu_stockParam(par)];
 }
 
@@ -888,8 +901,14 @@ static uint8_t menu_oldDelayTime = NO_DELAY_TIME;
 //brings back the time, which is a setting of the other effects, too
 static uint8_t menu_keepDelayType = 0;
 static uint8_t menu_startedDelayType = DELAY_SYNC;	//the type it had before, DELAY_SYNC: not started here
+//The spiral delay starts with its own frequency and sideband, as they are the range and the tone of the delay. These come
+//back with the other effects, and so do its own
+#define SPIRAL_FREQ_INIT	57		//6 Hz
+static uint8_t menu_otherFx[2];		//PAR_FX_P2, PAR_FX_P3
+static uint8_t menu_otherFxKept = 0;
 void menu_forgetDelayTime(void)
 {
+	menu_otherFxKept = 0;
 	menu_oldDelayTime = NO_DELAY_TIME;
 	menu_keepDelayType = 0;
 	menu_startedDelayType = DELAY_SYNC;
@@ -917,17 +936,40 @@ static void menu_setDelayType(const uint8_t oldType, const uint8_t type)
 	if(enter)
 		frontPanel_sendData(CC_2, PAR_FX_P1-128, activeParameters[PAR_FX_P1]);
 }
+static void menu_swapSpiral(const uint8_t toSpiral)
+{
+	if(!menu_otherFxKept)
+	{
+		//(as in a new kit)
+		menu_otherFx[0] = toSpiral ? SPIRAL_FREQ_INIT : 127;
+		menu_otherFx[1] = toSpiral ? 127 : 90;
+		menu_otherFxKept = 1;
+	}
+	for(uint8_t i=0;i<2;i++)
+	{
+		const uint16_t par = PAR_FX_P2 + i;
+		tempChanges_undoOne(par);
+		const uint8_t value = activeParameters[par];
+		activeParameters[par] = menu_otherFx[i];
+		menu_otherFx[i] = value;
+		frontPanel_sendData(CC_2, (uint8_t)(par-128), activeParameters[par]);
+	}
+}
 static void menu_setFxType(const uint8_t oldType, const uint8_t type)
 {
+	if(oldType != FX_SPIRAL && type == FX_SPIRAL)
+		menu_swapSpiral(1);
 	const uint8_t delayType = activeParameters[PAR_FX_DELAY_TYPE];
-	if(oldType != FX_DELAY && type == FX_DELAY && !menu_keepDelayType && delayType != DELAY_SYNC)
+	if(!menu_isDelay(oldType) && menu_isDelay(type) && !menu_keepDelayType && delayType != DELAY_SYNC)
 	{
 		menu_startedDelayType = delayType;
 		activeParameters[PAR_FX_DELAY_TYPE] = DELAY_SYNC;
 		menu_setDelayType(delayType, DELAY_SYNC);
 	}
 	frontPanel_sendData(CC_2, PAR_FX_TYPE-128, type);
-	if(oldType == FX_DELAY && type != FX_DELAY)
+	if(oldType == FX_SPIRAL && type != FX_SPIRAL)
+		menu_swapSpiral(0);
+	if(menu_isDelay(oldType) && !menu_isDelay(type))
 	{
 		if(menu_startedDelayType != DELAY_SYNC && delayType == DELAY_SYNC && activeParameters[PAR_FX_P1] == Delay_timeOfNote(DELAY_NOTE_DEFAULT))
 		{
@@ -3636,6 +3678,8 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_noteOfTime(value);
+	if(menuId == MENU_SPIRAL_TYPE)
+		return value == DELAY_SYNC;
 	if(menuId == MENU_USB_AUDIO)
 		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
@@ -3649,6 +3693,8 @@ static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_timeOfNote(place);
+	if(menuId == MENU_SPIRAL_TYPE)
+		return place ? DELAY_SYNC : DELAY_NORMAL;
 	if(menuId == MENU_USB_AUDIO)
 		return menu_usbAudioOrder[place < sizeof(menu_usbAudioOrder) ? place : sizeof(menu_usbAudioOrder) - 1];
 	if(menuId != MENU_AUDIO_OUT)
@@ -3709,6 +3755,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_DELAY:
 		return delayNames[0][0];
+
+	case MENU_SPIRAL_TYPE:
+		return 2;
 
 	case MENU_DELAY_NOTE:
 		return delayNoteNames[0][0];
@@ -3860,6 +3909,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(delayNames);
 		break;
 
+	case MENU_SPIRAL_TYPE:
+		p = delayNames[curParmVal == DELAY_SYNC ? DELAY_SYNC+1 : DELAY_NORMAL+1];
+		break;
+
 	case MENU_DELAY_NOTE:
 		p = delayNoteNames[Delay_noteOfTime(curParmVal) + 1];
 		break;
@@ -3975,6 +4028,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
 	case MENU_DELAY:			return LONG_ITEM(delayNames, delayLongNames);
+	case MENU_SPIRAL_TYPE:		return delayLongNames[curParmVal == DELAY_SYNC ? DELAY_SYNC : DELAY_NORMAL];
 	case MENU_DELAY_NOTE:		return delayNoteLongNames[Delay_noteOfTime(curParmVal)];
 	case MENU_SCALE_TYPE:		return LONG_ITEM(scaleNames, scaleLongNames);
 	case MENU_PAT_MODE:			return LONG_ITEM(patModeNames, patModeLongNames);
@@ -4532,6 +4586,107 @@ HELD_STEP_CODE static void menu_copyToHeldSteps(uint16_t paramNr)
 	preset_touchTimer(PRESET_PAT_TIMER);
 }
 //-----------------------------------------------------------------
+//Control all (PERF held, then SHIFT): each voice moves up or down from its own value, those that get to a limit keep their distance.
+//One entry for each setting turned last, so that several knobs can be turned in turn
+#define NUM_ALL_VOICES	7
+static struct
+{
+	uint16_t key;			//of kitEngines_paramOfAllVoices(), 0: free
+	int16_t moved;
+	uint8_t start[NUM_ALL_VOICES];
+} allVoices[8];
+static uint8_t allVoices_next;
+void menu_controlAllBegin(void)
+{
+	memset(allVoices, 0, sizeof(allVoices));
+}
+HELD_STEP_CODE static uint8_t menu_isControlAll(uint16_t paramNr)
+{
+	return buttonHandler_isControlAll() && menu_activePage <= VOICE7_PAGE && paramNr != PAR_NONE
+			&& buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED;
+}
+static uint8_t menu_limited(int16_t value, uint8_t min, uint8_t max)
+{
+	return (uint8_t)(value < min ? min : value > max ? max : value);
+}
+//moves the other voices, returns the new value for the one on the display. -1: not now or not this setting
+HELD_STEP_CODE static int16_t menu_moveAllVoices(uint16_t paramNr, int16_t diff)
+{
+	if(!menu_isControlAll(paramNr))
+		return -1;
+	uint8_t min = 0, max = 127;
+	switch(menu_paramDtype(paramNr) & 0xFF)		//(the same for all voices)
+	{
+	case DTYPE_0B127:
+	case DTYPE_PM63:
+	case DTYPE_NOTE_NAME:
+		break;
+	case DTYPE_0B100:	max = 100;			break;
+	case DTYPE_0B15:	max = 15;			break;
+	case DTYPE_1B16:	min = 1; max = 16;	break;
+	case DTYPE_1B64:	min = 1; max = 64;	break;
+	default:			return -1;			//lists and switches: menu_copyToAllVoices()
+	}
+	uint16_t par[NUM_ALL_VOICES];
+	const uint16_t key = kitEngines_paramOfAllVoices(paramNr, par);
+	if(!key)
+		return -1;
+
+	uint8_t n = 0;
+	while(n < sizeof(allVoices)/sizeof(allVoices[0]) && allVoices[n].key != key)
+		n++;
+	uint8_t isNew = n == sizeof(allVoices)/sizeof(allVoices[0]);
+	if(isNew)
+	{
+		n = allVoices_next;
+		allVoices_next = (uint8_t)((n + 1) % (sizeof(allVoices)/sizeof(allVoices[0])));
+	}
+	//something else has set one of them (a kit, MIDI): start from there
+	for(uint8_t i=0;i<NUM_ALL_VOICES && !isNew;i++)
+		isNew = par[i] != PAR_NONE && activeParameters[par[i]] != menu_limited(allVoices[n].start[i] + allVoices[n].moved, min, max);
+	if(isNew)
+	{
+		allVoices[n].key = key;
+		allVoices[n].moved = 0;
+		for(uint8_t i=0;i<NUM_ALL_VOICES;i++)
+			allVoices[n].start[i] = par[i] != PAR_NONE ? activeParameters[par[i]] : 0;
+	}
+
+	const int16_t moved = menu_limited((int16_t)(allVoices[n].moved + diff + 127), 0, 254) - 127;
+	int16_t own = activeParameters[paramNr];
+	uint8_t changed = 0;
+	for(uint8_t i=0;i<NUM_ALL_VOICES;i++)
+	{
+		if(par[i] == PAR_NONE)
+			continue;
+		const uint8_t value = menu_limited(allVoices[n].start[i] + moved, min, max);
+		if(value != activeParameters[par[i]])
+			changed = 1;
+		if(par[i] == paramNr)
+			own = value;
+		else
+			tempChanges_set(par[i], value);
+	}
+	//all at the limit: turning back has an effect at once
+	if(changed)
+		allVoices[n].moved = moved;
+	return own;
+}
+//lists and switches: the other voices get the value of the one on the display
+HELD_STEP_CODE static void menu_copyToAllVoices(uint16_t paramNr)
+{
+	if(!menu_isControlAll(paramNr))
+		return;
+	uint16_t par[NUM_ALL_VOICES];
+	if(!kitEngines_paramOfAllVoices(paramNr, par))
+		return;
+	for(uint8_t i=0;i<NUM_ALL_VOICES;i++)
+	{
+		if(par[i] != PAR_NONE && par[i] != paramNr)
+			tempChanges_set(par[i], activeParameters[paramNr]);
+	}
+}
+//-----------------------------------------------------------------
 static void menu_encoderChangeParameter(int8_t inc)
 {
 	buttonHandler_valueTurned();
@@ -4552,6 +4707,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 	uint8_t *paramValue;
 
 	const uint8_t oldValue = activeParameters[paramNr];
+	const int16_t allVoicesValue = menu_moveAllVoices(paramNr, inc);
 	if(buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED)
 		tempChanges_remember(paramNr);
 	paramValue = &activeParameters[paramNr];
@@ -4735,6 +4891,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 		break;
 	} //parameter_dtypes[paramNr] & 0x0F
 	menu_limitEuklidParam(paramNr, paramValue);
+	if(allVoicesValue >= 0)
+		*paramValue = (uint8_t)allVoicesValue;
 
 
 	// TODO this will also send MIDI_CC or CC_2 for the above items that have already been sent. is this desired?
@@ -4750,6 +4908,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 	else // non sound parameters (ie current step data, etc)
 		menu_parseGlobalParam(paramNr,activeParameters[paramNr]);
 	menu_copyToHeldSteps(paramNr);
+	if(allVoicesValue < 0)
+		menu_copyToAllVoices(paramNr);
 
 	//frontPanel_sendData(0xb0,paramNr,*paramValue);
 }
@@ -5784,7 +5944,7 @@ uint8_t getMenuIndx(void)
 //SHIFT + knob: bigger steps for value ranges, lists and small ranges keep single steps
 static int16_t menu_accelerateKnob(int16_t diff, uint16_t paramNr)
 {
-	if(!buttonHandler_getShift())
+	if(!buttonHandler_getBigSteps())
 		return diff;
 
 	if( (menu_activePage == SAVE_PAGE) || (menu_activePage == LOAD_PAGE))
@@ -5872,6 +6032,10 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		if( (oldValue < center && dtypeValue > center) || (oldValue > center && dtypeValue < center))
 			dtypeValue = center;
 	}
+
+	const int16_t allVoicesValue = menu_moveAllVoices(paramNr, diff);
+	if(allVoicesValue >= 0)
+		dtypeValue = (uint8_t)allVoicesValue;
 
 	menu_processSpecialCaseValues(paramNr/*,&dtypeValue*/);
 
@@ -6084,6 +6248,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	}
 	}
 	menu_copyToHeldSteps(paramNr);
+	if(allVoicesValue < 0)
+		menu_copyToAllVoices(paramNr);
 
 	return 1;
 }

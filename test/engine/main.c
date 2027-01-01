@@ -2300,7 +2300,7 @@ static int usbTest(void)
 		memset(p, out, sizeof(p));
 		kitEngines_convertUsbOutputs(p);
 		for(int i = 0; i < END_OF_SOUND_PARAMETERS; i++)
-			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : i == PAR_FX_TYPE && out > FX_DELAY ? FX_OFF : out);
+			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : i == PAR_FX_TYPE && out > FX_SPIRAL ? FX_OFF : out);
 	}
 	fail |= mfxCheck("kits with voices or effect on U1, U2, U12: output 1", ok);
 	mixer_usbInput[0] = mixer_usbInput[1] = usbStub_active = 0;
@@ -2422,6 +2422,102 @@ static int syncedDelayTest(void)
 	fail |= mfxCheck("from ping-pong", abs(syncEcho() - (int)(REAL_FS / 4)) <= 1);
 	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
 	stub_bpm = 0;
+	return fail;
+}
+
+//the spiral delay: a sine in, the level of one frequency in the echoes (dB, 0 = as loud as the sum of both channels)
+static double spiralLevel(const int32_t* out, int frames, double hz)
+{
+	double re = 0, im = 0;
+	for(int i = 0; i < frames; i++) { const double w = 2 * M_PI * hz * i / REAL_FS; re += out[i] * cos(w); im += out[i] * sin(w); }
+	return 20 * log10(hypot(re, im) * 2 / frames / 12000 + 1e-9);
+}
+static int32_t spiralOut[44140 * 2];
+static void spiralRun(double hz, int amplitude, int skip, int frames)
+{
+	double ph = 0;
+	for(int b = 0, n = 0; n < frames; b++)
+	{
+		int16_t in[OUTPUT_DMA_SIZE * 2]; int32_t l[OUTPUT_DMA_SIZE * 2] = { 0 }, l2[OUTPUT_DMA_SIZE * 2] = { 0 };
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { in[i * 2] = in[i * 2 + 1] = (int16_t)(amplitude * sin(ph)); ph += 2 * M_PI * hz / REAL_FS; }
+		FxBus_process(in, l, l + 1, l2, l2 + 1, NULL, OUTPUT_DMA_SIZE);
+		for(int i = 0; i < OUTPUT_DMA_SIZE && b * OUTPUT_DMA_SIZE >= skip && n < frames; i++) spiralOut[n++] = l2[i * 2];
+	}
+}
+static int spiralPeak(int frames)
+{
+	int peak = 0;
+	for(int i = 0; i < frames; i++) if(abs(spiralOut[i]) > peak) peak = abs(spiralOut[i]);
+	return peak;
+}
+static int spiralTest(void)
+{
+	int fail = 0, bad = 0;
+	stub_bpm = 120;
+	mfxDefaults();
+	sendParam(PAR_FX_TYPE, FX_OFF); spiralRun(0, 0, 0, 64);
+	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
+	sendParam(PAR_FX_TYPE, FX_SPIRAL);
+	//the shift, one echo
+	sendParam(PAR_FX_P1, 0); sendParam(PAR_FX_P2, 95); sendParam(PAR_FX_P4, 0);
+	const double f = Spiral_shiftOf(95 / 127.f);
+	static const uint8_t sides[3] = { 0, 63, 127 };
+	for(int s = 0; s < 3; s++)
+	{
+		sendParam(PAR_FX_P3, sides[s]);
+		spiralRun(1000, 6000, 40000, 44140);
+		const double up = spiralLevel(spiralOut, 44140, 1000 + f), down = spiralLevel(spiralOut, 44140, 1000 - f), dry = spiralLevel(spiralOut, 44140, 1000);
+		printf("  spiral, %.1f Hz, sid %d: down %.1f dB, up %.1f dB, unshifted %.1f dB\n", f, sides[s], down, up, dry);
+		fail |= mfxCheck("spiral: sideband", s == 0 ? down > -1 && up < -40 : s == 2 ? up > -1 && down < -40 : fabs(up + 6) < 1 && fabs(down + 6) < 1);
+		fail |= mfxCheck("  nothing unshifted", dry < -40);
+	}
+	//the second echo is shifted twice
+	sendParam(PAR_FX_P3, 127); sendParam(PAR_FX_P4, 58);
+	spiralRun(1000, 3000, 40000, 44140);
+	fail |= mfxCheck("spiral: every echo goes on", fabs(spiralLevel(spiralOut, 44140, 1000 + 2*f) - spiralLevel(spiralOut, 44140, 1000 + f) + 6) < 1.5);
+	//the end of the range: no end and no overflow, and it doesn't begin with the echoes from before
+	sendParam(PAR_FX_P2, 0); sendParam(PAR_FX_P4, 127); sendParam(PAR_FX_P1, 90);
+	spiralRun(300, 15000, 0, 44140 * 2); spiralRun(0, 0, 400000, 44140);
+	printf("  spiral, feedback 127: peak %d ten seconds after the sound\n", spiralPeak(44140));
+	fail |= mfxCheck("spiral: feedback 127 holds, limited", spiralPeak(44140) > 3000 && spiralPeak(44140) < 32768);
+	sendParam(PAR_FX_TYPE, FX_OFF); spiralRun(0, 0, 0, 64); sendParam(PAR_FX_TYPE, FX_SPIRAL);
+	spiralRun(0, 0, 0, 44140);
+	fail |= mfxCheck("spiral: starts empty", spiralPeak(44140) == 0);
+	sendParam(PAR_FX_P4, 60); spiralRun(300, 15000, 0, 44140); spiralRun(0, 0, 400000, 44140);
+	fail |= mfxCheck("spiral: feedback 60 ends", spiralPeak(44140) < 2);
+	//synced: a hit comes back after the note
+	sendParam(PAR_FX_P4, 0); sendParam(PAR_FX_P2, 0); sendParam(PAR_FX_DELAY_TYPE, DELAY_SYNC);
+	for(int note = 0; note < DELAY_NUM_NOTES; note++)
+	{
+		sendParam(PAR_FX_P1, Delay_timeOfNote(note));
+		spiralRun(0, 0, 100000, 64);
+		int got = -1;
+		for(int b = 0; b < 600 && got < 0; b++)
+		{
+			int16_t in[OUTPUT_DMA_SIZE * 2] = { 0 }; int32_t l[OUTPUT_DMA_SIZE * 2] = { 0 }, l2[OUTPUT_DMA_SIZE * 2] = { 0 };
+			if(b == 0) in[0] = 30000;
+			FxBus_process(in, l, l + 1, l2, l2 + 1, NULL, OUTPUT_DMA_SIZE);
+			for(int i = 0; i < OUTPUT_DMA_SIZE && got < 0; i++) if(abs(l2[i * 2]) > 500) got = b * OUTPUT_DMA_SIZE + i;
+		}
+		const int want = (int)Delay_noteSamples(note, 120);
+		if(abs(got - want) > 8) { bad = 1; printf("  note %d: %d, not %d\n", note, got, want); }
+	}
+	fail |= mfxCheck("spiral: 9 notes", !bad);
+	//wild knobs and modulation
+	int peak = 0;
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
+	for(int i = 0; i < 2000; i++)
+	{
+		FxBus_setParameter((uint8_t)rnd(4), (rnd(400) - 100) / 200.f);
+		spiralRun(50 + rnd(8000), 20000, 0, 256);
+		const int p = spiralPeak(256); if(p > peak) peak = p;
+	}
+	printf("  spiral, random settings: peak %d\n", peak);
+	fail |= mfxCheck("spiral: random settings stay in range", peak > 1000 && peak < 32768 && isfinite(fxBus.spiral.lp) && isfinite(fxBus.spiral.cosine));
+	const float length = hypotf(fxBus.spiral.cosine, fxBus.spiral.sine);
+	fail |= mfxCheck("  oscillator at length 1", fabsf(length - 1) < 1e-3f);
+	sendParam(PAR_FX_TYPE, FX_OFF); stub_bpm = 0;
 	return fail;
 }
 #endif
@@ -2566,6 +2662,7 @@ static int masterFxTest(void)
 	fail |= routeTest();
 #ifdef DELAY_NUM_NOTES
 	fail |= syncedDelayTest();
+	fail |= spiralTest();
 #endif
 	const uint8_t routings[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_DAC2_R };
 	for(unsigned r = 0; r < sizeof(routings); r++)
@@ -2647,10 +2744,10 @@ static float perfJump(const float* x, int fromBlock, int blocks)
 static int perfDubTest(void)
 {
 	static const struct { const char* name; uint8_t type, delay; } kits[] = { { "off", FX_OFF, 0 }, { "drive", FX_DISTORTION, 0 },
-			{ "delay", FX_DELAY, DELAY_NORMAL }, { "ping-pong", FX_DELAY, DELAY_PINGPONG }, { "synced", FX_DELAY, DELAY_SYNC } };
+			{ "delay", FX_DELAY, DELAY_NORMAL }, { "ping-pong", FX_DELAY, DELAY_PINGPONG }, { "synced", FX_DELAY, DELAY_SYNC }, { "spiral", FX_SPIRAL, DELAY_SYNC } };
 	int fail = 0;
 	stub_bpm = 120;
-	for(int k = 0; k < 5; k++)
+	for(int k = 0; k < 6; k++)
 	{
 		char what[80];
 		perfKit(kits[k].type, kits[k].delay);

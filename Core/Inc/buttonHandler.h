@@ -177,6 +177,10 @@ void buttonHandler_showLastStep(void);
 uint8_t buttonHandler_getCopy();
 //--------------------------------------------------------
 uint8_t buttonHandler_getShift();
+/** PERF is held and SHIFT was pressed after it: knobs and encoder change the setting on all voices */
+uint8_t buttonHandler_isControlAll(void);
+/** SHIFT for bigger steps of the knobs */
+uint8_t buttonHandler_getBigSteps(void);
 /** pattern load/save page: the slot pressed by step button or encoder (load it / save into it)*/
 void buttonHandler_patternSlot(uint8_t pattern);
 //--------------------------------------------------------

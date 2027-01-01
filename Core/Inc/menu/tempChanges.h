@@ -22,6 +22,8 @@ void tempChanges_begin(void);
 void tempChanges_end(void);
 /** call before a setting is changed by hand: remembers its value the first time */
 void tempChanges_remember(const uint16_t par);
+/** a temporary change by the firmware itself (Control all): remembers the old value and tells the sound engine */
+void tempChanges_set(const uint16_t par, const uint8_t value);
 /** is there a changed setting? */
 uint8_t tempChanges_any(void);
 /** the changed settings stay. The next changes are temporary again */
