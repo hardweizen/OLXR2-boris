@@ -381,6 +381,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
 		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
+		{SHORT_MOVE, CAT_TRACK, LONG_MOVE},/*TEXT_TRACK_MOVE*/
 
 
 };
@@ -663,7 +664,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_DJ_FILTER*/ 		DTYPE_PM63,
 	    /*PAR_DJ_RESO*/ 		DTYPE_0B127,
 	    /*PAR_MIKADO_RANGE*/	DTYPE_0B127,		//up to MIKADO_MAX_RANGE
-	    /*PAR_TRACK_ROTATION*/  DTYPE_1B16,  //**PATROT this is not shown in menu, but if it were it would really be 0 to 15
+	    /*PAR_TRACK_ROTATION*/  DTYPE_PM63,		//-16 to 16, see menu_limitEuklidParam
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
 		/*PAR_TRACK_PROB*/		DTYPE_0B100,
@@ -2287,6 +2288,7 @@ static void menu_fetchTrackPlay(void)
 	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
 	activeParameters[PAR_TRACK_HUMANIZE] = play->humanize;
 	activeParameters[PAR_TRACK_NOTE_RANDOM] = play->noteRandom;
+	activeParameters[PAR_TRACK_ROTATION] = (uint8_t)(63 + seq_getTrackMove(menu_getActiveVoice(), menu_getViewedPattern()));
 
 	//the throws belong to the shown track, as long as their screen is open
 	if(menu_activePage == EUKLID_PAGE && menu_getSubPage() == MIKADO_SUB_PAGE)
@@ -4186,7 +4188,7 @@ static void menu_skipHiddenTargets(uint8_t* value, int8_t inc, const uint8_t sta
 	}
 }
 //-----------------------------------------------------------------
-//the pattern generators. Mikado: rng up to MIKADO_MAX_RANGE. Euklid: len up to the track length when it was opened, stp up to len, rot up to len-1
+//the pattern generators and the rotation of a track (63 +- SEQ_MAX_MOVE). Mikado: rng up to MIKADO_MAX_RANGE. Euklid: len up to the track length when it was opened, stp up to len, rot up to len-1
 static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 {
 	const uint8_t maxLength = euklid_getMaxLength(menu_getActiveVoice());
@@ -4199,6 +4201,30 @@ static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 		*value = length - 1;
 	else if(paramNr == PAR_MIKADO_RANGE && *value > MIKADO_MAX_RANGE)
 		*value = MIKADO_MAX_RANGE;
+	else if(paramNr == PAR_TRACK_ROTATION)
+		*value = *value < 63 - SEQ_MAX_MOVE ? 63 - SEQ_MAX_MOVE : *value > 63 + SEQ_MAX_MOVE ? 63 + SEQ_MAX_MOVE : *value;
+}
+//the knob for the rotation of a track catches at 0: the first few clicks away from there don't count
+#ifndef MOVE_DETENT			//(the FM-1 has encoders with clicks)
+#define MOVE_DETENT	4
+#endif
+static int16_t menu_moveDetent(const int16_t diff)
+{
+	static int8_t turned;
+	if(activeParameters[PAR_TRACK_ROTATION] != 63)
+	{
+		turned = 0;
+		return diff;
+	}
+	//(the other way round: from the middle again)
+	const int16_t sum = (int16_t)((turned < 0) == (diff < 0) ? turned + diff : diff);
+	if(sum >= -MOVE_DETENT && sum <= MOVE_DETENT)
+	{
+		turned = (int8_t)sum;
+		return 0;
+	}
+	turned = 0;
+	return (int16_t)(sum > 0 ? sum - MOVE_DETENT : sum + MOVE_DETENT);
 }
 static uint8_t limitPotValue(int8_t diff, uint16_t paramNr);
 //only runs when a knob is turned: small instead of fast, -O3 made 11 KB of it
@@ -5473,6 +5499,11 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		frontPanel_sendData(SEQ_CC,SEQ_CONDITION,value);
 		break;
 
+	case PAR_TRACK_ROTATION:
+		seq_setTrackMove(menu_getActiveVoice(), menu_getViewedPattern(), (int8_t)(value - 63));
+		preset_touchTimer(PRESET_PAT_TIMER);
+		led_updateSeqLeds();
+		break;
 	case PAR_TRACK_PROB:
 		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].prob = value;
 		break;
@@ -5800,6 +5831,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 										potNr + isOn2ndPage);
 
 	diff = menu_accelerateKnob(diff, paramNr);
+	if(paramNr == PAR_TRACK_ROTATION)
+		diff = menu_moveDetent(diff);
 
 	//-------------------------------------------------
 
@@ -5831,7 +5864,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	// fetch the actual numeric value that the parameter should be set to
 	uint8_t dtypeValue = limitPotValue(diff, paramNr);//getDtypeValue(potValue,paramNr);
 
-	//a fast step (SHIFT) stops at the center of a bipolar value (DJ filter off, no detune...)
+	//a fast step (SHIFT) stops at the center of a bipolar value (DJ filter off, no detune, no rotation...)
 	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_PM63)
 	{
 		const uint8_t center = menu_isTuningParam(paramNr) ? 60 : 63;

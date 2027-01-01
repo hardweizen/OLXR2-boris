@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.06b
+# Cheat sheet: OLXR2+boris 1.10b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -18,6 +18,7 @@ Click the encoder on any setting to see its full name and unit.
 | throw a random pattern for a track | SHIFT + PERF three times: `den` rhythm, `rng` notes, see [Mikado](#mikado-shift--perf-third-screen) |
 | set probability, random velocity, humanizer and random notes of a track | SHIFT + PERF twice: `prb` `vel` `hum` `not` |
 | run a track at half, double ... speed | SHIFT + LAST STEP, knob 2: `spd`, see [Length and speed](#length-and-speed-of-a-track-shift--last-step) |
+| move all steps of a track later or earlier | SHIFT + PERF, select the voice, knob 4: `mov`, see [Rotate a track](#rotate-a-track-shift--perf-first-screen) |
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
@@ -32,6 +33,7 @@ Click the encoder on any setting to see its full name and unit.
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
 | play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-8-16) |
 | play a break: no kick, the other tracks swap their rhythms | PERF, then hold step 8: [`Swap`](#performance-effects-perf-hold-step-8-16) |
+| play only the steps I hold, as a loop | SHIFT + PERF, let go, then hold step buttons: [selected breaks](#selected-breaks-shift--perf-hold-steps) |
 | change sounds for a moment and get the old ones back | hold PERF, press OSC, FILTER ..., turn knobs, let go: [temporary changes](#temporary-changes-hold-perf) |
 | get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
@@ -96,6 +98,25 @@ filters one plays at a time, the last one pressed. Nothing is saved.
 and plays the one of its last own step. Empty and muted tracks stay out, with fewer than two others only the kick pauses. Without the kick there is no
 ducking. Rolls still play their own track, also the kick.
 
+## Selected breaks (SHIFT + PERF, hold steps)
+
+Open SHIFT + PERF (any of its screens), let go of SHIFT and hold step buttons while the sequencer runs:
+
+| Held | What plays, on all tracks |
+|---|---|
+| one step | this step on every 1/16 |
+| several steps | one after the other on every 1/16, **in the order in which you pressed them**, then from the first again: 5, 1, 7 = 5-1-7-5-1-7 |
+| another one added | joins at the end of the order |
+| one let go | drops out, the others go on |
+| all let go | the pattern is where it would have been |
+
+- It starts and ends with a 1/16. A short press between two of them still plays its step once. The held buttons blink.
+- The buttons are the 16 places of the bar you see when you press. Change the bar and add steps from another one.
+- All tracks play what they have at this place, counted from the start of the pattern: a track of 12 steps plays its step 1 on button 13. At half speed a new
+  step begins only on every second button, at double speed both steps of a button play.
+- Velocity, notes, flam, probability, conditions (of the current pass) and mutes count as always. Steps shifted early play on the beat.
+- Nothing is saved or changed. Hold the steps and open another page to turn knobs meanwhile.
+
 ## Temporary changes (hold PERF)
 
 | While PERF is held | |
@@ -121,6 +142,21 @@ let go, then save the kit. On the PERF page a short press of PERF goes to the ne
 | `1:4` `2:4` `3:4` `4:4` | in the 1st / 2nd / 3rd / 4th of every 4 passes |
 
 A pass is one run through the track, each track counts its own. Start and pattern change begin with 1. Saved with the **pattern**.
+
+## Rotate a track (SHIFT + PERF, first screen)
+
+| Setting | What it does |
+|---|---|
+| `mov` | moves all steps of the selected track by up to 16 steps, later (`1` to `16`) or earlier (`-1` to `-16`). `0` = where they were, the knob catches there |
+
+- Select the track with its voice button. Each track has its own `mov`, the others stay where they are.
+- The steps really move, and the step LEDs with them. Each takes everything along: note, velocity, probability, condition, flam, shift and automation.
+- It goes round within the length of the track, over all its bars. What goes out at the end comes in at the start, so 16 on a track with 16 steps is the same as 0.
+- It is a change of the pattern like any other: save the pattern to keep it. SHIFT + RELOAD or a pattern change brings back the saved one.
+- `mov` counts from the last load, save or pattern change: after that it shows 0 again. Also after changing the length of the track, clearing it or a new Euclid rhythm.
+- Together with the Euclid generator: set `stp` first, then `mov`. `rot` turns only the generated rhythm, `mov` the whole steps with their notes.
+
+`mrp` (morph), which was here up to 1.06b, is on the PERF page.
 
 ## Track settings (SHIFT + PERF, second screen)
 
@@ -380,7 +416,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + FX | effect, reverb, compressor, EQ |
 | SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `Load waves?`, `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
-| SHIFT + PERF | Euclid generator, again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
+| SHIFT + PERF | Euclid generator and [`mov`](#rotate-a-track-shift--perf-first-screen), again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |
 | **Loading and saving** | |
 | LOAD + step 1-7 | load a single voice from any kit |
@@ -402,6 +438,7 @@ Including those of OpenElixir-02 and the original firmware.
 | PERF, then voice | mute, unmute |
 | PERF, then hold step 1-7 | roll |
 | PERF, then hold step 8-16 | [performance effect](#performance-effects-perf-hold-step-8-16) |
+| SHIFT + PERF, then hold steps | [selected breaks](#selected-breaks-shift--perf-hold-steps): only these play |
 | hold PERF, page button, turn knobs | [temporary changes](#temporary-changes-hold-perf), back when you let go |
 | hold PERF, turn knobs, REC | keep the changes |
 | SHIFT + knob | bigger steps |

@@ -244,6 +244,7 @@ void euklid_rotatePattern(uint8_t length, uint8_t amount)
 void euklid_transferPattern(uint8_t trackNr, uint8_t patternNr)
 {
 	uint8_t len=euklid_length[trackNr];
+	seq_forgetTrackMove(trackNr, patternNr);	//a new rhythm, not a rotated one
 	for(int i=0; i<NUM_BARS; i++)
 	{
 #if USE_PATTERN_EDIT_BUFFER

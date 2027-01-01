@@ -602,6 +602,17 @@ uint8_t buttonHandler_getSave() {
 	return 0;
 }
 //--------------------------------------------------------
+//selected breaks: the step buttons held on the SHIFT + PERF page blink
+HELD_STEP_CODE static void buttonHandler_blinkBreak(void)
+{
+	const uint16_t buttons = seq_breakButtons();
+	for(uint8_t i=0;i<16;i++)
+	{
+		if(buttons & (1<<i))
+			led_setBlinkLed(led_idx2StepLed(i), 1);
+	}
+}
+//--------------------------------------------------------
 static void buttonHandler_handleModeButtons(uint8_t mode) {
 
 	if(mode != SELECT_MODE_SAVE && mode != SELECT_MODE_LOAD)
@@ -702,6 +713,7 @@ static void buttonHandler_handleModeButtons(uint8_t mode) {
 		frontPanel_sendData(SEQ_CC, SEQ_REQUEST_EUKLID_PARAMS,
 				menu_getActiveVoice());
 		menu_switchPage(EUKLID_PAGE);
+		buttonHandler_blinkBreak();
 
 
 		break;
@@ -1467,6 +1479,12 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			}
 			break;
 
+		case SELECT_MODE_PAT_GEN: //--- hold steps: only these play
+			seq_breakHold((uint8_t)(seqButtonPressed + menu_activeBar*16));
+			led_setBlinkLed(ledNr, 0);	//(on twice would take two places)
+			led_setBlinkLed(ledNr, 1);
+			break;
+
 		case SELECT_MODE_SONG:
 			//in song mode, seq buttons add patterns to song
 			seq_addPatternToSong(seqButtonPressed + 16 * menu_activePatternBank);
@@ -1557,6 +1575,13 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 
 	if(seqButtonPressed >= PERF_FIRST_BUTTON)
 		buttonHandler_perfEffectReleased(perfFx_ofButton(seqButtonPressed));
+	//in any mode, and it does nothing else there
+	if(seq_breakRelease(seqButtonPressed))
+	{
+		if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PAT_GEN)
+			led_setBlinkLed(ledNr, 0);
+		return;
+	}
 
 	const uint8_t othersHeld = buttonHandler_releaseHeldStep(seqButtonPressed);
 

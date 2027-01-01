@@ -327,6 +327,14 @@ void seq_sendStepInfoToFront(uint16_t stepNr);
 //------------------------------------------------------------------------------
 void seq_setRoll(uint8_t voice, uint8_t onOff);
 //------------------------------------------------------------------------------
+/** selected breaks: while steps are held, all tracks play only these, one per 1/16 in the order in which they were pressed.
+ step: place in the pattern in 1/16 (0-63) */
+void seq_breakHold(const uint8_t step);
+/** button: step button 0-15. returns 0 if it wasn't held for a break */
+uint8_t seq_breakRelease(const uint8_t button);
+/** a bit per held step button */
+uint16_t seq_breakButtons(void);
+//------------------------------------------------------------------------------
 void seq_setRollRate(uint8_t rate);
 //------------------------------------------------------------------------------
 /** add a note to the current pattern position*/
@@ -373,7 +381,17 @@ void seq_midiNoteOff(uint8_t chan);
 void seq_sendMidiNoteOn(const uint8_t channel, const uint8_t note, const uint8_t veloc);
 void seq_sendMidiCC(const uint8_t channel, const uint8_t cc, const uint8_t value);
 //------------------------------------------------------------------------------
+/** the step of the pattern the track plays now (255: before the first one) */
 uint8_t seq_getStepIndex(uint8_t trackNr);
+//------------------------------------------------------------------------------
+#define SEQ_MAX_MOVE	16
+/** rotates the steps of a track to -SEQ_MAX_MOVE (earlier) to SEQ_MAX_MOVE (later) steps from where they were when the pattern was
+ *  loaded, saved or changed to. They are written into the pattern */
+void seq_setTrackMove(const uint8_t track, const uint8_t pattern, int8_t steps);
+int8_t seq_getTrackMove(const uint8_t track, const uint8_t pattern);
+/** the steps are new ones: where they are now is 0 */
+void seq_forgetTrackMove(const uint8_t track, const uint8_t pattern);
+void seq_forgetTrackMoves(const uint8_t pattern);
 //------------------------------------------------------------------------------
 PatternSet* get_seq_patternSet_p(void);
 uint8_t seq_getActiveAutomationTrack(void);

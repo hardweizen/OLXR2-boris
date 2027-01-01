@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.06b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.10b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -239,6 +239,16 @@ Press LAST STEP again for `All`: then both are for all tracks. The step buttons 
 - **Not with it:** rolls and the [performance loops](#performance-effects) keep their tempo.
 - Saved with the pattern. Older patterns load with `x1`, and versions before 0.18 ignore it.
 
+### Rotate a track
+`mov` on the first screen of SHIFT + PERF (knob 4) moves all steps of the selected track by up to 16 steps, later or earlier, while the other tracks stay where they are. Turn a hi-hat or
+a tom against the kick and you get a new groove from the same steps. It also goes well with the Euclid generator on the same screen.
+
+- **The real steps:** the step LEDs move along, and every step keeps its note, velocity, probability, condition, flam, shift and automation.
+- **Round the track:** within its length, over all bars. What goes out at the end comes in at the start.
+- **Back:** at 0, where the knob catches, the steps are where they were. 0 is the pattern as it was last loaded or saved. SHIFT + RELOAD or a pattern change brings back the saved one.
+- **Keep it:** save the pattern, as after any other change. `mov` then starts at 0 again. Also after a change of the track's length, clearing it or a new Euclid rhythm.
+- It took the place of `mrp` (morph), which is still on the PERF page.
+
 ### Mikado: random patterns
 Like the sticks of the game: two knobs throw a new pattern for the selected track, on the third screen of SHIFT + PERF (press it three times):
 
@@ -352,6 +362,18 @@ in the kit or the pattern.
   echoes then fade out within a second. The dry sound keeps its bass.
 - **Short** leaves delay and reverb ringing. MIDI tracks send their note offs earlier; audio coming in by USB is not cut.
 - Effects can be combined, e.g. `Loop 32` with `Short` or `Loop 4` with `Swap`.
+
+### Selected breaks
+Press SHIFT + PERF, let go of SHIFT and hold one or more step buttons: all tracks play only these steps, one on every 1/16, in a loop. Like the step jump
+of a Volca Sample, but with as many steps as you have fingers.
+
+- **The order is the one in which you press them:** 5, 1, 7 plays 5-1-7-5-1-7. One step alone repeats, three make a loop of 3/16 against the beat. Steps you
+  add join at the end, steps you let go of drop out.
+- **Always in time:** every change comes with the next 1/16. Let go of all and the pattern is where it would have been.
+- **The buttons are places in the pattern,** in the bar you see. Tracks with their own length or speed play what they have there, counted from the start of the
+  pattern: a track of 12 steps plays its step 1 on button 13, and a track at half speed has a new step on every second button only.
+- Velocity, notes, flam, probability, conditions and mutes count as always. Steps that are shifted early play on the beat.
+- Nothing is saved or changed in the pattern. You can open another page while you hold the steps and turn its knobs.
 
 ### Temporary changes
 Hold PERF, press a page button (OSC, FILTER ...) and turn knobs: when you let go of PERF, everything is as before. For breaks and build-ups

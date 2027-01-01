@@ -369,7 +369,7 @@ enum ParamEnums
 	PAR_DJ_FILTER,					// OpenElixir-02: global DJ filter, 63 = off (performance page, not saved)
 	PAR_DJ_RESO,					// OpenElixir-02: its resonance
 	PAR_MIKADO_RANGE,					// (up to 0.16: the direction of the step arp)
-	PAR_TRACK_ROTATION,				// **PATROT
+	PAR_TRACK_ROTATION,				// rotation of the shown track, 63 = none (seq_setTrackMove)
 
 	PAR_STEP_FLAM,
 	PAR_STEP_SHIFT,
