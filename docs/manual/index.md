@@ -340,6 +340,8 @@ The same for the whole kit: hold PERF, press SHIFT, then FILTER, and turn the cu
 
 The order matters: PERF first, then SHIFT. Settings that belong to an engine move only on voices with the same engine, and MIDI tracks are left alone. Press SHIFT again and hold it for bigger steps.
 
+In the browser nothing has to be held: press P and Shift together and let go, turn knobs with the mouse, and press P again at the end. Or right click on PERF and click on SHIFT.
+
 ### Changing patterns
 
 SHIFT + PATTERN, then a step button. The next pattern starts when the current one is through. You don't have to stop to load kits or save, except where this manual says so.
