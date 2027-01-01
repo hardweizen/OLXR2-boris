@@ -385,12 +385,13 @@ void seq_sendMidiCC(const uint8_t channel, const uint8_t cc, const uint8_t value
 uint8_t seq_getStepIndex(uint8_t trackNr);
 //------------------------------------------------------------------------------
 #define SEQ_MAX_MOVE	16
-/** rotates a track while it plays, by -SEQ_MAX_MOVE (earlier) to SEQ_MAX_MOVE (later) of its steps, from its next step on. The
- *  pattern stays as it is, and it is not saved */
-void seq_setTrackMove(const uint8_t track, const int8_t steps);
-int8_t seq_getTrackMove(const uint8_t track);
-/** all tracks as programmed */
-void seq_resetTrackMoves(void);
+/** rotates the steps of a track to -SEQ_MAX_MOVE (earlier) to SEQ_MAX_MOVE (later) steps from where they were when the pattern was
+ *  loaded, saved or changed to. They are written into the pattern */
+void seq_setTrackMove(const uint8_t track, const uint8_t pattern, int8_t steps);
+int8_t seq_getTrackMove(const uint8_t track, const uint8_t pattern);
+/** the steps are new ones: where they are now is 0 */
+void seq_forgetTrackMove(const uint8_t track, const uint8_t pattern);
+void seq_forgetTrackMoves(const uint8_t pattern);
 //------------------------------------------------------------------------------
 PatternSet* get_seq_patternSet_p(void);
 uint8_t seq_getActiveAutomationTrack(void);

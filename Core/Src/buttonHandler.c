@@ -1202,7 +1202,6 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 				preset_loadDrumsetRam(menu_loadedPresetNr[CURRENT_KIT],0, 0);
 				preset_touchTimer(PRESET_KIT_TIMER);
 			//}
-			seq_resetTrackMoves();
 			menu_resetDjFilter();
 		}
 			break;

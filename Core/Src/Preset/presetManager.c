@@ -2055,6 +2055,7 @@ static uint8_t preset_readPatternFile(PatternFileData* buf, uint8_t dataVersion,
 static void preset_commitPattern(uint8_t patternNr, const PatternFileData* buf, uint8_t withKitNr)
 {
 	//complete: copy into the pattern
+	seq_forgetTrackMoves(patternNr);
 	memcpy(seq_patternSet.seq_subStepPattern[patternNr], buf->steps, sizeof(buf->steps));
 	memcpy(seq_patternSet.seq_stepTiming[patternNr], buf->timing, sizeof(buf->timing));
 	for(uint8_t bar=0;bar<NUM_BARS; bar++)

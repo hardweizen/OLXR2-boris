@@ -18,7 +18,7 @@ Click the encoder on any setting to see its full name and unit.
 | throw a random pattern for a track | SHIFT + PERF three times: `den` rhythm, `rng` notes, see [Mikado](#mikado-shift--perf-third-screen) |
 | set probability, random velocity, humanizer and random notes of a track | SHIFT + PERF twice: `prb` `vel` `hum` `not` |
 | run a track at half, double ... speed | SHIFT + LAST STEP, knob 2: `spd`, see [Length and speed](#length-and-speed-of-a-track-shift--last-step) |
-| move a track some steps later or earlier while it plays | SHIFT + PERF, select the voice, knob 4: `mov`, see [Rotate a track](#rotate-a-track-shift--perf-first-screen) |
+| move all steps of a track later or earlier | SHIFT + PERF, select the voice, knob 4: `mov`, see [Rotate a track](#rotate-a-track-shift--perf-first-screen) |
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
@@ -151,14 +151,14 @@ A pass is one run through the track, each track counts its own. Start and patter
 
 | Setting | What it does |
 |---|---|
-| `mov` | the selected track plays up to 16 steps later (`1` to `16`) or earlier (`-1` to `-16`). `0` = as programmed, the knob catches there |
+| `mov` | moves all steps of the selected track by up to 16 steps, later (`1` to `16`) or earlier (`-1` to `-16`). `0` = where they were, the knob catches there |
 
 - Select the track with its voice button. Each track has its own `mov`, the others stay where they are.
-- It counts in steps of the track: at `/2` one step is a 1/8. What goes out at the end of the track comes in at its start, so 16 on a track with 16 steps sounds like 0.
-- A turn is heard from the next step of the track on. Notes, flam, conditions and automation move along; shuffle and the pattern change stay in place.
-- The step LEDs show the pattern as programmed, the running light the step you hear. Recording writes into that step.
-- Nothing is written and nothing is saved. `mov` stays when the pattern changes; SHIFT + RELOAD sets all tracks to 0.
-- `rot` next to it is something else: it turns the result of the Euclid generator and writes it into the pattern.
+- The steps really move, and the step LEDs with them. Each takes everything along: note, velocity, probability, condition, flam, shift and automation.
+- It goes round within the length of the track, over all its bars. What goes out at the end comes in at the start, so 16 on a track with 16 steps is the same as 0.
+- It is a change of the pattern like any other: save the pattern to keep it. SHIFT + RELOAD or a pattern change brings back the saved one.
+- `mov` counts from the last load, save or pattern change: after that it shows 0 again. Also after changing the length of the track, clearing it or a new Euclid rhythm.
+- Together with the Euclid generator: set `stp` first, then `mov`. `rot` turns only the generated rhythm, `mov` the whole steps with their notes.
 
 `mrp` (morph), which was here up to 1.06b, is on the PERF page.
 
@@ -425,7 +425,7 @@ Including those of OpenElixir-02 and the original firmware.
 | **Loading and saving** | |
 | LOAD + step 1-7 | load a single voice from any kit |
 | LOAD or SAVE + KIT, MORPH, PATTERN, SONG, PROJECT | load or save it; "Change Project" shows other projects |
-| SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off, `mov` of all tracks 0 |
+| SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off |
 | **Steps and tracks** | |
 | voice page: hold a step, turn a knob | value for this step only, up to two settings per step. An LFO or the velocity on the same setting moves it around this value |
 | step menu: hold several steps, turn a knob | `vel nte prb flm shf` and automation values go up or down from each step's own value; `cnd` and automation targets become the same |

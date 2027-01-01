@@ -8,9 +8,9 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 
 ## New in 1.07b
 
-- **Rotate a track:** SHIFT + PERF, knob 4, `mov`. The selected track plays up to 16 steps later or earlier, the others stay where they are. The steps
-  in the pattern don't change, nothing is saved, and at 0 the track is back in place.
-- SHIFT + RELOAD sets `mov` of all tracks to 0.
+- **Rotate a track:** SHIFT + PERF, knob 4, `mov`. All steps of the selected track move up to 16 steps later or earlier, with their notes and settings, and
+  the step LEDs move along. The other tracks stay where they are. At 0 the track is back in place.
+- Save the pattern to keep it. SHIFT + RELOAD brings back the saved one.
 - `mrp` (morph) made room for it on that screen. It is still on the PERF page.
 
 Everything else is the same as in 1.06b.

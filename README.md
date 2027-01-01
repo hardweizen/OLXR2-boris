@@ -256,13 +256,13 @@ Press LAST STEP again for `All`: then both are for all tracks. The step buttons 
 - Saved with the pattern. Older patterns load with `x1`, and versions before 0.18 ignore it.
 
 ### Rotate a track
-`mov` on the first screen of SHIFT + PERF (knob 4) moves the selected track by up to 16 steps, later or earlier, while the others stay where they are. Turn a hi-hat or
-a tom against the kick and you get a new groove from the same pattern.
+`mov` on the first screen of SHIFT + PERF (knob 4) moves all steps of the selected track by up to 16 steps, later or earlier, while the other tracks stay where they are. Turn a hi-hat or
+a tom against the kick and you get a new groove from the same steps. It also goes well with the Euclid generator on the same screen.
 
-- **Only while playing:** the steps in the pattern stay as they are, and nothing is saved. At 0, where the knob catches, everything is as before. SHIFT + RELOAD sets all tracks to 0.
-- **Per track:** select it with its voice button. It counts in the track's own steps, and what goes out at the end comes in at the start.
-- **With the step:** notes, velocity, flam, conditions and automation. Shuffle and the pattern change stay in place.
-- **LEDs and recording:** the running light shows the step you hear, and recording writes into that one.
+- **The real steps:** the step LEDs move along, and every step keeps its note, velocity, probability, condition, flam, shift and automation.
+- **Round the track:** within its length, over all bars. What goes out at the end comes in at the start.
+- **Back:** at 0, where the knob catches, the steps are where they were. 0 is the pattern as it was last loaded or saved. SHIFT + RELOAD or a pattern change brings back the saved one.
+- **Keep it:** save the pattern, as after any other change. `mov` then starts at 0 again. Also after a change of the track's length, clearing it or a new Euclid rhythm.
 - It took the place of `mrp` (morph), which is still on the PERF page.
 
 ### Mikado: random patterns

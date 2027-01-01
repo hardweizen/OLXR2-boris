@@ -2296,7 +2296,7 @@ static void menu_fetchTrackPlay(void)
 	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
 	activeParameters[PAR_TRACK_HUMANIZE] = play->humanize;
 	activeParameters[PAR_TRACK_NOTE_RANDOM] = play->noteRandom;
-	activeParameters[PAR_TRACK_ROTATION] = (uint8_t)(63 + seq_getTrackMove(menu_getActiveVoice()));
+	activeParameters[PAR_TRACK_ROTATION] = (uint8_t)(63 + seq_getTrackMove(menu_getActiveVoice(), menu_getViewedPattern()));
 
 	//the throws belong to the shown track, as long as their screen is open
 	if(menu_activePage == EUKLID_PAGE && menu_getSubPage() == MIKADO_SUB_PAGE)
@@ -5509,7 +5509,9 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 
 	case PAR_TRACK_ROTATION:
-		seq_setTrackMove(menu_getActiveVoice(), (int8_t)(value - 63));
+		seq_setTrackMove(menu_getActiveVoice(), menu_getViewedPattern(), (int8_t)(value - 63));
+		preset_touchTimer(PRESET_PAT_TIMER);
+		led_updateSeqLeds();
 		break;
 	case PAR_TRACK_PROB:
 		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].prob = value;
