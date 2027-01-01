@@ -295,6 +295,11 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 		}
 		return units_print(buf, lroundf(ms), "ms");
 	}
+	case PAR_TRACK_ROTATION:
+		if(v == 63)
+			return 0;
+		snprintf(buf, MENU_UNITS_LEN, v > 63 ? "later" : "earlier");
+		return 1;
 	case PAR_MORPH:			//0-255: share of the morph kit
 		return units_print(buf, lroundf(v * 100.f / 256.f), "%");
 	case PAR_SHUFFLE:		//swing: the second 16th of a pair is delayed by up to 2/3 of a 16th

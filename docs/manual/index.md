@@ -2,7 +2,7 @@
 
 I hate preparing things in advance, and my goldfish brain can't remember too many button combinations. So this manual is for people like me: enough to get a beat going right away, and the rest to look up when you need it.
 
-It covers the LXR-02 (version 1.06b), the FM-1 (0.22.1b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
+It covers the LXR-02 (version 1.07b), the FM-1 (0.22.1b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
 
 You don't need a device to follow along: [open the synth in your browser](https://hardweizen.github.io/olxr2-boris-fm1/synth/) and choose a panel.
 
@@ -263,6 +263,8 @@ For everyone who doesn't like to prepare: let the machine come up with something
 SHIFT + PERF opens three screens for the selected track. Press it again for the next one.
 
 **1. Euclid.** `len` is the length, `stp` spreads that many hits as evenly as possible, `rot` turns the result round.
+
+`mov` on the same screen is for playing live: it moves the selected track by up to 16 steps, later or earlier, against all the others. The pattern itself stays as it is, and at 0 the track is back in place. SHIFT + RELOAD brings all tracks back to 0.
 
 **2. Track settings.** They work on top of the steps, which stay as you made them.
 

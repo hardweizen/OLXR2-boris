@@ -8,7 +8,7 @@
 - `docs/ENGINE_DEFAULTS.md` lists the standard settings of all engines (`kitEngines_info` in `KitEngines.c`, `initKit.c`): update it with them.
 - Releases are named "OLXR2+boris <version> - <changes>", e.g. "OLXR2+boris 0.19 - Mikado randomizer". The changes come from the first
   line of the release text: `<!-- title: Mikado randomizer -->`.
-- As long as the version is a beta (`1.06b`), every release text has this note above "New in", word for word:
+- As long as the version is a beta (`1.07b`), every release text has this note above "New in", word for word:
 
   > **This is a beta release.** It is not recommended to be used in an actual live show, though the author personally doesn't care and does it anyway.
   > If you notice any strange or faulty behaviour please get in touch so we can fix it.

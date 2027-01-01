@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.06b
+# Cheat sheet: OLXR2+boris 1.07b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -18,6 +18,7 @@ Click the encoder on any setting to see its full name and unit.
 | throw a random pattern for a track | SHIFT + PERF three times: `den` rhythm, `rng` notes, see [Mikado](#mikado-shift--perf-third-screen) |
 | set probability, random velocity, humanizer and random notes of a track | SHIFT + PERF twice: `prb` `vel` `hum` `not` |
 | run a track at half, double ... speed | SHIFT + LAST STEP, knob 2: `spd`, see [Length and speed](#length-and-speed-of-a-track-shift--last-step) |
+| move a track some steps later or earlier while it plays | SHIFT + PERF, select the voice, knob 4: `mov`, see [Rotate a track](#rotate-a-track-shift--perf-first-screen) |
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
@@ -121,6 +122,21 @@ let go, then save the kit. On the PERF page a short press of PERF goes to the ne
 | `1:4` `2:4` `3:4` `4:4` | in the 1st / 2nd / 3rd / 4th of every 4 passes |
 
 A pass is one run through the track, each track counts its own. Start and pattern change begin with 1. Saved with the **pattern**.
+
+## Rotate a track (SHIFT + PERF, first screen)
+
+| Setting | What it does |
+|---|---|
+| `mov` | the selected track plays up to 16 steps later (`1` to `16`) or earlier (`-1` to `-16`). `0` = as programmed, the knob catches there |
+
+- Select the track with its voice button. Each track has its own `mov`, the others stay where they are.
+- It counts in steps of the track: at `/2` one step is a 1/8. What goes out at the end of the track comes in at its start, so 16 on a track with 16 steps sounds like 0.
+- A turn is heard from the next step of the track on. Notes, flam, conditions and automation move along; shuffle and the pattern change stay in place.
+- The step LEDs show the pattern as programmed, the running light the step you hear. Recording writes into that step.
+- Nothing is written and nothing is saved. `mov` stays when the pattern changes; SHIFT + RELOAD sets all tracks to 0.
+- `rot` next to it is something else: it turns the result of the Euclid generator and writes it into the pattern.
+
+`mrp` (morph), which was here up to 1.06b, is on the PERF page.
 
 ## Track settings (SHIFT + PERF, second screen)
 
@@ -380,12 +396,12 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + FX | effect, reverb, compressor, EQ |
 | SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `Load waves?`, `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
-| SHIFT + PERF | Euclid generator, again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
+| SHIFT + PERF | Euclid generator and [`mov`](#rotate-a-track-shift--perf-first-screen), again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |
 | **Loading and saving** | |
 | LOAD + step 1-7 | load a single voice from any kit |
 | LOAD or SAVE + KIT, MORPH, PATTERN, SONG, PROJECT | load or save it; "Change Project" shows other projects |
-| SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off |
+| SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off, `mov` of all tracks 0 |
 | **Steps and tracks** | |
 | voice page: hold a step, turn a knob | value for this step only, up to two settings per step. An LFO or the velocity on the same setting moves it around this value |
 | step menu: hold several steps, turn a knob | `vel nte prb flm shf` and automation values go up or down from each step's own value; `cnd` and automation targets become the same |
