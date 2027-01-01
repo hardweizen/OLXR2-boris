@@ -4586,6 +4586,107 @@ HELD_STEP_CODE static void menu_copyToHeldSteps(uint16_t paramNr)
 	preset_touchTimer(PRESET_PAT_TIMER);
 }
 //-----------------------------------------------------------------
+//Control all (PERF held, then SHIFT): each voice moves up or down from its own value, those that get to a limit keep their distance.
+//One entry for each setting turned last, so that several knobs can be turned in turn
+#define NUM_ALL_VOICES	7
+static struct
+{
+	uint16_t key;			//of kitEngines_paramOfAllVoices(), 0: free
+	int16_t moved;
+	uint8_t start[NUM_ALL_VOICES];
+} allVoices[8];
+static uint8_t allVoices_next;
+void menu_controlAllBegin(void)
+{
+	memset(allVoices, 0, sizeof(allVoices));
+}
+HELD_STEP_CODE static uint8_t menu_isControlAll(uint16_t paramNr)
+{
+	return buttonHandler_isControlAll() && menu_activePage <= VOICE7_PAGE && paramNr != PAR_NONE
+			&& buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED;
+}
+static uint8_t menu_limited(int16_t value, uint8_t min, uint8_t max)
+{
+	return (uint8_t)(value < min ? min : value > max ? max : value);
+}
+//moves the other voices, returns the new value for the one on the display. -1: not now or not this setting
+HELD_STEP_CODE static int16_t menu_moveAllVoices(uint16_t paramNr, int16_t diff)
+{
+	if(!menu_isControlAll(paramNr))
+		return -1;
+	uint8_t min = 0, max = 127;
+	switch(menu_paramDtype(paramNr) & 0xFF)		//(the same for all voices)
+	{
+	case DTYPE_0B127:
+	case DTYPE_PM63:
+	case DTYPE_NOTE_NAME:
+		break;
+	case DTYPE_0B100:	max = 100;			break;
+	case DTYPE_0B15:	max = 15;			break;
+	case DTYPE_1B16:	min = 1; max = 16;	break;
+	case DTYPE_1B64:	min = 1; max = 64;	break;
+	default:			return -1;			//lists and switches: menu_copyToAllVoices()
+	}
+	uint16_t par[NUM_ALL_VOICES];
+	const uint16_t key = kitEngines_paramOfAllVoices(paramNr, par);
+	if(!key)
+		return -1;
+
+	uint8_t n = 0;
+	while(n < sizeof(allVoices)/sizeof(allVoices[0]) && allVoices[n].key != key)
+		n++;
+	uint8_t isNew = n == sizeof(allVoices)/sizeof(allVoices[0]);
+	if(isNew)
+	{
+		n = allVoices_next;
+		allVoices_next = (uint8_t)((n + 1) % (sizeof(allVoices)/sizeof(allVoices[0])));
+	}
+	//something else has set one of them (a kit, MIDI): start from there
+	for(uint8_t i=0;i<NUM_ALL_VOICES && !isNew;i++)
+		isNew = par[i] != PAR_NONE && activeParameters[par[i]] != menu_limited(allVoices[n].start[i] + allVoices[n].moved, min, max);
+	if(isNew)
+	{
+		allVoices[n].key = key;
+		allVoices[n].moved = 0;
+		for(uint8_t i=0;i<NUM_ALL_VOICES;i++)
+			allVoices[n].start[i] = par[i] != PAR_NONE ? activeParameters[par[i]] : 0;
+	}
+
+	const int16_t moved = menu_limited((int16_t)(allVoices[n].moved + diff + 127), 0, 254) - 127;
+	int16_t own = activeParameters[paramNr];
+	uint8_t changed = 0;
+	for(uint8_t i=0;i<NUM_ALL_VOICES;i++)
+	{
+		if(par[i] == PAR_NONE)
+			continue;
+		const uint8_t value = menu_limited(allVoices[n].start[i] + moved, min, max);
+		if(value != activeParameters[par[i]])
+			changed = 1;
+		if(par[i] == paramNr)
+			own = value;
+		else
+			tempChanges_set(par[i], value);
+	}
+	//all at the limit: turning back has an effect at once
+	if(changed)
+		allVoices[n].moved = moved;
+	return own;
+}
+//lists and switches: the other voices get the value of the one on the display
+HELD_STEP_CODE static void menu_copyToAllVoices(uint16_t paramNr)
+{
+	if(!menu_isControlAll(paramNr))
+		return;
+	uint16_t par[NUM_ALL_VOICES];
+	if(!kitEngines_paramOfAllVoices(paramNr, par))
+		return;
+	for(uint8_t i=0;i<NUM_ALL_VOICES;i++)
+	{
+		if(par[i] != PAR_NONE && par[i] != paramNr)
+			tempChanges_set(par[i], activeParameters[paramNr]);
+	}
+}
+//-----------------------------------------------------------------
 static void menu_encoderChangeParameter(int8_t inc)
 {
 	buttonHandler_valueTurned();
@@ -4606,6 +4707,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 	uint8_t *paramValue;
 
 	const uint8_t oldValue = activeParameters[paramNr];
+	const int16_t allVoicesValue = menu_moveAllVoices(paramNr, inc);
 	if(buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED)
 		tempChanges_remember(paramNr);
 	paramValue = &activeParameters[paramNr];
@@ -4789,6 +4891,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 		break;
 	} //parameter_dtypes[paramNr] & 0x0F
 	menu_limitEuklidParam(paramNr, paramValue);
+	if(allVoicesValue >= 0)
+		*paramValue = (uint8_t)allVoicesValue;
 
 
 	// TODO this will also send MIDI_CC or CC_2 for the above items that have already been sent. is this desired?
@@ -4804,6 +4908,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 	else // non sound parameters (ie current step data, etc)
 		menu_parseGlobalParam(paramNr,activeParameters[paramNr]);
 	menu_copyToHeldSteps(paramNr);
+	if(allVoicesValue < 0)
+		menu_copyToAllVoices(paramNr);
 
 	//frontPanel_sendData(0xb0,paramNr,*paramValue);
 }
@@ -5838,7 +5944,7 @@ uint8_t getMenuIndx(void)
 //SHIFT + knob: bigger steps for value ranges, lists and small ranges keep single steps
 static int16_t menu_accelerateKnob(int16_t diff, uint16_t paramNr)
 {
-	if(!buttonHandler_getShift())
+	if(!buttonHandler_getBigSteps())
 		return diff;
 
 	if( (menu_activePage == SAVE_PAGE) || (menu_activePage == LOAD_PAGE))
@@ -5926,6 +6032,10 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		if( (oldValue < center && dtypeValue > center) || (oldValue > center && dtypeValue < center))
 			dtypeValue = center;
 	}
+
+	const int16_t allVoicesValue = menu_moveAllVoices(paramNr, diff);
+	if(allVoicesValue >= 0)
+		dtypeValue = (uint8_t)allVoicesValue;
 
 	menu_processSpecialCaseValues(paramNr/*,&dtypeValue*/);
 
@@ -6138,6 +6248,8 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	}
 	}
 	menu_copyToHeldSteps(paramNr);
+	if(allVoicesValue < 0)
+		menu_copyToAllVoices(paramNr);
 
 	return 1;
 }

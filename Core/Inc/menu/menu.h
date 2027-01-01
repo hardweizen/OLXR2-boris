@@ -1046,6 +1046,8 @@ uint8_t menu_getActivePage();
 uint8_t menu_areMuteLedsShown();
 //-----------------------------------------------------------------
 /** get the currently active voice nr*/
+/** Control all begins: the next changes start from the values of now */
+void menu_controlAllBegin(void);
 uint8_t menu_getActiveVoice();
 //-----------------------------------------------------------------
 void menu_setActiveVoice(uint8_t voiceNr);

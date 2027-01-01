@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.11b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.12b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -119,7 +119,7 @@ climb, fall, drift out of tune or turn into metal. It is not a pitch shifter, so
 - **Out of tune echoes:** `frq` between 40 and 65. **Spirals:** from 75 on with a lot of `fbk`. **Metal:** from 95 on, `sid` in the middle.
 - An LFO or the step automation can move all four settings.
 - It uses the memory of the delay, so there is either one or the other. The echoes are mono.
-- `frq` and `sid` keep their values when you go to another effect and back, until you load a kit. Saved with the kit. Versions before 1.11b
+- `frq` and `sid` keep their values when you go to another effect and back, until you load a kit. Saved with the kit. Versions before 1.12b
   play such a kit without an effect.
 
 ### Reverb
@@ -402,10 +402,24 @@ you can bend as many settings of as many voices as you like and drop back to the
   you hold the button: tempo, morph, shuffle, DJ filter.
 - **Keep it:** press REC before you let go. The display shows `Changes kept` and the new values are the kit's current settings, as if you had
   turned the knobs normally. To have them in the kit for good, save it. What you change after REC is temporary again.
-- Rolls, performance effects and SHIFT for bigger steps work at the same time.
+- Rolls and performance effects work at the same time.
 - Engine, effect type, delay type, mutes and the settings of steps and tracks don't go back, nor does anything you load. With recording on, the
   knob movements are recorded as step automation and stay.
 - A short press of PERF on its page still goes to the next screen (it does so when you let go).
+
+### Control all
+Hold PERF, press SHIFT, then a page button: now a knob changes its setting on all voices at once. Close all filters, shorten all decays, and when
+you let go of PERF, everything is as before.
+
+- **The order counts:** PERF first, then SHIFT. SHIFT first opens the track screens.
+- **SHIFT only switches it on.** You can let go of it: its light stays on and it goes on until you let go of PERF.
+- **Up or down from its own value:** each voice moves by the same amount, so the kit keeps its balance. A voice that gets to the end of the range waits there
+  until the others come back. Switches and lists (filter type, LFO wave) are set alike on all voices.
+- **Settings that every voice has** (filter, envelope, volume, LFO, sends ...) change on all of them, also on the kick. Those of an engine
+  (e.g. the detune of `VA`) change on the voices with the same engine.
+- **Left alone:** voices with the engine `midi`, outputs, MIDI channels and notes, track lengths, targets of LFO and velocity.
+- **The other buttons** do what they do while PERF is held: the voice buttons select voices on a voice page and mute on the PERF page, the step buttons
+  play rolls and effects, REC keeps the changes. Press SHIFT again and hold it for bigger steps.
 
 ### DJ filter
 The filter is a live control: it is not saved and stays where it is when the pattern changes. SHIFT + RELOAD switches it

@@ -1,4 +1,4 @@
-<!-- title: spiral delay -->
+<!-- title: control all and spiral delay -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
@@ -6,14 +6,17 @@ you install it at your own risk.
 **This is a beta release.** It is not recommended to be used in an actual live show, though the author personally doesn't care and does it anyway.
 If you notice any strange or faulty behaviour please get in touch so we can fix it.
 
-## New in 1.11b
+## New in 1.12b
 
+- **Control all:** hold PERF, press SHIFT, and a knob moves the setting on all voices at once, each from its own value. Let go of PERF and everything is
+  as before, or press REC first to keep it. SHIFT only switches it on, you can let go of it.
 - **Spiral delay,** a new effect after the delay: SHIFT + FX, `typ` `spi`. Every echo is higher or lower than the one before, from slightly out of tune
   to spirals and metal.
 - **Four settings:** `frq` the shift per echo (0-2000 Hz), `tim` the time, `sid` down, both or up, `fbk` feedback up to 110 %, softly limited.
 - **In time or free:** type `Syn` plays note lengths at the tempo, `Del` goes from 1 ms to 0.74 s. Turning `tim` bends the pitch like a tape.
 - With a very short time and a slow `frq` it is a phaser.
 - `Dub` builds its noise from the spiral when the kit uses it.
+- While PERF is held, SHIFT no longer mutes voices or opens menus. Bigger steps for one voice only are not possible there any more.
 - Kits with the spiral delay play without an effect in older versions.
 
 Everything else is the same as in 1.10b.
@@ -28,6 +31,7 @@ Everything else is the same as in 1.10b.
 - **Performance effects** on step buttons 8-16.
 - **Selected breaks:** hold steps and only these play.
 - **Temporary changes** while PERF is held.
+- **Control all:** one knob for all voices.
 - **Reverb** behind the effect, with a tail of up to about 15 s.
 - **Master compressor with ducking:** voice 1 (the kick) ducks all other voices, the FX bus and USB audio.
 - **Three band EQ** behind the compressor.
@@ -54,12 +58,12 @@ All settings are described in the [README](https://github.com/hardweizen/OLXR2-b
 
 ## Installing
 
-1. Download `LXR_OLXR2-boris_V1.11b.img` below.
+1. Download `LXR_OLXR2-boris_V1.12b.img` below.
 2. Copy it to the top folder of the SD card and delete any other `LXR*.img` files there.
 3. Switch the LXR-02 off, insert the card, hold the encoder button and switch it on. Keep holding until
    "LXR Updater" appears.
 4. Wait for "Update OK!". The start-up screen then shows `OLXR2+boris` and
-   `1.11b (OE 1.5)`; OE is OpenElixir.
+   `1.12b (OE 1.5)`; OE is OpenElixir.
 
 To go back, install the official firmware from Erica Synths the same way. The `.hex` and `.elf` files are only for
 debugging.

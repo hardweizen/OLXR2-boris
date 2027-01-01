@@ -327,13 +327,50 @@ static uint8_t buttonHandler_perfHeld = 0;
 static uint8_t buttonHandler_perfNextScreen = 0;	//PERF was pressed on its page and nothing else since then
 static uint8_t buttonHandler_perfReturn = 0;		//settings were changed: back to the PERF page
 static uint32_t buttonHandler_perfPressTime;
-static uint8_t buttonHandler_keptShown = 0;
+static const char* buttonHandler_note = NULL;	//shown instead of the settings for a second
+//Control all: SHIFT pressed while PERF is held. From then on and until PERF is let go the settings change on all voices
+enum { CONTROL_ALL_OFF, CONTROL_ALL_FIRST_PRESS, CONTROL_ALL_ON };
+static uint8_t buttonHandler_controlAll = CONTROL_ALL_OFF;
 #define PERF_TAP_TICKS	2000		//0.5 s
 const char* buttonHandler_shownPerfEffect(void)
 {
-	if(buttonHandler_keptShown)
-		return "Changes kept";
+	if(buttonHandler_note)
+		return buttonHandler_note;
 	return buttonHandler_perfName != PERF_NONE && menu_activePage == PERF_PAGE ? perfFx_name(buttonHandler_perfName) : NULL;
+}
+static uint8_t buttonHandler_isShiftDown(void)
+{
+	return (din_inputData[BUT_SHIFT / 8] >> (BUT_SHIFT & 7)) & 1;
+}
+static void buttonHandler_showNote(const char* note)
+{
+	buttonHandler_note = note;
+	buttonHandler_perfNameTime = systick_ticks;
+	menu_repaintAll();
+}
+uint8_t buttonHandler_isControlAll(void)
+{
+	return buttonHandler_controlAll != CONTROL_ALL_OFF;
+}
+uint8_t buttonHandler_getBigSteps(void)
+{
+	return buttonHandler_isShiftDown() && buttonHandler_controlAll != CONTROL_ALL_FIRST_PRESS;
+}
+//SHIFT pressed or released: returns 0 if it has its usual function
+static uint8_t buttonHandler_controlAllShift(const uint8_t isPressed)
+{
+	if(buttonHandler_controlAll == CONTROL_ALL_OFF)
+	{
+		if(!isPressed || !buttonHandler_perfHeld || copyClear_Mode != MODE_NONE || buttonHandler_stateMemory.seqErasing)
+			return 0;
+		buttonHandler_controlAll = CONTROL_ALL_FIRST_PRESS;
+		led_setValue(1, LED_SHIFT);
+		menu_controlAllBegin();
+		buttonHandler_showNote("Control all");
+	}
+	else if(!isPressed)
+		buttonHandler_controlAll = CONTROL_ALL_ON;	//(its light stays on)
+	return 1;
 }
 static void buttonHandler_perfHoldBegin(void)
 {
@@ -347,6 +384,11 @@ static void buttonHandler_perfHoldEnd(void)
 	if(!buttonHandler_perfHeld)
 		return;
 	buttonHandler_perfHeld = 0;
+	if(buttonHandler_controlAll != CONTROL_ALL_OFF)
+	{
+		buttonHandler_controlAll = CONTROL_ALL_OFF;
+		led_setValue(buttonHandler_isShiftDown(), LED_SHIFT);
+	}
 	const uint8_t changed = tempChanges_any();
 	tempChanges_end();
 	if(buttonHandler_stateMemory.selectButtonMode != SELECT_MODE_PERF)
@@ -371,14 +413,12 @@ static uint8_t buttonHandler_perfKeep(void)
 		return 0;
 	tempChanges_keep();
 	buttonHandler_perfReturn = 1;
-	buttonHandler_keptShown = 1;
-	buttonHandler_perfNameTime = systick_ticks;
-	menu_repaintAll();
+	buttonHandler_showNote("Changes kept");
 	return 1;
 }
 static void buttonHandler_perfEffectPressed(uint8_t effect)
 {
-	buttonHandler_keptShown = 0;
+	buttonHandler_note = NULL;
 	perfFx_press(effect);
 	led_setValue(1, led_idx2StepLed(perfFx_button(effect)));
 	buttonHandler_perfName = effect;
@@ -396,10 +436,10 @@ static void buttonHandler_perfEffectReleased(uint8_t effect)
 }
 static void buttonHandler_perfTick(void)
 {
-	if((buttonHandler_perfName != PERF_NONE || buttonHandler_keptShown) && systick_ticks - buttonHandler_perfNameTime >= PERF_NAME_TICKS)
+	if((buttonHandler_perfName != PERF_NONE || buttonHandler_note) && systick_ticks - buttonHandler_perfNameTime >= PERF_NAME_TICKS)
 	{
 		buttonHandler_perfName = PERF_NONE;
-		buttonHandler_keptShown = 0;
+		buttonHandler_note = NULL;
 		menu_repaintAll();
 	}
 	//a pattern change clears the step LEDs
@@ -480,6 +520,7 @@ HELD_STEP_CODE static void buttonHandler_armOtherStep(int8_t step)
 HELD_STEP_CODE void buttonHandler_valueTurned(void)
 {
 	heldSteps.nextScreen = 0;
+	buttonHandler_note = NULL;		//the value is of more interest
 	const uint16_t buttons = buttonHandler_getHeldSteps();
 	if(!buttons)
 		return;
@@ -571,6 +612,9 @@ uint8_t buttonHandler_getCopy() {
 //--------------------------------------------------------
 /**returns 1 is the shift button is pressed*/
 uint8_t buttonHandler_getShift() {
+	//it has switched on Control all: the other buttons do what they do without it
+	if(buttonHandler_controlAll != CONTROL_ALL_OFF)
+		return 0;
 	const uint8_t arrayPos = BUT_SHIFT / 8;
 	const uint8_t bitPos = BUT_SHIFT & 7;
 
@@ -1883,7 +1927,11 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 
 	screensaver_touch();
 	buttonHandler_perfNextScreen = 0;
-
+	if(buttonHandler_note)
+	{
+		buttonHandler_note = NULL;
+		menu_repaintAll();
+	}
 
 	//------------------------------------------------------
 	switch(buttonNr)
@@ -2144,6 +2192,8 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 
 
 	case BUT_SHIFT:
+		if(buttonHandler_controlAllShift(1))
+			break;
 			/* while this button is pressed, the SEQUENCER mode is activated
 			 -> change display to show selected step options (volume, probability, note etc...)
 			 -> seq buttons select step
@@ -2465,6 +2515,8 @@ void buttonHandler_buttonReleased(uint8_t buttonNr) {
 		break;
 
 	case BUT_SHIFT: // when this button is released, revert back to normal operating mode
+		if(buttonHandler_controlAllShift(0))
+			break;
 
 		if(buttonHandler_stateMemory.seqErasing) {
 			// **RECORD if we are in erase mode, exit that mode

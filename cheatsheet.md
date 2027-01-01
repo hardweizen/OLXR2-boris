@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.11b
+# Cheat sheet: OLXR2+boris 1.12b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -35,6 +35,7 @@ Click the encoder on any setting to see its full name and unit.
 | play a break: no kick, the other tracks swap their rhythms | PERF, then hold step 8: [`Swap`](#performance-effects-perf-hold-step-8-16) |
 | play only the steps I hold, as a loop | SHIFT + PERF, let go, then hold step buttons: [selected breaks](#selected-breaks-shift--perf-hold-steps) |
 | change sounds for a moment and get the old ones back | hold PERF, press OSC, FILTER ..., turn knobs, let go: [temporary changes](#temporary-changes-hold-perf) |
+| close the filters of all voices, or turn any other setting on all of them | hold PERF, press SHIFT, then FILTER, turn the knob, let go: [control all](#control-all-hold-perf-press-shift) |
 | get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | let echoes climb, fall, drift out of tune or turn metallic | SHIFT + FX, effect `spi`; on the next screen `frq` how far, `sid` which way |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
@@ -129,7 +130,7 @@ Open SHIFT + PERF (any of its screens), let go of SHIFT and hold step buttons wh
 |---|---|
 | OSC, FILTER ... | opens the page of the voice; from then on the voice buttons select voices instead of muting them |
 | knobs, encoder | change settings of as many voices as you like, also those of the PERF page |
-| SHIFT + knob | bigger steps, as always |
+| SHIFT | switches on [control all](#control-all-hold-perf-press-shift) |
 | step buttons | rolls and performance effects, as always |
 | REC | keeps all changes made so far (`Changes kept`). What you change after that is temporary again |
 | let go | every changed setting gets its old value back, the PERF page opens |
@@ -137,6 +138,25 @@ Open SHIFT + PERF (any of its screens), let go of SHIFT and hold step buttons wh
 Not temporary: engine, effect type, delay type, loaded kits and voices, mutes, settings of steps and tracks, and knob movements recorded with REC on.
 With nothing changed, REC switches recording on and off as always. LOAD and SAVE bring the old values back first: to save the changes, press REC,
 let go, then save the kit. On the PERF page a short press of PERF goes to the next screen, holding it stays on this one.
+
+## Control all (hold PERF, press SHIFT)
+
+Temporary changes on all voices at once. PERF first, then SHIFT: the display shows `Control all` and the light of SHIFT stays on until you let go of PERF. SHIFT
+itself you can let go of.
+
+| While PERF is held | |
+|---|---|
+| OSC, FILTER ... | opens the page, as many as you like |
+| knobs, encoder | each voice moves up or down from its own value. At the end of the range it waits until the others come back. Lists and switches: all get the same |
+| SHIFT again + knob | bigger steps |
+| voice buttons | select the voice on a voice page, mute on the PERF page |
+| step buttons | rolls and performance effects |
+| REC | keeps all changes made so far (`Changes kept`) |
+| let go | every changed setting of every voice gets its old value back |
+
+- Filter, envelope, volume, LFO, sends and all other settings that every voice has: all voices, also the kick. Settings of an engine: the voices with the same engine.
+- Left alone: voices with the engine `midi`, `out`, MIDI channel and note, track length, targets of LFO and velocity.
+- While it is on, SHIFT doesn't mute and opens no menus.
 
 ## Conditions (step menu, first screen)
 
@@ -446,6 +466,7 @@ Including those of OpenElixir-02 and the original firmware.
 | PERF, then hold step 8-16 | [performance effect](#performance-effects-perf-hold-step-8-16) |
 | SHIFT + PERF, then hold steps | [selected breaks](#selected-breaks-shift--perf-hold-steps): only these play |
 | hold PERF, page button, turn knobs | [temporary changes](#temporary-changes-hold-perf), back when you let go |
+| hold PERF, press SHIFT, page button, turn knobs | [control all](#control-all-hold-perf-press-shift): changes on all voices, back when you let go of PERF |
 | hold PERF, turn knobs, REC | keep the changes |
 | SHIFT + knob | bigger steps |
 

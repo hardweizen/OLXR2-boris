@@ -80,6 +80,11 @@ uint8_t kitEngines_slotOfParam(const uint16_t par);
 //(slot 6 decay B maps to decay); par itself if it isn't a sound parameter of fromSlot
 uint16_t kitEngines_mapParam(uint16_t par, const uint8_t fromSlot, const uint8_t toSlot);
 
+//Control all: the parameters with the same function as par on all voices (list[NUM_TRACKS], decay B is voice 7), PAR_NONE
+//where there is none: another engine for engine specific ones, no function in this engine, or a MIDI track. Returns a number that is the same
+//whichever voice par belongs to, 0 if only its own voice has it (or can have it: outputs, modulation targets)
+uint16_t kitEngines_paramOfAllVoices(const uint16_t par, uint16_t* list);
+
 //Engine descriptions (UI side). A stock engine takes its menu page, value types, defaults and
 //modulation target names from its stock slot. An engine without a stock slot takes its page
 //layout and the defaults of its common parameters from a template slot and describes its 7

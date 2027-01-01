@@ -500,6 +500,67 @@ uint16_t kitEngines_mapParam(uint16_t par, const uint8_t fromSlot, const uint8_t
 	return par;
 }
 //---------------------------------------------------
+static uint8_t kitEngines_inHidden(const KitEngineInfo* info, const uint16_t par);
+//only runs when a knob is turned: small instead of fast
+__attribute__((noinline, optimize("Os"))) uint16_t kitEngines_paramOfAllVoices(const uint16_t par, uint16_t* list)
+{
+	#define FIRST_ROLE	(NUM_SLOT_PARAMS - NUM_SLOT_ROLES)
+	#define DECAY_PLACE	4
+	static const uint16_t sends[] = { PAR_QUANT1, PAR_SEND_FX1, PAR_SEND_RVB1 };
+	uint8_t own = NUM_VOICE_SLOTS, place = 0;
+	uint16_t key = 0;
+	for(uint8_t i=0;i<sizeof(sends)/sizeof(sends[0]);i++)
+	{
+		if(par >= sends[i] && par < sends[i] + NUM_VOICE_SLOTS)
+		{
+			own = (uint8_t)(par - sends[i]);
+			key = sends[i];
+		}
+	}
+	uint8_t params[NUM_VOICE_SLOTS][NUM_SLOT_PARAMS];
+	if(!key)
+	{
+		if(par >= PAR_AUDIO_OUT1 && par <= PAR_AUDIO_OUT6)
+			return 0;
+		const uint16_t wanted = par == PAR_VELOD6_OPEN ? PAR_VELOD6_CLOSED : par;
+		for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+		{
+			kitEngines_slotParams(slot, params[slot]);
+			for(uint8_t i=0;i<NUM_SLOT_PARAMS;i++)
+			{
+				if(params[slot][i] == wanted)
+				{
+					own = slot;
+					place = i;
+				}
+			}
+		}
+		if(own == NUM_VOICE_SLOTS)
+			return 0;
+		key = params[0][place];
+		if(place >= FIRST_ROLE)		//means something else with each engine
+			key |= (uint16_t)((kitEngines[own] + 1) << 8);
+	}
+	if(kitEngines[own] == ENGINE_MIDI)
+		return 0;
+
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		const uint8_t engine = kitEngines[slot];
+		const KitEngineInfo* info = &kitEngines_info[engine < NUM_ENGINES ? engine : 0];
+		list[slot] = PAR_NONE;
+		if(engine == ENGINE_MIDI)
+			continue;
+		if(key >= PAR_QUANT1 && key == par - own)
+			list[slot] = (uint16_t)(key + slot);
+		else if(place >= FIRST_ROLE ? engine == kitEngines[own]
+				: info->stockSlot != ENGINE_NO_STOCK_SLOT || !kitEngines_inHidden(info, params[info->templateSlot][place]))
+			list[slot] = params[slot][place];
+	}
+	list[NUM_VOICE_SLOTS] = place == DECAY_PLACE && list[NUM_VOICE_SLOTS-1] != PAR_NONE ? PAR_VELOD6_OPEN : PAR_NONE;
+	return key;
+}
+//---------------------------------------------------
 //some slot runs an engine without a stock slot (otherwise nothing is custom: quick exit)
 static uint8_t kitEngines_anyCustom(void)
 {
