@@ -729,6 +729,36 @@ static uint8_t seq_loopUnit(const uint8_t track, const int8_t offset)
 	return (uint8_t)((seq_loopClock % size * SEQ_GRID + seq_unit[track] + 8 * SEQ_GRID + offset * seq_getStepUnits(track))
 		% (size * SEQ_GRID));
 }
+//------------------------------------------------------------------------------
+//Rotation of a track while it plays ("mov"): seq_stepIndex goes on as always, so length, passes and pattern change stay where
+//they are, but the track reads its steps from another place. Only the steps of the pattern count from there: LEDs,
+//recording, notes, automation. A live control: not saved, kept when the pattern changes
+static int8_t seq_move[NUM_TRACKS];			//steps later (> 0) or earlier, as it plays now
+static int8_t seq_moveWanted[NUM_TRACKS];	//from the next step of the track on
+
+void seq_setTrackMove(const uint8_t track, const int8_t steps)
+{
+	if(track < NUM_TRACKS)
+		seq_moveWanted[track] = steps < -SEQ_MAX_MOVE ? -SEQ_MAX_MOVE : steps > SEQ_MAX_MOVE ? SEQ_MAX_MOVE : steps;
+}
+int8_t seq_getTrackMove(const uint8_t track)
+{
+	return track < NUM_TRACKS ? seq_moveWanted[track] : 0;
+}
+void seq_resetTrackMoves(void)
+{
+	memset(seq_moveWanted, 0, sizeof(seq_moveWanted));
+}
+//the step of the pattern that is heard at a place of the track (< 0: before the first step)
+static int8_t seq_movedStep(const uint8_t track, const int8_t place)
+{
+	if(place < 0 || seq_move[track] == 0)
+		return place;
+	const int16_t length = seq_trackLength(seq_activePattern, track);
+	const int16_t step = (int16_t)((place - seq_move[track]) % length);
+	return (int8_t)(step < 0 ? step + length : step);
+}
+//------------------------------------------------------------------------------
 //the step a track plays now (offset 0), before (-1) or after it (1); -1 before the first step
 static int8_t seq_playedStep(const uint8_t track, const int8_t offset)
 {
@@ -739,12 +769,12 @@ static int8_t seq_playedStep(const uint8_t track, const int8_t offset)
 	if(seq_loop == PERF_NONE)
 	{
 		if(offset == 0)
-			return step;
+			return seq_movedStep(track, step);
 		if(offset > 0)
-			return (step + 1) % length;
-		return step != 0 ? step - 1 : length - 1;
+			return seq_movedStep(track, (step + 1) % length);
+		return seq_movedStep(track, step != 0 ? step - 1 : length - 1);
 	}
-	return (int8_t)((seq_loopFrom(track) + seq_loopUnit(track, offset)) / seq_getStepUnits(track) % length);
+	return seq_movedStep(track, (int8_t)((seq_loopFrom(track) + seq_loopUnit(track, offset)) / seq_getStepUnits(track) % length));
 }
 //in which pass of its track (0-11, counted from the start or the pattern change) seq_playedStep is
 static uint8_t seq_playedPass(const uint8_t track, const int8_t offset)
@@ -867,7 +897,7 @@ static uint8_t seq_loopHasSteps(const uint32_t* start, const uint8_t back, const
 		//(a slow track: only if its step starts in here)
 		for(uint8_t i=(uint8_t)((units - from % units) % units);i<size*SEQ_GRID;i+=units)
 		{
-			if(seq_stepIsOnNow(t, (uint8_t)((from + i) / units % length)))
+			if(seq_stepIsOnNow(t, (uint8_t)seq_movedStep(t, (int8_t)((from + i) / units % length))))
 				return 1;
 		}
 	}
@@ -1716,6 +1746,7 @@ static uint8_t seq_stepIsOnNow(const uint8_t track, const uint8_t step)
 	return dice.cell == SEQ_CELL_NONE ? seq_intIsMainStepActive(track, step, seq_activePattern) : dice.cell == SEQ_CELL_ALIVE;
 }
 //------------------------------------------------------------------------------
+//step: the place in the track, without seq_move
 static void seq_throwDice(const uint8_t track, const uint8_t step, const uint8_t mayBeEarly, SeqDice* dice)
 {
 	const TrackPlay* const play = &seq_patternSet.trackPlay[seq_activePattern][track];
@@ -1729,10 +1760,29 @@ static void seq_throwDice(const uint8_t track, const uint8_t step, const uint8_t
 		//(a held loop repeats the same cells)
 		if((step == 0 && seq_loop == PERF_NONE) || seq_life[track].age == 0)
 			seq_lifeNextGeneration(track, seq_trackLength(seq_activePattern, track));
-		seq_lifeNote(track, step, dice);
+		seq_lifeNote(track, (uint8_t)seq_movedStep(track, (int8_t)step), dice);
 	}
 	else
 		seq_life[track].age = 0;		//switched on again: from the pattern
+}
+//the track was rotated: counts from the step that begins now (called before seq_stepIndex moves on)
+__attribute__((noinline)) static void seq_applyMove(const uint8_t track)
+{
+	if(seq_move[track] == seq_moveWanted[track])
+		return;
+	seq_move[track] = seq_moveWanted[track];
+	if(seq_stepIndex[track] < 0)
+		return;
+	//the dice were thrown for another step: what lives in this one, and it is too late to come early
+	SeqDice* const dice = &seq_dice[track].next;
+	const uint8_t noteRandom = seq_patternSet.trackPlay[seq_activePattern][track].noteRandom;
+	if(noteRandom && noteRandom <= TRACK_NOTE_LIFE)
+	{
+		const int8_t place = seq_stepIndex[track] + 1 >= seq_trackLength(seq_activePattern, track) ? 0 : seq_stepIndex[track] + 1;
+		seq_lifeNote(track, (uint8_t)seq_movedStep(track, place), dice);
+	}
+	if(dice->ticks < 0)
+		dice->ticks = dice->delay = 0;
 }
 //a track goes on to its next step. first: the first one after the start or a pattern change, nobody could play it
 //early. beforeEnd: the pattern may change after this step, so the next one must not be early
@@ -2354,8 +2404,9 @@ static uint8_t seq_lastNote(const uint8_t track)
 {
 	for(uint8_t step=seq_trackLength(seq_activePattern, track);step>0;step--)
 	{
-		if(seq_intIsMainStepActive(track, step - 1, seq_activePattern))
-			return seq_patternSet.seq_subStepPattern[seq_activePattern][track][step-1].note;
+		const uint8_t moved = (uint8_t)seq_movedStep(track, (int8_t)(step - 1));
+		if(seq_intIsMainStepActive(track, moved, seq_activePattern))
+			return seq_patternSet.seq_subStepPattern[seq_activePattern][track][moved].note;
 	}
 	return SEQ_DEFAULT_NOTE;
 }
@@ -2367,6 +2418,7 @@ __attribute__((noinline)) static void seq_advanceTrack(const uint8_t track)
 	const int8_t at = first ? 0 : (int8_t)(seq_stepAt[track] + units);
 	const uint8_t beforeEnd = seq_masterPos + at + units
 		>= seq_trackLength(seq_activePattern, seq_longest) * seq_getStepUnits(seq_longest);
+	seq_applyMove(track);
 	seq_nextDice(track, first, beforeEnd);
 	seq_ticksPlayed[track] = 0;
 	seq_stepAt[track] = at;
@@ -2423,7 +2475,7 @@ __attribute__((noinline)) static void seq_gridStep(const uint8_t track)
 	if(seq_rollRate!=0xff && (seq_rollState & (1<<track)) && (seq_gridUnit(track)/SEQ_GRID % seq_rollRate)==0)
 	{
 		const uint8_t vol = ROLL_VOLUME;
-		const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][seq_stepIndex[track] & (NUM_STEPS-1)].note;
+		const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][seq_movedStep(track, seq_stepIndex[track]) & (NUM_STEPS-1)].note;
 		seq_triggerVoice(track,vol,note);
 
 		seq_addNote(track,vol, note); // todo should this be note or should it be SEQ_DEFAULT_NOTE (before my change it would have been SEQ_DEFAULT_NOTE)
@@ -2438,7 +2490,7 @@ __attribute__((noinline)) static void seq_showPosition(void)
 	if(activeParameters[PAR_FOLLOW] & FOLLOW_BAR ) {
 
 		//only update if bar changed
-		if(menu_activeBar != seq_stepIndex[menu_getActiveVoice()]/16)
+		if(menu_activeBar != seq_movedStep(menu_getActiveVoice(), seq_stepIndex[menu_getActiveVoice()])/16)
 		{
 			if( menu_activePage < PATTERN_LOAD_PAGE || menu_activePage > SONG_MODE_PAGE)
 			{
@@ -2448,7 +2500,7 @@ __attribute__((noinline)) static void seq_showPosition(void)
 				const uint8_t trackNr = menu_getActiveVoice(); //max 6 => 0x6 = 0b110
 
 				//update menu_activeBar and Bar LEDs
-				menu_activeBar = seq_stepIndex[trackNr]/16;
+				menu_activeBar = seq_movedStep(trackNr, seq_stepIndex[trackNr])/16;
 
 				led_updateSeqLeds();
 			}
@@ -2459,7 +2511,7 @@ __attribute__((noinline)) static void seq_showPosition(void)
 	const uint8_t shownPattern = menu_getViewedPattern();
 	const uint8_t playedPattern = menu_playedPattern;
 
-	const uint8_t stepIdx = seq_stepIndex[frontParser_activeTrack];
+	const uint8_t stepIdx = seq_movedStep(frontParser_activeTrack, seq_stepIndex[frontParser_activeTrack]);
 
 	const uint8_t isOnActivePage = (stepIdx >= menu_activeBar*16) && (stepIdx < (menu_activeBar*16+16));
 
@@ -3461,7 +3513,7 @@ void seq_recordAutomation(uint8_t voice, uint8_t dest, uint8_t value)
 	if(seq_recordActive && seq_stepIndex[voice] >= 0)
 	{
 		//uint8_t quantizedStep = seq_quantize(seq_stepIndex[voice]);
-		const uint8_t step = seq_stepIndex[voice];
+		const uint8_t step = seq_movedStep(voice, seq_stepIndex[voice]);
 
 		//only record to active steps
 		/*
@@ -3552,6 +3604,9 @@ void seq_addNote(uint8_t trackNr,uint8_t vel, uint8_t note)
 
 		//limit to track length
 		quantizedStep = quantizedStep%seq_trackLength(targetPattern, trackNr);
+		//a rotated track: into the step that is heard now
+		step = seq_movedStep(trackNr, (int8_t)step);
+		quantizedStep = seq_movedStep(trackNr, quantizedStep);
 		if(step != quantizedStep)
 		{
 			step = quantizedStep;
@@ -3954,7 +4009,7 @@ void seq_sendMidiCC(const uint8_t channel, const uint8_t cc, const uint8_t value
 
 uint8_t seq_getStepIndex(uint8_t trackNr)
 {
-	return seq_stepIndex[trackNr];
+	return seq_movedStep(trackNr, seq_stepIndex[trackNr]);
 }
 
 /* This will send a prog change on the global channel and will filter

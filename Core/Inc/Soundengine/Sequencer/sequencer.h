@@ -381,7 +381,16 @@ void seq_midiNoteOff(uint8_t chan);
 void seq_sendMidiNoteOn(const uint8_t channel, const uint8_t note, const uint8_t veloc);
 void seq_sendMidiCC(const uint8_t channel, const uint8_t cc, const uint8_t value);
 //------------------------------------------------------------------------------
+/** the step of the pattern the track plays now (255: before the first one) */
 uint8_t seq_getStepIndex(uint8_t trackNr);
+//------------------------------------------------------------------------------
+#define SEQ_MAX_MOVE	16
+/** rotates a track while it plays, by -SEQ_MAX_MOVE (earlier) to SEQ_MAX_MOVE (later) of its steps, from its next step on. The
+ *  pattern stays as it is, and it is not saved */
+void seq_setTrackMove(const uint8_t track, const int8_t steps);
+int8_t seq_getTrackMove(const uint8_t track);
+/** all tracks as programmed */
+void seq_resetTrackMoves(void);
 //------------------------------------------------------------------------------
 PatternSet* get_seq_patternSet_p(void);
 uint8_t seq_getActiveAutomationTrack(void);

@@ -785,6 +785,7 @@ const char shortNames[][4]  =
 	{"Loa"},
 	{"swv"},
 	{"wrp"},
+	{"mov"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -1015,6 +1016,7 @@ const char longNames[][16] =
 	{"Sub wave"},
 	{"SD card to USB"},
 	{"Menu wrap"},
+	{"Move"},
 };
 
 

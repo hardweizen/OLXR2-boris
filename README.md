@@ -239,6 +239,16 @@ Press LAST STEP again for `All`: then both are for all tracks. The step buttons 
 - **Not with it:** rolls and the [performance loops](#performance-effects) keep their tempo.
 - Saved with the pattern. Older patterns load with `x1`, and versions before 0.18 ignore it.
 
+### Rotate a track
+`mov` on the first screen of SHIFT + PERF (knob 4) moves the selected track by up to 16 steps, later or earlier, while the others stay where they are. Turn a hi-hat or
+a tom against the kick and you get a new groove from the same pattern.
+
+- **Only while playing:** the steps in the pattern stay as they are, and nothing is saved. At 0, where the knob catches, everything is as before. SHIFT + RELOAD sets all tracks to 0.
+- **Per track:** select it with its voice button. It counts in the track's own steps, and what goes out at the end comes in at the start.
+- **With the step:** notes, velocity, flam, conditions and automation. Shuffle and the pattern change stay in place.
+- **LEDs and recording:** the running light shows the step you hear, and recording writes into that one.
+- It took the place of `mrp` (morph), which is still on the PERF page.
+
 ### Mikado: random patterns
 Like the sticks of the game: two knobs throw a new pattern for the selected track, on the third screen of SHIFT + PERF (press it three times):
 

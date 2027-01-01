@@ -407,6 +407,7 @@ enum NamesEnum
 	TEXT_LOAD_WAVES,
 	TEXT_CARD,
 	TEXT_MENU_WRAP,
+	TEXT_TRACK_MOVE,
 
 
 	NUM_NAMES
@@ -593,6 +594,7 @@ enum shortNamesEnum
 	SHORT_LOAD,
 	SHORT_SUB_WAVE,
 	SHORT_MENU_WRAP,
+	SHORT_MOVE,
 
 	
 };
@@ -823,6 +825,7 @@ enum longNamesEnum
 	LONG_SUB_WAVE,
 	LONG_CARD,
 	LONG_MENU_WRAP,
+	LONG_MOVE,
 	
 };
 

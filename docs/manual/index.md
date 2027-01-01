@@ -264,6 +264,8 @@ SHIFT + PERF opens three screens for the selected track. Press it again for the 
 
 **1. Euclid.** `len` is the length, `stp` spreads that many hits as evenly as possible, `rot` turns the result round.
 
+`mov` on the same screen is for playing live: it moves the selected track by up to 16 steps, later or earlier, against all the others. The pattern itself stays as it is, and at 0 the track is back in place. SHIFT + RELOAD brings all tracks back to 0.
+
 **2. Track settings.** They work on top of the steps, which stay as you made them.
 
 | Setting | What it does |
