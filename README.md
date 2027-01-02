@@ -218,7 +218,7 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 - **Numbers:** `smp` is the number of the file within its folder, for turning through the folder or for steps. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
   others fill the free ones in alphabetical order. Up to 128 files per folder; the LXR shows the card's short names of 8 characters.
 - **Parts of a file:** `sta` is where a hit starts, `len` how many steps it lasts (`all` = to the end). With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece, in time.
-- **Slices:** `lop` on `8`, `16` or `32` cuts the file into that many equal slices. `sta` is the number of the slice, a hit plays it once. Steps, an LFO or velocity can choose it: for chopping drum loops.
+- **Slices:** `lop` on `8`, `16` or `32` cuts the file into that many equal slices, `t8`, `t16` or `t32` at its strongest attacks. `sta` is the number of the slice, a hit plays it once. Steps, an LFO or velocity can choose it: for chopping drum loops.
 - **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
   changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.
 - **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.

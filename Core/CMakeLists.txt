@@ -139,6 +139,7 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/PerfFx.c
     Src/Soundengine/SampleMemory.c
     Src/Soundengine/SampleStream.c
+    Src/Soundengine/DSPAudio/SampleSlices.c
     Src/Soundengine/Soundengine.c
     Src/Soundengine/WavFile.c
     Src/Soundengine/TriggerOut.c

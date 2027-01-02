@@ -421,8 +421,9 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 	case ENGINE_STREAM:
 		if(role == SAMPLE_ROLE_START)
 		{
-			const uint32_t seconds = sampleStream.rate > 0.f ? (uint32_t)((kitEngines_numSlices() ?
-					sampleStream.numFrames / kitEngines_numSlices() * sampleSource_slice(x, kitEngines_numSlices()) : sampleSource_startFrame(x)) / sampleStream.rate) : 0;
+			const uint8_t loop = activeParameters[slot_rolePar[slot][SAMPLE_ROLE_LOOP]], numSlices = sampleSource_numSlices(loop);
+			const uint32_t frame = numSlices ? sampleSource_sliceFrame(loop, sampleSource_slice(x, numSlices)) : sampleSource_startFrame(x);
+			const uint32_t seconds = sampleStream.rate > 0.f ? (uint32_t)(frame / sampleStream.rate) : 0;
 			snprintf(buf, MENU_UNITS_LEN, "%u:%02u min", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
 			return 1;
 		}

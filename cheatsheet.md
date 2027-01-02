@@ -26,7 +26,7 @@ Click the encoder on any setting to see its full name and unit.
 | choose a file from a list, with folders | click on `smp`, turn, click on a folder or file: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
-| chop a loop | engine `stream`: `lop` = `8`, `16` or `32`, `sta` is the slice: [samples](#samples-from-the-sd-card-engine-stream) |
+| chop a loop | engine `stream`: `lop` = `8`, `16`, `32` (equal) or `t8`, `t16`, `t32` (at the attacks), `sta` is the slice: [samples](#samples-from-the-sd-card-engine-stream) |
 | play your own wavetables | folder `wavetable` on the card, switch the LXR on, then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | reach the SD card from the computer without taking it out | connect USB, SHIFT + CONFIG, press again until `SD card to USB?` appears, click: [SD card on the computer](#sd-card-on-the-computer) |
@@ -293,7 +293,7 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 |---|---|
 | `smp` | number of the file in its folder; click for the list. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
 | `trg` | `new`: every step starts the sample. `run`: steps are ignored while it plays, for samples longer than the pattern |
-| `lop` | `on`: repeats what it plays. `8`, `16`, `32`: cuts the file into that many equal slices, a hit plays one of them once |
+| `lop` | `on`: repeats what it plays. `8`, `16`, `32`: cuts the file into that many equal slices, a hit plays one of them once. `t8`, `t16`, `t32`: the same, cut at the strongest attacks |
 | `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file. With slices it is the number of the slice |
 | `len` | how much of it is played: `all` = to the end, or `1` `2` `4` ... `64` steps at the current tempo. Near the end of the file the start moves back so that the length fits |
 | `coa` `fin` | speed and pitch together: 0 = original, up to two octaves up |
@@ -301,7 +301,7 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 
 - **List:** a click on `smp` opens it. `back...` leads out of a folder, `>NAME` is a folder, a click on a file loads it. Until then the old one goes on.
 - **Folders:** turning the knob and steps on `smp` stay in the folder of the loaded file. The kit remembers both. Renaming or moving a folder makes kits lose it, adding others doesn't.
-- **Slices:** hold a step and turn `sta` for the slice of that step, or let an LFO or velocity choose it. `len` can make a slice shorter, not longer. Best with a loop that is cut to whole bars. Another slice than before begins some milliseconds late (the card).
+- **Slices:** hold a step and turn `sta` for the slice of that step, or let an LFO or velocity choose it. `len` can make a slice shorter, not longer. Equal slices are best with a loop that is cut to whole bars. The attacks are searched once after loading, about a second for a short loop. Until then, and in files over 30 s, the slices are equal. Another slice than before begins some milliseconds late (the card).
 - **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
 - **To its end:** `dec` (AEG page) at the top, the standard. Lower values fade it out.
 - **As recorded:** the standard is the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.

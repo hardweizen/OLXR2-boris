@@ -9,6 +9,7 @@
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  */
 #include "Soundengine/SampleStream.h"
+#include "Soundengine/DSPAudio/SampleSlices.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/config.h"
@@ -50,6 +51,7 @@ static uint32_t stream_firstSector;		//of the file: the one with the first frame
 static uint32_t stream_next;			//the sector to read next
 static uint32_t stream_end;				//the one behind the pass that is being read
 static uint8_t stream_reading;			//sectors of the running read, 0: none
+static const uint8_t* stream_search;	//the running read isn't for the voice but for the attacks in the file: where it goes, else NULL
 static uint32_t stream_readGeneration;
 static uint32_t stream_readStart;		//cycle counter
 static uint32_t stream_readTick;
@@ -267,6 +269,7 @@ static uint8_t stream_loadOpened(SampleSource* s)
 	sampleStream.firstByte = format.position % SAMPLE_SECTOR;
 	const uint32_t bytes = sampleStream.numFrames * sampleStream.sampleBytes * sampleStream.channels;
 	sampleStream.numSectors = (sampleStream.firstByte + bytes + SAMPLE_SECTOR - 1) / SAMPLE_SECTOR;
+	sampleSlices_reset();
 	//the start of the part
 	const uint32_t from = sampleSource_from(s, s->waiting ? s->wantedStart : s->start);
 	const uint32_t sector = sampleStream_sector(from);
@@ -343,6 +346,8 @@ static void stream_poll(void)
 		sampleStream_stats.waitPeakUs = us;
 	if(!ok)
 		sampleStream_stats.errors++;	//the same again
+	else if(stream_search)
+		sampleSlices_feed(stream_search, num);
 	else if(stream_readGeneration == sampleStream.ready)
 	{
 		sampleStream.written += num;
@@ -364,8 +369,30 @@ static uint32_t stream_address(const uint32_t sector, uint32_t* run)
 	*run = map[0] ? (map[0] - cluster) * size - inFile % size : 0;
 	return SDFatFS.database + (map[1] + cluster - 2) * size + inFile % size;
 }
-//starts the next read if there is something to read
-static void stream_start(SampleSource* s)
+//reads num sectors, or as many as there are in one piece, into the ring
+static void stream_read(const uint32_t sector, uint32_t num, const uint32_t place)
+{
+	uint32_t run;
+	const uint32_t address = stream_address(sector, &run);
+	if(num > SAMPLE_RING_SECTORS - place) num = SAMPLE_RING_SECTORS - place;
+	if(num > run) num = run;
+	if(num == 0)
+		return;
+	stream_done = 0;
+	stream_readStart = DWT->CYCCNT;
+	stream_readTick = HAL_GetTick();
+	if(HAL_SD_ReadBlocks_DMA(&hsd1, &sampleStream_ring[place * SAMPLE_SECTOR], address, num) != HAL_OK)
+	{
+		sampleStream_stats.errors++;
+		HAL_SD_Abort(&hsd1);
+		stream_endRead();
+		return;
+	}
+	stream_reading = (uint8_t)num;
+}
+//starts the next read if there is something to read. search: the attacks are looked for as well. That has to get along
+//with the free sectors of the ring, so it keeps some of them free
+static void stream_start(SampleSource* s, const uint8_t search)
 {
 	if(SDFatFS.fs_type == 0)		//it is being mounted
 		return;
@@ -380,42 +407,44 @@ static void stream_start(SampleSource* s)
 	}
 	const uint32_t written = sampleStream.written;
 	const uint32_t used = written - sampleStream.consumed;
-	if(used > SAMPLE_RING_SECTORS - READ_MIN)	//(or the voice has just started over)
+	if(used > SAMPLE_RING_SECTORS)				//(the voice has just started over)
 		return;
+	uint32_t sector;
+	const uint8_t searching = search && s->loop >= SAMPLE_LOOP_ATTACKS8 && sampleSlices_wants(&sector);
+	const uint32_t size = searching ? SAMPLE_RING_SECTORS - (s->playing ? READ_MIN : READ_MAX) : SAMPLE_RING_SECTORS;
+	const uint32_t place = written % SAMPLE_RING_SECTORS;
+	const uint8_t atEnd = stream_next >= stream_end && !sampleStream.loop;
+	if(searching && used == SAMPLE_RING_SECTORS && !s->playing && !s->waiting)
+	{
+		sampleSource_aim(s, sampleSource_from(s, s->start));	//it was filled before, without a free sector
+		return;
+	}
+	if(searching && used < SAMPLE_RING_SECTORS && (atEnd || used + READ_MIN > size))
+	{
+		const uint32_t left = sampleStream.numSectors - sector, room = SAMPLE_RING_SECTORS - used;
+		stream_search = &sampleStream_ring[place * SAMPLE_SECTOR];
+		stream_read(sector, left < room ? left < READ_MAX ? left : READ_MAX : room < READ_MAX ? room : READ_MAX, place);
+		return;
+	}
+	if(used + READ_MIN > size || atEnd)
+		return;
+	stream_search = NULL;
 	if(stream_next >= stream_end)
 	{
-		if(!sampleStream.loop)
-			return;
 		//the next pass begins where the start is now
 		const uint32_t from = sampleSource_from(s, s->start);
 		SamplePass* const pass = &sampleStream.passes[sampleStream.numPasses % SAMPLE_PASSES];
-		*pass = sampleStream_pass(from, sampleSource_to(from), sampleStream_sector(from), written);
+		*pass = sampleStream_pass(from, sampleSource_to(s, from), sampleStream_sector(from), written);
 		stream_next = pass->sector;
 		stream_end = stream_passEnd(pass);
 		sampleStream.numPasses++;
 	}
-	uint32_t num = SAMPLE_RING_SECTORS - used, run;
-	const uint32_t place = written % SAMPLE_RING_SECTORS;
-	const uint32_t address = stream_address(stream_next, &run);
+	uint32_t num = size - used;
 	const uint32_t most = used < READ_MIN ? READ_MIN : READ_MAX;	//nearly empty (a hit): something soon
 	if(num > most) num = most;
-	if(num > SAMPLE_RING_SECTORS - place) num = SAMPLE_RING_SECTORS - place;
 	if(num > stream_end - stream_next) num = stream_end - stream_next;
-	if(num > run) num = run;
-	if(num == 0)
-		return;
-	stream_done = 0;
 	stream_readGeneration = generation;
-	stream_readStart = DWT->CYCCNT;
-	stream_readTick = HAL_GetTick();
-	if(HAL_SD_ReadBlocks_DMA(&hsd1, &sampleStream_ring[place * SAMPLE_SECTOR], address, num) != HAL_OK)
-	{
-		sampleStream_stats.errors++;
-		HAL_SD_Abort(&hsd1);
-		stream_endRead();
-		return;
-	}
-	stream_reading = (uint8_t)num;
+	stream_read(stream_next, num, place);
 }
 //------------------------------------------------------------------------------------
 //a pass that came from the ring alone: its first sectors become the head, so the next hit there sounds at once
@@ -445,7 +474,7 @@ void sampleStream_yieldCard(void)
 		return;
 	for(uint8_t i=0;i<SAMPLE_RING_SECTORS/READ_MIN && BSP_SD_IsDetected() == SD_PRESENT;i++)
 	{
-		stream_start(s);
+		stream_start(s, 0);
 		if(!stream_reading)
 			break;
 		while(stream_reading)
@@ -508,5 +537,5 @@ void sampleStream_task(void)
 	}
 	if(!s->playing && !waiting && from != sampleStream.first.from && HAL_GetTick() - lastMove >= SETTLE_MS)
 		sampleSource_aim(s, from);
-	stream_start(s);
+	stream_start(s, 1);
 }

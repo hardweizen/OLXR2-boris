@@ -9,6 +9,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 ## New in 1.14b
 
 - **Slices in the engine `stream`:** `lop` on `8`, `16` or `32` cuts a file from the SD card into that many equal slices. `sta` is the number of the slice, a hit plays it once.
+- **Slices at the attacks:** `t8`, `t16` or `t32` cuts at the strongest attacks instead, for loops with swing or without an exact length. The LXR looks for them once after loading, up to 30 seconds of audio.
 - Hold a step and turn `sta` to give it its own slice, or let an LFO or velocity choose. `len` makes the slices shorter.
 - Older kits sound the same. Older versions play a kit with slices as a normal loop.
 

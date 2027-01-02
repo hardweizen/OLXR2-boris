@@ -16,8 +16,9 @@
 #include <stdint.h>
 #include "Soundengine/SampleStream.h"
 
-//slices: the file in equal parts, "sta" chooses one of them and a hit plays it once
-enum SampleLoop { SAMPLE_LOOP_OFF, SAMPLE_LOOP_ON, SAMPLE_LOOP_SLICES8, SAMPLE_LOOP_SLICES16, SAMPLE_LOOP_SLICES32, NUM_SAMPLE_LOOPS };
+//slices: the file in equal parts or cut at its attacks (SampleSlices.h), "sta" chooses one of them and a hit plays it once
+enum SampleLoop { SAMPLE_LOOP_OFF, SAMPLE_LOOP_ON, SAMPLE_LOOP_SLICES8, SAMPLE_LOOP_SLICES16, SAMPLE_LOOP_SLICES32,
+	SAMPLE_LOOP_ATTACKS8, SAMPLE_LOOP_ATTACKS16, SAMPLE_LOOP_ATTACKS32, NUM_SAMPLE_LOOPS };
 enum SampleTrigger { SAMPLE_TRIGGER_NEW, SAMPLE_TRIGGER_RUN, NUM_SAMPLE_TRIGGERS };
 
 //role parameters (slot_rolePar): part of the kit format
@@ -69,11 +70,13 @@ void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t val
 uint8_t sampleSource_numSlices(const uint8_t loop);
 /** which one a start (0..1) is, from 0 on */
 uint8_t sampleSource_slice(const float start, const uint8_t numSlices);
+/** where it begins in the loaded file. At the attacks: equal slices until they are known */
+uint32_t sampleSource_sliceFrame(const uint8_t loop, const uint8_t slice);
 /** the frame of a start (0..1) in the loaded file */
 uint32_t sampleSource_startFrame(const float start);
 /** the first and the last frame + 1 of the part: it moves towards the beginning if its length doesn't fit */
 uint32_t sampleSource_from(const SampleSource* s, const float start);
-uint32_t sampleSource_to(const uint32_t from);
+uint32_t sampleSource_to(const SampleSource* s, const uint32_t from);
 /** gets the stream ready for a hit that starts at this frame */
 void sampleSource_aim(SampleSource* s, const uint32_t from);
 /** a hit: returns 0 if it doesn't start the sample (velocity 0 stops it, "run" lets it go on) */

@@ -141,7 +141,7 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 | 1 | `smp` sample | number of the file in its folder, 0-127; a click opens the list |
 | 6 | - | the folder, set by the list |
 | 3 | `trg` trigger | `new`: every step starts it. `run`: steps are ignored while it plays |
-| 2 | `lop` loop | `off`, `on`: the part again and again, `8`, `16`, `32`: the file in equal slices, see below |
+| 2 | `lop` loop | `off`, `on`: the part again and again, `8`, `16`, `32`: the file in equal slices, `t8`, `t16`, `t32`: cut at its attacks, see below |
 | 4 | `sta` start | 0-127 of the file; a click shows the time |
 | 5 | `len` length | `all`: to the end of the file, or 1 to 64 steps (16th notes) at the current tempo |
 
@@ -181,6 +181,10 @@ where it was. Loading and saving take turns with the stream. The autosave waits 
 **Slices.** With `lop` on `8`, `16` or `32` the file is cut into that many slices of the same length, and a hit plays one of them once, then it is silent until the next one. `sta` shows the number of the
 slice. It is stored as 0 to 127 as before, the same number of values for each slice, so steps, LFO, velocity and MIDI can choose it. `len` makes a slice shorter, never longer. The pitch changes how long a
 slice sounds. The cuts are faded in 1 ms and out 3 ms. If a hit starts another slice than the one that was chosen last, the card needs some milliseconds. Older versions play such a kit as `on`.
+
+**Slices at the attacks.** `t8`, `t16` and `t32` put the cuts at the strongest attacks of the file, a few ms before each, so the slices differ in length. The first one always begins where the file begins. Of two
+attacks within 40 ms only the stronger one counts. If there are too few, the longest slices are cut in half until the number is right. The LXR reads the whole file for that once after loading, also while it
+plays: about a second for a loop of some seconds. Until then the slices are equal, and they stay equal in files over 30 s. The result isn't saved, each time the file is loaded it is searched again.
 
 ## Wavetable
 

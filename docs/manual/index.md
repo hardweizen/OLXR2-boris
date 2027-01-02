@@ -252,7 +252,8 @@ From version 1.14b on, `lop` can also be `8`, `16` or `32`. The file is cut into
 
 1. Take a drum loop that is cut to one or two whole bars, and set `lop` to `16`.
 2. Set a few steps. Hold a step and turn `sta`: this step plays another slice.
-3. For surprises, let a random LFO turn `sta`. With `len` you make the slices shorter.
+3. If the hits aren't exactly in time, or the loop isn't cut to whole bars, take `t8`, `t16` or `t32`. The cuts are then at the strongest attacks. The LXR looks for them after loading, which takes about a second. Files over 30 seconds keep equal slices.
+4. For surprises, let a random LFO turn `sta`. With `len` you make the slices shorter.
 
 The FM-1 has no SD card, so `stream` stays silent there. In the browser it plays the samples of an SD card that you open with "The whole SD card", as long as all files together are smaller than 12 MB.
 

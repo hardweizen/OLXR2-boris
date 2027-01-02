@@ -9,6 +9,7 @@
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  */
 #include "Soundengine/DSPAudio/SampleSource.h"
+#include "Soundengine/DSPAudio/SampleSlices.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/config.h"
@@ -61,12 +62,18 @@ void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t val
 //------------------------------------------------------------------------------------
 uint8_t sampleSource_numSlices(const uint8_t loop)
 {
-	return loop >= SAMPLE_LOOP_SLICES8 && loop < NUM_SAMPLE_LOOPS ? (uint8_t)(8 << (loop - SAMPLE_LOOP_SLICES8)) : 0;
+	return loop < SAMPLE_LOOP_SLICES8 || loop >= NUM_SAMPLE_LOOPS ? 0 :
+			(uint8_t)(8 << (loop - (loop >= SAMPLE_LOOP_ATTACKS8 ? SAMPLE_LOOP_ATTACKS8 : SAMPLE_LOOP_SLICES8)));
 }
 uint8_t sampleSource_slice(const float start, const uint8_t numSlices)
 {
 	//(as from a knob, 0-127: the same number of values for each one)
 	return (uint8_t)((uint32_t)(start * 127.f + 0.01f) * numSlices / 128);
+}
+uint32_t sampleSource_sliceFrame(const uint8_t loop, const uint8_t slice)
+{
+	const uint8_t numSlices = sampleSource_numSlices(loop);
+	return loop >= SAMPLE_LOOP_ATTACKS8 && sampleSlices_isReady() ? sampleSlices_from(slice, numSlices) : sampleStream.numFrames / numSlices * slice;
 }
 uint32_t sampleSource_startFrame(const float start)
 {
@@ -78,37 +85,44 @@ uint32_t sampleSource_from(const SampleSource* s, const float start)
 	const uint32_t numFrames = sampleStream.numFrames;
 	const uint8_t numSlices = sampleSource_numSlices(s->loop);
 	if(numSlices)
-		return numFrames / numSlices * sampleSource_slice(start, numSlices);
+		return sampleSource_sliceFrame(s->loop, sampleSource_slice(start, numSlices));
 	const uint32_t part = s->length ? sampleStream.part : SAMPLE_MIN_PART;
 	const uint32_t last = part < numFrames ? numFrames - part : 0;
 	const uint32_t from = sampleSource_startFrame(start);
 	return from < last ? from : last;
 }
-uint32_t sampleSource_to(const uint32_t from)
+uint32_t sampleSource_to(const SampleSource* s, const uint32_t from)
 {
-	return sampleStream.part < sampleStream.numFrames - from ? from + sampleStream.part : sampleStream.numFrames;
+	const uint8_t loop = s->loop, numSlices = sampleSource_numSlices(loop);
+	uint32_t to = sampleStream.numFrames;
+	if(numSlices && loop >= SAMPLE_LOOP_ATTACKS8 && sampleSlices_isReady())
+		to = sampleSlices_to(from, numSlices);
+	else if(numSlices && to >= numSlices)
+	{
+		const uint32_t size = to / numSlices;
+		const uint32_t end = (from / size + 1) * size;
+		if(end < to)
+			to = end;
+	}
+	return sampleStream.part < to - from ? from + sampleStream.part : to;
 }
 //the length of the part at this speed. step: frames per output sample
 static void sampleSource_measure(const SampleSource* s, const float step)
 {
 	sampleStream.least = (uint32_t)(SAMPLE_READ_TIME * REAL_FS * step);
-	const uint8_t numSlices = sampleSource_numSlices(s->loop);
-	const uint32_t most = numSlices ? sampleStream.numFrames / numSlices : SAMPLE_WHOLE;
 	if(s->length == 0)
 	{
-		sampleStream.part = most;
+		sampleStream.part = SAMPLE_WHOLE;
 		return;
 	}
 	const uint16_t bpm = seq_getBpm();
 	const float frames = (float)(1u << (s->length - 1)) * (15.f * REAL_FS) / (bpm ? bpm : 1) * step + 0.5f;	//a step is a 16th
 	sampleStream.part = frames < SAMPLE_MIN_PART ? SAMPLE_MIN_PART : frames > 4e9f ? SAMPLE_WHOLE : (uint32_t)frames;
-	if(sampleStream.part > most)
-		sampleStream.part = most;
 }
 //------------------------------------------------------------------------------------
 void sampleSource_aim(SampleSource* s, const uint32_t from)
 {
-	const uint32_t to = sampleSource_to(from);
+	const uint32_t to = sampleSource_to(s, from);
 	const uint32_t sector = from == sampleStream.headFrame ? sampleStream.headSector + sampleStream.headSectors : sampleStream_sector(from);
 	sampleStream.first = sampleStream_pass(from, to, sector, 0);
 	sampleStream.consumed = 0;
@@ -304,7 +318,7 @@ static void sampleSource_start(SampleSource* s)
 	//the ring may already have this part from its beginning on
 	const uint32_t from = sampleSource_from(s, s->wantedStart);
 	const SamplePass* const first = &sampleStream.first;
-	if(s->playing || sampleStream.consumed != 0 || first->from != from || first->to != sampleSource_to(from))
+	if(s->playing || sampleStream.consumed != 0 || first->from != from || first->to != sampleSource_to(s, from))
 		sampleSource_aim(s, from);
 	s->stop = 0;
 	s->starved = 0;
