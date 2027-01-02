@@ -246,6 +246,14 @@ The engine `stream` plays WAV and AIFF files straight from the SD card, as long 
 3. `trg` = `run` lets a sample play on over the end of the pattern, `new` starts it at each step.
 4. `sta` is where it starts, `len` how many steps it lasts. With `lop` = `on` and an LFO on `sta`, it wanders through the file in time.
 
+### Chopping a loop
+
+From version 1.14b on, `lop` can also be `8` or `16`. The file is cut into that many equal parts, and `sta` is the number of the part. A step plays its part once.
+
+1. Take a drum loop that is cut to one or two whole bars, and set `lop` to `16`.
+2. Set a few steps. Hold a step and turn `sta`: this step plays another part.
+3. For surprises, let a random LFO turn `sta`. With `len` you make the parts shorter.
+
 The FM-1 has no SD card, so `stream` stays silent there. In the browser it plays the samples of an SD card that you open with "The whole SD card", as long as all files together are smaller than 12 MB.
 
 To stop a long sample, mute the track, stop the sequencer or give it a step with velocity 0.

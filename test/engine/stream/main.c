@@ -703,6 +703,18 @@ int main(void)
 	checkPart("4 steps from the beginning", 1, 300007, 2, 2, 0, 3, 1, 0, 60000, 0, 0);
 	checkPart("4 steps near the end", 1, 300007, 2, 2, 1, 3, 1, 0, 60000, 0, 1);
 	checkPart("64 steps, longer than the file", 1, 300007, 2, 2, 0.3f, 7, 1, 1, 9000, 0, 0);
+	//"lop" on 8 or 16: the parts, once
+	int right = 1;
+	for(int n = 8; n <= 16; n += 8)
+		for(int k = 0; k < n; k++)
+		{
+			char text[40]; snprintf(text, 40, "part %d of %d", k + 1, n);
+			checkPart(text, 1, 300007, 2, 2, (k * 128 / n + k % 8) / 127.f, 0, 1, n == 8 ? 3 : 4, 60000, 0, k > 0);
+			SRC.loop = n == 8 ? 3 : 4; right &= sampleSource_from(&SRC, (k * 128 / n) / 127.f) == 300007u / n * k && sampleSource_from(&SRC, (k * 128 / n + 128 / n - 1) / 127.f) == 300007u / n * k;
+		}
+	CHECK(right, "every part has the same number of values"); SRC.loop = 0;
+	checkPart("part 3 of 8, 1 step", 1, 300007, 2, 2, 32 / 127.f, 1, 1, 3, 60000, 0, 1);
+	checkPart("part 3 of 8, longer than the part", 1, 300007, 2, 2, 32 / 127.f, 7, 1, 3, 60000, 0, 1);
 	checkPart("1 step in a loop", 1, 300007, 2, 2, 0.25f, 1, 1, 1, 9000, 0, 1);
 	checkPart("1 step in a loop, start moves", 1, 300007, 2, 2, 0, 1, 1, 1, 9000, 0.0002f, 0);
 	checkPart("2 steps in a loop, start moves fast", 1, 300007, 2, 2, 0, 2, 1, 1, 9000, 0.01f, 0);

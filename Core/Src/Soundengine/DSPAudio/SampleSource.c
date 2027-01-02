@@ -69,6 +69,20 @@ uint8_t sampleSource_wantsGrains(const SampleSource* s)
 	}
 	return 1;
 }
+uint8_t sampleSource_numSlices(const uint8_t loop)
+{
+	return loop == SAMPLE_LOOP_SLICES8 ? 8 : loop == SAMPLE_LOOP_SLICES16 ? 16 : 0;
+}
+uint8_t sampleSource_slice(const float start, const uint8_t numSlices)
+{
+	//(as from a knob, 0-127: the same number of values for each one)
+	return (uint8_t)((uint32_t)(start * 127.f + 0.01f) * numSlices / 128);
+}
+//the part is played again and again
+static uint8_t sampleSource_repeats(const SampleSource* s)
+{
+	return s->loop == SAMPLE_LOOP_ON || s->loop == SAMPLE_LOOP_GRAINS;
+}
 uint8_t sampleSource_isStereo(const SampleSource* s)
 {
 	return s->isGrains ? s->grain[GRAIN_WIDTH] > 0.f : sampleStream.channels == 2;
@@ -82,6 +96,9 @@ uint32_t sampleSource_startFrame(const float start)
 uint32_t sampleSource_from(const SampleSource* s, const float start)
 {
 	const uint32_t numFrames = sampleStream.numFrames;
+	const uint8_t numSlices = sampleSource_numSlices(s->loop);
+	if(numSlices)
+		return numFrames / numSlices * sampleSource_slice(start, numSlices);
 	const uint32_t part = s->length ? sampleStream.part : SAMPLE_MIN_PART;
 	const uint32_t last = part < numFrames ? numFrames - part : 0;
 	const uint32_t from = sampleSource_startFrame(start);
@@ -95,14 +112,18 @@ uint32_t sampleSource_to(const uint32_t from)
 static void sampleSource_measure(const SampleSource* s, const float step)
 {
 	sampleStream.least = (uint32_t)(SAMPLE_READ_TIME * REAL_FS * step);
+	const uint8_t numSlices = sampleSource_numSlices(s->loop);
+	const uint32_t most = numSlices ? sampleStream.numFrames / numSlices : SAMPLE_WHOLE;
 	if(s->length == 0)
 	{
-		sampleStream.part = SAMPLE_WHOLE;
+		sampleStream.part = most;
 		return;
 	}
 	const uint16_t bpm = seq_getBpm();
 	const float frames = (float)(1u << (s->length - 1)) * (15.f * REAL_FS) / (bpm ? bpm : 1) * step + 0.5f;	//a step is a 16th
 	sampleStream.part = frames < SAMPLE_MIN_PART ? SAMPLE_MIN_PART : frames > 4e9f ? SAMPLE_WHOLE : (uint32_t)frames;
+	if(sampleStream.part > most)
+		sampleStream.part = most;
 }
 //------------------------------------------------------------------------------------
 void sampleSource_aim(SampleSource* s, const uint32_t from)
@@ -144,7 +165,7 @@ uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel)
 		return 0;
 	}
 	if(s->run && s->playing && !s->stop && s->number == s->loaded && s->folder == sampleStream.folder
-			&& (s->loop || s->frame + (uint32_t)(SAMPLE_RUN_REST * sampleStream.rate) < sampleStream.pass.to))
+			&& (sampleSource_repeats(s) || s->frame + (uint32_t)(SAMPLE_RUN_REST * sampleStream.rate) < sampleStream.pass.to))
 		return 0;
 	s->wanted = s->number;
 	s->wantedStart = s->start;
@@ -176,7 +197,7 @@ static uint32_t sampleSource_edge(const SampleSource* s, float* gain, float* gai
 	const SamplePass* const p = &sampleStream.pass;
 	const uint32_t half = (p->to - p->from) / 2;
 	const uint32_t in = p->from == 0 ? 0 : half < SAMPLE_FADE_IN ? half : SAMPLE_FADE_IN;
-	const uint32_t out = p->to == sampleStream.numFrames && (p->from == 0 || !s->loop) ? 0 : half < SAMPLE_FADE_OUT ? half : SAMPLE_FADE_OUT;
+	const uint32_t out = p->to == sampleStream.numFrames && (p->from == 0 || !sampleSource_repeats(s)) ? 0 : half < SAMPLE_FADE_OUT ? half : SAMPLE_FADE_OUT;
 	if(s->frame < p->from + in)
 	{
 		*gainStep = 1.f / in;
@@ -201,9 +222,9 @@ static uint32_t sampleSource_find(SampleSource* s, const uint8_t** data, uint8_t
 	SamplePass* const p = &sampleStream.pass;
 	if(s->frame >= p->to)
 	{
-		if(p->repeats > 1 && s->loop)
+		if(p->repeats > 1 && sampleSource_repeats(s))
 			p->repeats--;
-		else if(!s->loop)
+		else if(!sampleSource_repeats(s))
 		{
 			*data = silence;
 			*gain = *gainStep = 0.f;
@@ -389,7 +410,7 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 		s->stop = 0;
 		return 0;
 	}
-	sampleStream.loop = s->loop;
+	sampleStream.loop = sampleSource_repeats(s);
 
 	float gain = 1.f, gainStep = 0.f;
 	if(s->stop)
@@ -430,7 +451,7 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 
 	//how close it was, except where the part ends
 	const uint32_t sector = sampleStream_sector(s->frame), end = sampleStream_sector(sampleStream.pass.to);
-	if(!s->opening && sector >= sampleStream.pass.sector && (s->loop ? end - sampleStream.pass.sector > 2*SAMPLE_RING_SECTORS : sector + SAMPLE_RING_SECTORS < end))
+	if(!s->opening && sector >= sampleStream.pass.sector && (sampleStream.loop ? end - sampleStream.pass.sector > 2*SAMPLE_RING_SECTORS : sector + SAMPLE_RING_SECTORS < end))
 	{
 		const uint32_t filled = sampleStream.ready == sampleStream.generation ? sampleStream.written - sampleStream.consumed : 0;
 		if(filled < sampleStream_stats.lowest)
@@ -439,7 +460,7 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 
 	if(s->stop)
 		sampleSource_nextStop(s);
-	else if(!s->loop && s->frame >= sampleStream.pass.to + 3)
+	else if(!sampleStream.loop && s->frame >= sampleStream.pass.to + 3)
 		sampleSource_end(s);
 	return s->playing || s->waiting;
 }

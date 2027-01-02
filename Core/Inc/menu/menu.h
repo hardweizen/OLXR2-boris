@@ -87,6 +87,7 @@ extern uint32_t sucessTimer;
 #define MENU_WAVETABLE_SHAPE	42
 #define MENU_WAVETABLE_NUMBER	43
 #define MENU_SAMPLE_LOOP	44
+#define MENU_SAMPLE_SLICE	45		//"sta" with "lop" on 8 or 16: 1 to 8 or 16, stored as 0-127
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF

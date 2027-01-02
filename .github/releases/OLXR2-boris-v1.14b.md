@@ -1,4 +1,4 @@
-<!-- title: grains in the engine stream -->
+<!-- title: grains and sliced loops in the engine stream -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
@@ -14,7 +14,8 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
   left = backwards), `pit` random pitch, `wid` stereo width, `tai` tail: how long the last hit rings on under the next one. LFO, velocity and steps can change all of them but `tai`, and `sta`, while they sound.
 - Pitch and speed are independent of each other.
 - The grains are mono with 8 bit. A kit can have either grains or the engine `particle`, not both.
-- Older kits sound the same. Older versions play a kit with `grn` as a normal loop.
+- **Parts of a file:** `lop` on `8` or `16` cuts the file into that many equal parts. `sta` is the number of the part, a hit plays it once. Hold a step and turn `sta` to give it its own part.
+- Older kits sound the same. Older versions play a kit with `grn`, `8` or `16` as a normal loop.
 
 Everything else is the same as in 1.13b.
 

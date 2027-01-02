@@ -141,7 +141,7 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 | 1 | `smp` sample | number of the file in its folder, 0-127; a click opens the list |
 | 6 | - | the folder, set by the list |
 | 3 | `trg` trigger | `new`: every step starts it. `run`: steps are ignored while it plays |
-| 2 | `lop` loop | `off`, `on`: the part again and again, `grn`: grains, see below |
+| 2 | `lop` loop | `off`, `on`: the part again and again, `grn`: grains, see below, `8`, `16`: the file in equal parts, see below |
 | 4 | `sta` start | 0-127 of the file; a click shows the time |
 | 5 | `len` length | `all`: to the end of the file, or 1 to 64 steps (16th notes) at the current tempo |
 
@@ -177,6 +177,10 @@ loop the next part is already loaded, so it follows `sta` up to 0.1 s later.
 **Card.** The buffer holds 92 ms of a mono or 46 ms of a stereo file (44.1 kHz, 16 bit); an octave up, half of it. If the card takes longer, there is a gap and the sample goes on
 where it was. Loading and saving take turns with the stream. The autosave waits until the sample is over. A file in more than 32 pieces can't be played
 (`fragments`): copy it onto the card again.
+
+**Parts.** With `lop` on `8` or `16` the file is cut into that many parts of the same length, and a hit plays one of them once, then it is silent until the next one. `sta` shows the number of the part. It is
+stored as 0 to 127 like before, 16 or 8 values for each part, so steps, LFO, velocity and MIDI can choose it. `len` makes a part shorter, never longer. The pitch changes how long a part sounds. The cuts are faded
+in 1 ms and out 3 ms. If a hit starts another part than the one that was chosen last, the card needs some milliseconds. Older versions play such a kit as `on`.
 
 **Grains.** With `lop` = `grn` up to 12 short pieces of the file sound at once. The FM page, empty otherwise, has their settings. All of them but `tai` can be changed by LFO, velocity and steps.
 

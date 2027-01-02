@@ -902,7 +902,8 @@ uint16_t menu_paramDtype(const uint16_t par)
 	uint8_t engine;
 	const uint8_t role = kitEngines_customRole(par, &engine);
 	if(role < NUM_SLOT_ROLES)
-		return kitEngines_info[engine].roleDtype[role];
+		return engine == ENGINE_STREAM && role == SAMPLE_ROLE_START && kitEngines_numSlices() ? DTYPE_MENU | (MENU_SAMPLE_SLICE<<8) :
+				kitEngines_info[engine].roleDtype[role];
 	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS)
 		return DTYPE_0B127;
 	const uint8_t grain = kitEngines_grainSetting(par);
@@ -3749,6 +3750,10 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 		return !(activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? value == DELAY_SYNC : value < DELAY_SPIRAL || value >= NUM_DELAY_TYPES ? 0 : value - DELAY_SPIRAL;
 	if(menuId == MENU_USB_AUDIO)
 		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
+	if(menuId == MENU_SAMPLE_LOOP && kitEngines_particleVoice())	//(without "grn" in a kit with particle)
+		return value < SAMPLE_LOOP_GRAINS ? value : value == SAMPLE_LOOP_GRAINS ? SAMPLE_LOOP_ON : (uint8_t)(value - 1);
+	if(menuId == MENU_SAMPLE_SLICE)
+		return (uint8_t)((value & 127) * kitEngines_numSlices() / 128);
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
 	{
 		if(menu_outputOrder[i] == value)
@@ -3766,6 +3771,10 @@ static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 		return Delay_timeOfNote(place);
 	if(menuId == MENU_USB_AUDIO)
 		return menu_usbAudioOrder[place < sizeof(menu_usbAudioOrder) ? place : sizeof(menu_usbAudioOrder) - 1];
+	if(menuId == MENU_SAMPLE_LOOP && kitEngines_particleVoice())
+		return place < SAMPLE_LOOP_GRAINS ? place : (uint8_t)(place + 1);
+	if(menuId == MENU_SAMPLE_SLICE && kitEngines_numSlices())
+		return (uint8_t)(place * (128 / kitEngines_numSlices()));
 	if(menuId != MENU_AUDIO_OUT)
 		return place;
 	return menu_outputOrder[place < sizeof(menu_outputOrder) ? place : sizeof(menu_outputOrder) - 1];
@@ -3860,7 +3869,10 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_SAMPLE_LOOP:
 		//without "grn" in a kit with particle
-		return kitEngines_particleVoice() ? SAMPLE_LOOP_GRAINS : sampleLoopNames[0][0];
+		return (uint8_t)(sampleLoopNames[0][0] - (kitEngines_particleVoice() ? 1 : 0));
+
+	case MENU_SAMPLE_SLICE:
+		return kitEngines_numSlices();
 
 	case MENU_SAMPLE_TRIGGER:
 		return sampleTriggerNames[0][0];
@@ -4026,6 +4038,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 	case MENU_SAMPLE_LOOP:
 		p = MENU_ITEM(sampleLoopNames);
 		break;
+
+	case MENU_SAMPLE_SLICE:
+		numtostrpu(buf, (uint8_t)(menu_valueToPlace(menuId, curParmVal) + 1), ' ');
+		return;
 
 	case MENU_SAMPLE_TRIGGER:
 		p = MENU_ITEM(sampleTriggerNames);

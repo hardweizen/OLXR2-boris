@@ -125,6 +125,8 @@ uint8_t kitEngines_midiSetting(const uint16_t par);
 uint8_t kitEngines_midiText(const uint8_t setting);
 //which setting of the grains a parameter of a slot with the engine stream is (enum GrainSetting), otherwise NUM_GRAIN_SETTINGS
 uint8_t kitEngines_grainSetting(const uint16_t par);
+/** the voice with the engine stream: how many parts "lop" cuts the file into (8, 16), else 0 */
+uint8_t kitEngines_numSlices(void);
 uint8_t kitEngines_grainText(const uint8_t setting);
 //A kit has either grains (stream with "lop" = "grn") or the engine particle. The voice (1-6) that plays grains / has particle, 0: none
 uint8_t kitEngines_grainVoice(void);

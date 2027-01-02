@@ -224,6 +224,8 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 - **As on any voice:** filter, amp envelope, drive, LFO, velocity, sends, performance effects. `coa` 0 is the original speed; tuning and step notes
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
 
+**Parts:** with `lop` on `8` or `16` the file is cut into that many equal parts. `sta` is the number of the part, a hit plays it once. Steps, an LFO or velocity can choose it: for chopping drum loops.
+
 **Grains:** with `lop` = `grn` the engine plays up to 12 short pieces of the file at once, from around `sta`: frozen tones, clouds, slow motion. Then the FM page has the settings `siz` length
 of a grain, `den` how many, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen, left = backwards), `pit` random pitch, `wid` stereo width and `tai` how long the last hit rings on under the next one. Pitch and speed are
 independent of each other. The grains are mono with 8 bit. A kit can have either grains or the engine `particle`: with one of them

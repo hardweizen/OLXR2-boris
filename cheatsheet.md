@@ -27,6 +27,7 @@ Click the encoder on any setting to see its full name and unit.
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
 | turn a sample into a cloud or a frozen sound | engine `stream`: `lop` = `grn`, then the FM page: [grains](#grains-lop--grn) |
+| chop a loop | engine `stream`: `lop` = `8` or `16`, `sta` is the part: [samples](#samples-from-the-sd-card-engine-stream) |
 | play your own wavetables | folder `wavetable` on the card, switch the LXR on, then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | reach the SD card from the computer without taking it out | connect USB, SHIFT + CONFIG, press again until `SD card to USB?` appears, click: [SD card on the computer](#sd-card-on-the-computer) |
@@ -293,14 +294,15 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 |---|---|
 | `smp` | number of the file in its folder; click for the list. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
 | `trg` | `new`: every step starts the sample. `run`: steps are ignored while it plays, for samples longer than the pattern |
-| `lop` | `on`: repeats what it plays. `grn`: plays [grains](#grains-lop--grn) of it |
-| `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file |
+| `lop` | `on`: repeats what it plays. `grn`: plays [grains](#grains-lop--grn) of it. `8`, `16`: cuts the file into that many equal parts, a hit plays one of them once |
+| `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file. With `8` or `16` it is the number of the part |
 | `len` | how much of it is played: `all` = to the end, or `1` `2` `4` ... `64` steps at the current tempo. Near the end of the file the start moves back so that the length fits |
 | `coa` `fin` | speed and pitch together: 0 = original, up to two octaves up |
 | `qnt` | in the kit's scale |
 
 - **List:** a click on `smp` opens it. `back...` leads out of a folder, `>NAME` is a folder, a click on a file loads it. Until then the old one goes on.
 - **Folders:** turning the knob and steps on `smp` stay in the folder of the loaded file. The kit remembers both. Renaming or moving a folder makes kits lose it, adding others doesn't.
+- **Parts:** with `lop` on `8` or `16`, hold a step and turn `sta` for the part of that step, or let an LFO or velocity choose it. `len` can make a part shorter, not longer. Best with a loop that is cut to whole bars. Another part than before begins some milliseconds late (the card).
 - **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
 - **To its end:** `dec` (AEG page) at the top, the standard. Lower values fade it out.
 - **As recorded:** the standard is the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.
@@ -327,7 +329,7 @@ Up to 12 short pieces of the file at once, taken from around `sta`. They play un
 - The FM page is empty while `lop` is `off` or `on`.
 - The grains are mono with 8 bit, also from a stereo file.
 - After a big jump of `sta` (more than about 0.2 s) they start anew within some milliseconds, without a tail.
-- A kit has either grains or `particle`: with `particle` on a voice, `lop` stops at `on`. While a voice plays grains, the engine menu shows `[particle]grn v2` for the others, and a click does nothing.
+- A kit has either grains or `particle`: with `particle` on a voice, `lop` has no `grn`. While a voice plays grains, the engine menu shows `[particle]grn v2` for the others, and a click does nothing.
 - Older versions play such a kit with `lop` = `on`.
 
 ## Wavetables (engine `wavetable`)

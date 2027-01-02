@@ -113,14 +113,16 @@ const char midiInputNames[][4] =
 //engine stream: enum SampleLoop
 const char sampleLoopNames[][4] =
 {
-	{3},		//number of entries
+	{5},		//number of entries
 	{"off"},
 	{"on"},
 	{"grn"},
+	{"8"},
+	{"16"},
 };
-const char sampleLoopLongNames[][7] =
+const char sampleLoopLongNames[][10] =
 {
-	{"Off"}, {"On"}, {"Grains"},
+	{"Off"}, {"On"}, {"Grains"}, {"8 parts"}, {"16 parts"},
 };
 //engine stream: what a step does while the sample plays (enum SampleTrigger)
 const char sampleTriggerNames[][4] =

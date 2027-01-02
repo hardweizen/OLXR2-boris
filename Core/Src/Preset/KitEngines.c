@@ -721,6 +721,11 @@ uint8_t kitEngines_grainVoice(void)
 	}
 	return 0;
 }
+uint8_t kitEngines_numSlices(void)
+{
+	const uint8_t* const voice = memchr(kitEngines, ENGINE_STREAM, NUM_VOICE_SLOTS);
+	return voice ? sampleSource_numSlices(activeParameters[slot_rolePar[voice - kitEngines][SAMPLE_ROLE_LOOP]]) : 0;
+}
 uint8_t kitEngines_particleVoice(void)
 {
 	const uint8_t* const first = memchr(kitEngines, ENGINE_PARTICLE, NUM_VOICE_SLOTS);

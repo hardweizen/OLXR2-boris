@@ -17,7 +17,7 @@
 #include "Soundengine/SampleStream.h"
 #include "Soundengine/DSPAudio/SampleGrains.h"
 
-enum SampleLoop { SAMPLE_LOOP_OFF, SAMPLE_LOOP_ON, SAMPLE_LOOP_GRAINS, NUM_SAMPLE_LOOPS };
+enum SampleLoop { SAMPLE_LOOP_OFF, SAMPLE_LOOP_ON, SAMPLE_LOOP_GRAINS, SAMPLE_LOOP_SLICES8, SAMPLE_LOOP_SLICES16, NUM_SAMPLE_LOOPS };
 enum SampleTrigger { SAMPLE_TRIGGER_NEW, SAMPLE_TRIGGER_RUN, NUM_SAMPLE_TRIGGERS };
 
 //role parameters (slot_rolePar): part of the kit format
@@ -75,6 +75,10 @@ void sampleSource_init(SampleSource* s);
 void sampleSource_takeOver(const uint8_t slot);
 /** a setting (SAMPLE_ROLE_...): as it is stored in the kit, and 0..1 */
 void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t value, const float flt);
+/** "lop" on 8 or 16: how many equal parts the file has, else 0. "sta" chooses one of them, and a hit plays it once */
+uint8_t sampleSource_numSlices(const uint8_t loop);
+/** which one a start (0..1) is, from 0 on */
+uint8_t sampleSource_slice(const float start, const uint8_t numSlices);
 /** the frame of a start (0..1) in the loaded file */
 uint32_t sampleSource_startFrame(const float start);
 /** the first and the last frame + 1 of the part: it moves towards the beginning if its length doesn't fit */
