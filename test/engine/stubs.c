@@ -145,6 +145,7 @@ uint8_t sampleMemory_numLoaded(void) { return 0; }
 uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample) { (void)number; (void)sample; return 0; }
 #endif
 void tempChanges_undo(void) { }
+void tempChanges_remember() { }
 //no step button is held
 volatile uint16_t buttonHandler_originalParameter[2];
 uint8_t buttonHandler_originalValue[2], buttonHandler_resetLock1, buttonHandler_resetLock2;

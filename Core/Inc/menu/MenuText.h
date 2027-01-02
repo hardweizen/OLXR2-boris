@@ -110,6 +110,23 @@ const char midiInputNames[][4] =
 	{"off"},
 	{"usb"},
 };
+//engine stream: enum SampleLoop
+const char sampleLoopNames[][4] =
+{
+	{8},		//number of entries
+	{"off"},
+	{"on"},
+	{"8"},
+	{"16"},
+	{"32"},
+	{"t8"},
+	{"t16"},
+	{"t32"},
+};
+const char sampleLoopLongNames[][10] =
+{
+	{"Off"}, {"On"}, {"8 parts"}, {"16 parts"}, {"32 parts"}, {"8 hits"}, {"16 hits"}, {"32 hits"},
+};
 //engine stream: what a step does while the sample plays (enum SampleTrigger)
 const char sampleTriggerNames[][4] =
 {
@@ -197,13 +214,28 @@ const char usb12LongNames[][9] =
 {
 	{"Stereo 1"}, {"Stereo 2"}, {"Off"},
 };
+//config menu: level of the outputs in dB
+const char outputLevelNames[][4] =
+{
+	{5},		//number of entries
+	{"0"},
+	{"-3"},
+	{"-6"},
+	{"-9"},
+	{"-12"},
+};
+const char outputLevelLongNames[][7] =
+{
+	{"0 dB"}, {"-3 dB"}, {"-6 dB"}, {"-9 dB"}, {"-12 dB"},
+};
 //Modal engine (OpenElixir-02): exciter (enum ModalExciter) and number of partials
 const char modalExciterNames[][4] =
 {
-	{3},		//number of entries
+	{4},		//number of entries
 	{"mlt"},
 	{"nse"},
 	{"bow"},
+	{"rai"},
 };
 const char modalPartialNames[][4] =
 {
@@ -563,7 +595,7 @@ const char transientLongNames[][14] =
 };
 const char modalExciterLongNames[][12] =
 {
-	{"Mallet"}, {"Noise burst"}, {"Bow"},
+	{"Mallet"}, {"Noise burst"}, {"Bow"}, {"Rain"},
 };
 const char outputLongNames[][9] =
 {
@@ -731,6 +763,7 @@ const char shortNames[][4]  =
 	{"pos"},
 	{"hrd"},
 	{"prt"},
+	{"rgo"},
 	{"wtf"},
 	{"usb"},
 	{"rev"},
@@ -798,6 +831,7 @@ const char shortNames[][4]  =
 	{"Loa"},
 	{"swv"},
 	{"wrp"},
+	{"lvl"},
 	{"mov"},
 	{"sid"},
 	{"flu"},
@@ -956,6 +990,7 @@ const char longNames[][16] =
 	{"Position"},
 	{"Hardness"},
 	{"Partials"},
+	{"Ring on"},
 	{"Wavetable Fix"},
 	{"USB Audio"},
 	{"Reverb Send"},
@@ -1033,6 +1068,7 @@ const char longNames[][16] =
 	{"Sub wave"},
 	{"SD card to USB"},
 	{"Menu wrap"},
+	{"Output level"},
 	{"Move"},
 	{"Sideband"},
 	{"Flutter"},

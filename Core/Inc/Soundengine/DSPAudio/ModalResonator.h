@@ -10,7 +10,7 @@
  * the root of the repository.
  *
  * Struck resonator for the "Modal" voice engine: an exciter (mallet, noise
- * burst or a sustained noise "bow") drives up to 24 tuned two-pole resonators
+ * burst, a sustained noise "bow" or random hits, "rain") drives up to 24 tuned two-pole resonators
  * (modes). Their frequency ratios (structure: harmonic -> bar -> membrane ->
  * bell), decay (damping, brightness) and level (strike position, brightness)
  * decide the material. Own design; the idea follows modal synthesis as in
@@ -29,6 +29,7 @@ enum ModalExciter
 	MODAL_EXC_MALLET,	//a short impulse, harder = shorter and brighter
 	MODAL_EXC_NOISE,	//a filtered noise burst, hardness = shorter and brighter
 	MODAL_EXC_SUSTAIN,	//continuous filtered noise while the voice is held ("bow")
+	MODAL_EXC_RAIN,		//random hits while the voice is held
 	MODAL_NUM_EXCITERS
 };
 #define MODAL_NUM_PARTIAL_SETTINGS	4	//partials 8, 12, 16, 24
@@ -71,6 +72,9 @@ typedef struct
 	float position;
 	float hardness;
 	uint8_t exciter;		//enum ModalExciter
+	float ring;				//share of the ringing that a new strike keeps (0: starts from rest). Rain: always all of it
+	float densitySet;		//rain: the setting
+	float density;			//and its hits per sample
 	uint8_t partials;		//8, 12, 16 or 24
 	uint8_t dirty;			//coefficients that have to be recalculated (MODAL_DIRTY_*)
 
@@ -96,11 +100,21 @@ void modal_setBrightness(ModalResonator* m, float v);
 void modal_setDamping(ModalResonator* m, float v);
 void modal_setPosition(ModalResonator* m, float v);
 void modal_setHardness(ModalResonator* m, float v);
+//ring on: 0 = every strike starts from rest, 1 = adds to all of the ringing
+void modal_setRing(ModalResonator* m, float v);
+//rain: 2 .. 600 hits per second
+#define MODAL_RAIN_MIN		2.f
+#define MODAL_RAIN_RANGE	300.f
+void modal_setDensity(ModalResonator* m, float v);
 void modal_setExciter(ModalResonator* m, uint8_t exciter);
 void modal_setPartials(ModalResonator* m, uint8_t partials);
 //strike with velocity [0:1] (the sustained exciter starts and runs until modal_release). Every
-//strike starts from rest (identical hits); a still ringing resonator is faded out meanwhile
+//strike starts from rest (identical hits) unless modal_setRing keeps some of the ringing; a still ringing resonator is faded out meanwhile
 void modal_trigger(ModalResonator* m, float velocity);
+//with ring on, the ringing goes on with its level * level, also the share of it that fades out
+void modal_triggerLevel(ModalResonator* m, float velocity, float level);
+//share of the present ringing that the next strike will keep
+float modal_keep(const ModalResonator* m);
 void modal_release(ModalResonator* m);
 //hold the ringing (no decay) while on; not for the sustained exciter, which keeps exciting anyway
 void modal_setHold(ModalResonator* m, uint8_t hold);

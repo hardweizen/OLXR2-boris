@@ -534,6 +534,29 @@ IN_ITCM_RAM static void mixer_saturateMix(int32_t* mix)
 	}
 }
 
+//level of the outputs, moves to a new setting within a block
+static float mixer_outputGain = 1.f;
+static float mixer_outputGainSet = 1.f;
+void mixer_setOutputLevel(uint8_t level)
+{
+	static const float gains[MIXER_NUM_OUTPUT_LEVELS] = { 1.f, 0.70795f, 0.50119f, 0.35481f, 0.25119f };
+	mixer_outputGainSet = gains[level < MIXER_NUM_OUTPUT_LEVELS ? level : 0];
+}
+static void __attribute__((noinline)) mixer_applyOutputLevel(int16_t* output, int16_t* output2)
+{
+	const float step = (mixer_outputGainSet - mixer_outputGain) * (1.f / OUTPUT_DMA_SIZE);
+	float gain = mixer_outputGain;
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i+=2)
+	{
+		gain += step;
+		output[i]    = (int16_t)(output[i] * gain);
+		output[i+1]  = (int16_t)(output[i+1] * gain);
+		output2[i]   = (int16_t)(output2[i] * gain);
+		output2[i+1] = (int16_t)(output2[i+1] * gain);
+	}
+	mixer_outputGain = mixer_outputGainSet;
+}
+
 IN_ITCM_RAM static void mixer_limitBlock(float* gainState, const int32_t* in, int16_t* out)
 {
 	float gain = *gainState;
@@ -982,6 +1005,8 @@ addVoice:
 	//before the host's own channels 1+2 are added: a DAW that plays its recording must not feed back
 	if(usbStereo) mixer_sendMain(output, output2);
 	mixer_addUsbInput(usbIn, keyBus ? masterComp_gain : NULL, output, output2);
+	if(mixer_outputGain != 1.f || mixer_outputGainSet != 1.f)
+		mixer_applyOutputLevel(output, output2);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

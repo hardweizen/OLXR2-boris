@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.13b
+# Cheat sheet: OLXR2+boris 1.15b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -26,6 +26,7 @@ Click the encoder on any setting to see its full name and unit.
 | choose a file from a list, with folders | click on `smp`, turn, click on a folder or file: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
+| chop a loop | engine `stream`: `lop` = `8`, `16`, `32` (equal) or `t8`, `t16`, `t32` (at the attacks), `sta` is the slice: [samples](#samples-from-the-sd-card-engine-stream) |
 | play your own wavetables | folder `wavetable` on the card, switch the LXR on, then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | reach the SD card from the computer without taking it out | connect USB, SHIFT + CONFIG, press again until `SD card to USB?` appears, click: [SD card on the computer](#sd-card-on-the-computer) |
@@ -60,7 +61,9 @@ FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
 The MIX page has three screens, press MIX again for the next: `vol pan srt drv` · `out len ch note` · `fx rev`.
 
-Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter.
+Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter > output level.
+
+`lvl` in the config menu (SHIFT + CONFIG, 5th screen, next to `wrp`) turns both outputs down by 3, 6, 9 or 12 dB, for example if headphones distort. The recording by USB (`2ch`, `6ch`) stays at full level.
 
 ## Effect, reverb, master compressor and EQ (SHIFT + FX)
 
@@ -272,6 +275,7 @@ also works as a bass with a long decay. New are:
 | Particle | random grains | `res` diffuse room - resonance, `spr` pitch spread, `den` density |
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
+| Modal (in OpenElixir-02 too) | strings, wood, skins, bells | new: `rgo` ring on, `exc` = `rai` rain with `den`, see [Modal](#modal-ring-on-and-rain) |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
 | Stream | WAV and AIFF files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
 | Wavetable | your own wavetables or any WAV or AIFF file as one, on any voice | `pos` `sub` `swv` `wav` `len`, see [wavetables](#wavetables-engine-wavetable) |
@@ -284,6 +288,16 @@ Changing the engine loads its [standard settings](docs/ENGINE_DEFAULTS.md). Thes
 
 Particle, VA, stream and wavetable have no click (CLICK page is empty).
 
+### Modal: ring on and rain
+
+| Setting | Where | What it does |
+|---|---|---|
+| `rgo` | MOD page | how much of the ringing a new hit leaves: 0 = none, every hit starts anew, 127 = all, the hits add up. For long `dmp` (from about 100) and a long `dec` |
+| `exc` = `rai` | FM page | rain: random hits of random strength while the envelope is open; with `dec` 127 it doesn't stop. `hrd` makes the drops softer or sharper |
+| `den` | OSC page | density of the rain, 2 to 600 hits per second; only for `rai` |
+
+All notes share one resonator: with `rgo`, the old ringing moves to the new note. Rain always rings on. `rgo` and `den` can be modulated and automated.
+
 ## Samples from the SD card (engine `stream`)
 
 Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files per folder and 32 folders. One voice per kit: for the other voices the engine menu shows which one has it, e.g. `[stream] on v2`, and a click does nothing.
@@ -292,14 +306,15 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 |---|---|
 | `smp` | number of the file in its folder; click for the list. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
 | `trg` | `new`: every step starts the sample. `run`: steps are ignored while it plays, for samples longer than the pattern |
-| `lop` | `on`: repeats what it plays |
-| `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file |
+| `lop` | `on`: repeats what it plays. `8`, `16`, `32`: cuts the file into that many equal slices, a hit plays one of them once. `t8`, `t16`, `t32`: the same, cut at the strongest attacks |
+| `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file. With slices it is the number of the slice |
 | `len` | how much of it is played: `all` = to the end, or `1` `2` `4` ... `64` steps at the current tempo. Near the end of the file the start moves back so that the length fits |
 | `coa` `fin` | speed and pitch together: 0 = original, up to two octaves up |
 | `qnt` | in the kit's scale |
 
 - **List:** a click on `smp` opens it. `back...` leads out of a folder, `>NAME` is a folder, a click on a file loads it. Until then the old one goes on.
 - **Folders:** turning the knob and steps on `smp` stay in the folder of the loaded file. The kit remembers both. Renaming or moving a folder makes kits lose it, adding others doesn't.
+- **Slices:** hold a step and turn `sta` for the slice of that step, or let an LFO or velocity choose it. `len` can make a slice shorter, not longer. Equal slices are best with a loop that is cut to whole bars. The attacks are searched once after loading, about a second for a short loop. Until then, and in files over 30 s, the slices are equal. Another slice than before begins some milliseconds late (the card).
 - **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
 - **To its end:** `dec` (AEG page) at the top, the standard. Lower values fade it out.
 - **As recorded:** the standard is the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.
@@ -450,7 +465,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `flm shf`, automation |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor, EQ |
-| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `Load waves?`, `SD card to USB?` |
+| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `lvl` (level of the outputs), `Load waves?`, `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
 | SHIFT + PERF | Euclid generator and [`mov`](#rotate-a-track-shift--perf-first-screen), again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |
@@ -484,7 +499,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, `lvl`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

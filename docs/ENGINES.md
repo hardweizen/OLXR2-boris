@@ -33,17 +33,23 @@ decay and levels decide the material, from strings and wooden bars to drum skins
 resonator replaces the oscillator; filter, amp envelope, drive, transient, LFO, velocity, pan and
 output work as with every engine. The pitch comes from coarse, fine and the step note;
 the amp envelope works on top of the ringing as a gate (slot 6: decay A/B as usual).
-The menu pages are Drum 1's without oscillator waveform and PWM.
+The menu pages are Drum 1's without oscillator waveform and PWM, whose parameters are ring on and the density of the rain.
 
 | Role | Name | Setting |
 |---|---|---|
-| 0 | `exc` exciter | `mlt` mallet (a short hit), `nse` noise burst, `bow` sustained noise while the amp envelope is open |
+| 0 | `exc` exciter | `mlt` mallet (a short hit), `nse` noise burst, `bow` sustained noise while the amp envelope is open, `rai` rain: random hits of random strength while it is open |
 | 1 | `dmp` damping | how long it rings (30 ms - 9 s); with `bow`, low values turn the tone into breathy, filtered noise |
 | 2 | `str` structure | material: harmonic (string) → bar → membrane (drum skin) → bell |
 | 3 | `brt` brightness | high modes quieter and shorter when turned down |
 | 4 | `pos` position | where it is struck: edge → middle |
-| 5 | `hrd` hardness | harder = shorter and brighter hit (mallet, noise burst) |
+| 5 | `hrd` hardness | harder = shorter and brighter hit (mallet, noise burst), brighter drops (rain) |
 | 6 | `prt` partials | 8, 12, 16 or 24 modes (more = richer bells and plates, more CPU) |
+| waveform | `rgo` ring on (MOD page) | share of the ringing that a new hit keeps: 0 = every hit starts from rest, 127 = it adds to all of it |
+| pulse width | `den` density (OSC page) | hits per second of the rain, 2 - 600; without function for the other exciters |
+
+Ring on is heard with a long damping (from about 100) and a long decay of the amp envelope. The kept ringing stays as loud as it was,
+whatever the velocity of the new hit, and moves to the new note, as there is one resonator per voice. Rain always rings on, and its hits are different each time.
+`rgo` and `den` have the CC or NRPN of the slot's main waveform and pulse width and can be targets of LFO, velocity and step automation.
 
 ## String and particle
 
@@ -141,7 +147,7 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 | 1 | `smp` sample | number of the file in its folder, 0-127; a click opens the list |
 | 6 | - | the folder, set by the list |
 | 3 | `trg` trigger | `new`: every step starts it. `run`: steps are ignored while it plays |
-| 2 | `lop` loop | `off`, `on`: the part again and again |
+| 2 | `lop` loop | `off`, `on`: the part again and again, `8`, `16`, `32`: the file in equal slices, `t8`, `t16`, `t32`: cut at its attacks, see below |
 | 4 | `sta` start | 0-127 of the file; a click shows the time |
 | 5 | `len` length | `all`: to the end of the file, or 1 to 64 steps (16th notes) at the current tempo |
 
@@ -177,6 +183,14 @@ loop the next part is already loaded, so it follows `sta` up to 0.1 s later.
 **Card.** The buffer holds 92 ms of a mono or 46 ms of a stereo file (44.1 kHz, 16 bit); an octave up, half of it. If the card takes longer, there is a gap and the sample goes on
 where it was. Loading and saving take turns with the stream. The autosave waits until the sample is over. A file in more than 32 pieces can't be played
 (`fragments`): copy it onto the card again.
+
+**Slices.** With `lop` on `8`, `16` or `32` the file is cut into that many slices of the same length, and a hit plays one of them once, then it is silent until the next one. `sta` shows the number of the
+slice. It is stored as 0 to 127 as before, the same number of values for each slice, so steps, LFO, velocity and MIDI can choose it. `len` makes a slice shorter, never longer. The pitch changes how long a
+slice sounds. The cuts are faded in 1 ms and out 3 ms. If a hit starts another slice than the one that was chosen last, the card needs some milliseconds. Older versions play such a kit as `on`.
+
+**Slices at the attacks.** `t8`, `t16` and `t32` put the cuts at the strongest attacks of the file, a few ms before each, so the slices differ in length. The first one always begins where the file begins. Of two
+attacks within 40 ms only the stronger one counts. If there are too few, the longest slices are cut in half until the number is right. The LXR reads the whole file for that once after loading, also while it
+plays: about a second for a loop of some seconds. Until then the slices are equal, and they stay equal in files over 30 s. The result isn't saved, each time the file is loaded it is searched again.
 
 ## Wavetable
 

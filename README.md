@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.13b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.15b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -202,6 +202,9 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 When its engine changes, a voice keeps its output and sends, and the envelope, filter and main settings that you have changed. The rest starts with the
 engine's standard settings, listed in [docs/ENGINE_DEFAULTS.md](docs/ENGINE_DEFAULTS.md).
 
+The modal engine from OpenElixir-02 has two additions: with `rgo` a new hit adds to what is still ringing, and the exciter `rai` is rain, random drops on metal, wood or a
+drum skin with the density `den`. See the [cheat sheet](cheatsheet.md#modal-ring-on-and-rain).
+
 The original drum engine now also works as a bass: a note that starts while the one before still sounds no longer clicks.
 
 The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar kick of the Sine engine.
@@ -218,6 +221,7 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 - **Numbers:** `smp` is the number of the file within its folder, for turning through the folder or for steps. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
   others fill the free ones in alphabetical order. Up to 128 files per folder; the LXR shows the card's short names of 8 characters.
 - **Parts of a file:** `sta` is where a hit starts, `len` how many steps it lasts (`all` = to the end). With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece, in time.
+- **Slices:** `lop` on `8`, `16` or `32` cuts the file into that many equal slices, `t8`, `t16` or `t32` at its strongest attacks. `sta` is the number of the slice, a hit plays it once. Steps, an LFO or velocity can choose it: for chopping drum loops.
 - **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
   changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.
 - **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.
@@ -464,6 +468,10 @@ themselves, still stop at their ends.
 
 If you don't like it: `wrp` (menu wrap) in the config menu, `on` or `off`. Press SHIFT + CONFIG until it appears. `on` is the standard, and the
 setting is saved for the whole LXR, not with the kit.
+
+### Output level
+`lvl` in the config menu, next to `wrp`: 0, -3, -6, -9 or -12 dB for both outputs, behind the limiter. For headphones that distort. What the computer
+records by USB stays at full level. Saved with the settings of the project; opening a project from before 1.15b leaves the level as it is.
 
 ### MIDI under load
 - Nothing gets lost on USB input: the computer waits when the LXR-02 is busy. USB MIDI and its clock also go on while a kit is loaded or saved.

@@ -2,7 +2,7 @@
 
 I hate preparing things in advance, and my goldfish brain can't remember too many button combinations. So this manual is for people like me: enough to get a beat going right away, and the rest to look up when you need it.
 
-It covers the LXR-02 (version 1.13b), the FM-1 (1.13b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
+It covers the LXR-02 (version 1.15b), the FM-1 (1.15b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
 
 You don't need a device to follow along: [open the synth in your browser](https://hardweizen.github.io/olxr2-boris-fm1/synth/) and choose a panel.
 
@@ -223,7 +223,7 @@ What to turn first:
 - **VA:** `shp` goes from triangle over saw to pulse. For acid: a short `fdc`, a lot of `fam` and resonance, a little `gld`. For a reese: `det` around the middle, a long decay, no `fam`.
 - **sine:** `swp` and `swd` are the pitch drop of a kick, `clk` its click, `fld` folds the wave and makes it dirty.
 - **fm:** `ra1` sets the character, `de1` how much of it. Above the middle, `de1` falls off after each hit.
-- **modal:** `str` is the material, `dmp` how long it rings, `exc` what it is hit with.
+- **modal:** `str` is the material, `dmp` how long it rings, `exc` what it is hit with. From version 1.15b on, `rgo` lets new hits add to what is still ringing (long `dmp` and `dec`), and `exc` = `rai` is rain: random drops, `den` how many. With `dec` all the way up it never stops raining.
 - **string:** `dmp` how long it rings, `str` from sitar to stiff metal.
 - **particle:** `den` how many grains, `spr` how far their pitches scatter, `res` from a small room to ringing.
 
@@ -245,6 +245,15 @@ The engine `stream` plays WAV and AIFF files straight from the SD card, as long 
 2. Choose the engine `stream` and click on `smp` for the list of files.
 3. `trg` = `run` lets a sample play on over the end of the pattern, `new` starts it at each step.
 4. `sta` is where it starts, `len` how many steps it lasts. With `lop` = `on` and an LFO on `sta`, it wanders through the file in time.
+
+### Chopping a loop
+
+From version 1.15b on, `lop` can also be `8`, `16` or `32`. The file is cut into that many equal slices, and `sta` is the number of the slice. A step plays its slice once.
+
+1. Take a drum loop that is cut to one or two whole bars, and set `lop` to `16`.
+2. Set a few steps. Hold a step and turn `sta`: this step plays another slice.
+3. If the hits aren't exactly in time, or the loop isn't cut to whole bars, take `t8`, `t16` or `t32`. The cuts are then at the strongest attacks. The LXR looks for them after loading, which takes about a second. Files over 30 seconds keep equal slices.
+4. For surprises, let a random LFO turn `sta`. With `len` you make the slices shorter.
 
 The FM-1 has no SD card, so `stream` stays silent there. In the browser it plays the samples of an SD card that you open with "The whole SD card", as long as all files together are smaller than 12 MB.
 
@@ -418,6 +427,7 @@ SHIFT + CONFIG, again for the next screen. These belong to the device, not to th
 | `wtf` | `on` makes low notes of the classic waveforms brighter |
 | `usb` `u12` `u34` | [USB audio](#usb-audio) and the outputs for what the computer sends (LXR-02) |
 | `wrp` | menus start over after the last setting |
+| `lvl` | level of the outputs, 0 to -12 dB. Turn it down if the headphones distort (from version 1.15b on) |
 | `dis` `led` | brightness of display and buttons (FM-1) |
 
 ## What the FM-1 and the browser do differently

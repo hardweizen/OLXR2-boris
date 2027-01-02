@@ -23,6 +23,7 @@
 #include "Preset/InitKit.h"
 #include "Parameters.h"
 #include "menu/streamBrowser.h"
+#include "Soundengine/DSPAudio/SampleSlices.h"
 #include "frontPanelParser_ui.h"
 #include "menu/menu.h"
 
@@ -121,8 +122,35 @@ uint8_t BSP_SD_WriteBlocks(uint32_t* from, uint32_t to, uint32_t num, uint32_t t
 
 //---------------------------------------------------------------- files
 //what frame i of file f holds, 24 bit
+#define DRUMS 13
+#define DRUM_FRAMES 176560		//2 bars at 120 bpm
+#define DRUM_RATE 44140
+static int32_t drums[DRUM_FRAMES][2];
+static uint32_t drumHits[32]; static int numDrumHits;
+//kicks, snares and hats with swing over a quiet bass. Ghost notes are left out of the list: they aren't among the strongest
+static void makeDrums(void)
+{
+	static const char pattern[] = "k.h.s.h.k.k.s.hhk.h.s.h.kkh.s.sh";		//16ths
+	for(uint32_t i = 0; i < DRUM_FRAMES; i++) drums[i][0] = drums[i][1] = (int32_t)(5e5 * sin(i * 2 * M_PI * 55 / DRUM_RATE));
+	uint32_t noise = 1;
+	for(int k = 0; k < 32; k++)
+	{
+		if(pattern[k] == '.') continue;
+		const uint32_t from = k * (DRUM_FRAMES / 32) + (k & 1) * 700;
+		drumHits[numDrumHits++] = from;
+		for(uint32_t i = 0; from + i < DRUM_FRAMES; i++)
+		{
+			const double t = i / (double)DRUM_RATE;
+			noise = noise * 1664525u + 1013904223u;
+			const double w = (int32_t)noise / 2147483648.;
+			const double y = pattern[k] == 'k' ? 4e6 * exp(-t * 9) * sin(2 * M_PI * (50 * t + 6 * (1 - exp(-t * 40)))) : pattern[k] == 's' ? 2.5e6 * exp(-t * 16) * (0.6 * w + 0.5 * sin(2 * M_PI * 190 * t)) : 9e5 * exp(-t * 45) * w;
+			drums[from + i][0] += (int32_t)y; drums[from + i][1] += (int32_t)(0.8 * y);
+		}
+	}
+}
 int32_t content(int f, uint32_t i, int channel)
 {
+	if(f == DRUMS) return drums[i][channel];
 	uint32_t x = (i * 2 + channel + 1) * 2654435761u + f * 977;
 	x ^= x >> 15; x *= 2246822519u; x ^= x >> 13;
 	return (int32_t)x >> 9;		//-6 dB
@@ -306,8 +334,10 @@ static void checkPart(const char* what, int f, uint32_t frames, int channels, in
 	int i = 0;
 	while(i < n && !out[0][i] && first > 0 && i < 64) i++;	//the block in which the card was in time
 	if(i) i--;	//(the first frame has the gain 0)
+	//(and the next ones may be 0 in the file)
+	for(uint32_t k = 1; i > 0 && k < 20 && !(content(f, passes[0].from + k, 0) >> (24 - 8 * bytes)); k++) i--;
 	for(int p = 0; p < numPasses; p++)
-		for(uint32_t r = 0; r < passes[p].repeats; r++)
+		for(uint32_t r = 0; r < (loop == SAMPLE_LOOP_ON ? passes[p].repeats : 1); r++)
 		{
 			const uint32_t from = passes[p].from, to = passes[p].to;
 			if(to - from < shortest) shortest = to - from;
@@ -317,7 +347,7 @@ static void checkPart(const char* what, int f, uint32_t frames, int channels, in
 				double gain = 1;
 				const uint32_t half = (to - from) / 2, in = half < 44 ? half : 44, fade = half < 132 ? half : 132;
 				if(from > 0 && k < from + in) gain = (k - from) / (double)in;
-				else if((to < frames || (loop && from > 0)) && k >= to - fade) gain = (to - k) / (double)fade;
+				else if((to < frames || (loop == SAMPLE_LOOP_ON && from > 0)) && k >= to - fade) gain = (to - k) / (double)fade;
 				for(int c = 0; c < channels; c++)
 				{
 					const double d = fabs(out[c][i] - gain * (content(f, k, channels == 2 ? c : 0) >> (24 - 8 * bytes)) / (double)(1 << (8 * bytes - 1)));
@@ -333,6 +363,74 @@ static void checkPart(const char* what, int f, uint32_t frames, int channels, in
 }
 static void selectFile(int number) { setPar(slot_rolePar[SLOT][SAMPLE_ROLE_NUMBER], number); }
 
+//"lop" on t8, t16, t32: slices at the attacks
+static void attackTest(void)
+{
+	printf("--- attacks\n");
+	for(int file = 8; file <= 9; file++)
+	{
+		//read while it rests
+		SRC.loop = SAMPLE_LOOP_OFF; selectFile(file);
+		for(int i = 0; i < 1000; i++) advance(200), sampleStream_task();
+		CHECK(SRC.loaded == file && !sampleSlices_isReady(), "file %d: not searched without t8, t16, t32", file);
+		SRC.loop = SAMPLE_LOOP_ATTACKS16;
+		const uint64_t from = nowUs;
+		while(!sampleSlices_isReady() && nowUs < from + 5000000) advance(1450), sampleStream_task();
+		CHECK(sampleSlices_isReady(), "attacks found after %.2f s", (nowUs - from) / 1e6);
+		for(int n = 8; n <= 32; n *= 2)
+		{
+			int hits = 0, order = 1; double worst = 0;
+			uint32_t last = 0;
+			for(int k = 1; k < n; k++)
+			{
+				const uint32_t at = sampleSlices_from(k, n);
+				order &= at > last && sampleSlices_to(last, n) == at && at < DRUM_FRAMES; last = at;
+				for(int h = 1; h < numDrumHits; h++)
+				{
+					const double ms = ((double)drumHits[h] - at) / 44.14;
+					if(ms > -3 && ms < 15) { hits++; if(fabs(ms) > worst) worst = fabs(ms); }
+				}
+			}
+			const int most = numDrumHits - 1 < n - 1 ? numDrumHits - 1 : n - 1;
+			CHECK(order && hits == most && worst < 5 && sampleSlices_to(last, n) == DRUM_FRAMES, "%d slices, %d of them at the %d hits, at most %.1f ms before", n, hits + 1, numDrumHits, worst);
+		}
+		const int ch = file == 8 ? 2 : 1, bytes = file == 8 ? 2 : 3;
+		for(int i = 0; i < 500; i++) advance(200), sampleStream_task();
+		for(int m = SAMPLE_LOOP_ATTACKS8, n = 8; n <= 32; m++, n *= 2)
+			for(int k = 0; k < n; k += n / 8)
+			{
+				char text[40]; snprintf(text, 40, "slice %d of t%d", k + 1, n);
+				checkPart(text, DRUMS, DRUM_FRAMES, ch, bytes, (k * 128 / n) / 127.f, 0, 1, m, 60000, 0, k > 0);
+			}
+		//while it plays, from its first hit on, and with new hits all the time
+		for(int every = 0; every < 2; every++)
+		{
+			selectFile(1);
+			while(SRC.loaded != 1) advance(200), sampleStream_task();
+			selectFile(file); SRC.number = file; SRC.loop = SAMPLE_LOOP_ATTACKS16;
+			sampleStream_resetStats();
+			int blocks = 0; double quiet = 0;
+			while(!sampleSlices_isReady() || sampleStream.numFrames != DRUM_FRAMES)
+			{
+				if(blocks % (every ? 83 : 250) == 0) { SRC.start = (blocks / 83 * 8 % 128) / 127.f; sampleSource_trigger(&SRC, 100); }
+				const int strike = blocks % (every ? 83 : 250) == 0;
+				sampleSource_render(&SRC, strike, 1, blockL, blockR);
+				for(int i = 0; i < 3; i++) advance(483), sampleStream_task();
+				if(++blocks > 5000) break;
+			}
+			CHECK(blocks < 5000 && !sampleStream_stats.gaps && !sampleStream_stats.errors, "found after %.2f s with a hit every %d blocks: %d gaps, buffer down to %d of 16", blocks * 0.00145, every ? 83 : 250, (int)sampleStream_stats.gaps, (int)sampleStream_stats.lowest);
+			sampleSource_rest(&SRC); SRC.start = 0;
+			for(int i = 0; i < 500; i++) advance(200), sampleStream_task();
+			checkPart("slice 1 after it", DRUMS, DRUM_FRAMES, ch, bytes, 0, 0, 1, SAMPLE_LOOP_ATTACKS16, 60000, 0, 0);
+		}
+	}
+	SRC.loop = SAMPLE_LOOP_ATTACKS32; selectFile(11);
+	for(int i = 0; i < 20000; i++) advance(200), sampleStream_task();
+	CHECK(SRC.loaded == 11 && !sampleSlices_isReady() && sampleSource_sliceFrame(SRC.loop, 3) == 31 * 44140 / 32 * 3, "more than 30 s: equal slices");
+	SRC.loop = SAMPLE_LOOP_ATTACKS8; selectFile(4);
+	checkPart("a short file in 8", 4, 700, 2, 2, 0, 0, 1, SAMPLE_LOOP_ATTACKS8, 9000, 0, 0);
+	SRC.loop = SAMPLE_LOOP_OFF;
+}
 //AIFF files in a folder of their own
 static void aiffTest(void)
 {
@@ -420,6 +518,10 @@ int main(void)
 	FILE_("DRUMS/000KICK.WAV", 10, 5000, 1, 2, 44140, 0, 0);
 	FILE_("DRUMS/BREAKS/000AMEN.WAV", 11, 9000, 1, 2, 44140, 0, 0);
 	FILE_("DRUMS/BREAKS/FUNKY.WAV", 12, 9000, 1, 2, 44140, 0, 0);
+	makeDrums();
+	FILE_("008DRUMS.WAV", DRUMS, DRUM_FRAMES, 2, 2, DRUM_RATE, 0, 0);
+	FILE_("009DRUMM.WAV", DRUMS, DRUM_FRAMES, 1, 3, DRUM_RATE, 3, 0);
+	FILE_("011LONG.WAV", 0, 31 * 44140, 1, 2, 44140, 0, 0);
 	w = makeWav(9, 150000, 2, 2, 44140, 0, 0, &size);
 	writeFragmented("/streams/006FRAG.WAV", w, size, 20);
 	writeFragmented("/streams/007MANY.WAV", w, size, 60);
@@ -433,7 +535,7 @@ int main(void)
 	kitEngines_assign(SLOT, ENGINE_STREAM);
 	sampleStream_scan();
 	char a[24], b[24], c[24], d[24];
-	sampleStream_name(0, a); sampleStream_name(8, b); sampleStream_name(9, c); sampleStream_name(11, d);
+	sampleStream_name(0, a); sampleStream_name(13, b); sampleStream_name(14, c); sampleStream_name(15, d);
 	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "ALPHA") && !strcmp(c, "ZULU") && !strcmp(d, "---"), "numbers of the files: %s %s %s %s", a, b, c, d);
 
 	//--- every frame
@@ -460,6 +562,20 @@ int main(void)
 	checkPart("4 steps from the beginning", 1, 300007, 2, 2, 0, 3, 1, 0, 60000, 0, 0);
 	checkPart("4 steps near the end", 1, 300007, 2, 2, 1, 3, 1, 0, 60000, 0, 1);
 	checkPart("64 steps, longer than the file", 1, 300007, 2, 2, 0.3f, 7, 1, 1, 9000, 0, 0);
+	//"lop" on 8, 16 or 32: the slices, once
+	int right = 1;
+	for(int m = 2; m <= 4; m++)
+		for(int n = 2 << m, k = 0; k < n; k++)
+		{
+			char text[40]; snprintf(text, 40, "part %d of %d", k + 1, n);
+			checkPart(text, 1, 300007, 2, 2, (k * 128 / n + k % 4) / 127.f, 0, 1, m, 60000, 0, k > 0);
+			SRC.loop = m; right &= sampleSource_from(&SRC, (k * 128 / n) / 127.f) == 300007u / n * k && sampleSource_from(&SRC, (k * 128 / n + 128 / n - 1) / 127.f) == 300007u / n * k;
+		}
+	CHECK(right, "every part has the same number of values"); SRC.loop = 0;
+	attackTest();
+	selectFile(1);
+	checkPart("part 3 of 8, 1 step", 1, 300007, 2, 2, 32 / 127.f, 1, 1, 2, 60000, 0, 1);
+	checkPart("part 3 of 8, longer than the part", 1, 300007, 2, 2, 32 / 127.f, 7, 1, 2, 60000, 0, 1);
 	checkPart("1 step in a loop", 1, 300007, 2, 2, 0.25f, 1, 1, 1, 9000, 0, 1);
 	checkPart("1 step in a loop, start moves", 1, 300007, 2, 2, 0, 1, 1, 1, 9000, 0.0002f, 0);
 	checkPart("2 steps in a loop, start moves fast", 1, 300007, 2, 2, 0, 2, 1, 1, 9000, 0.01f, 0);
@@ -475,7 +591,8 @@ int main(void)
 	checkPart("20 fragments, start moves", 9, 150000, 2, 2, 0, 1, 1, 1, 9000, 0.0002f, 0);
 	checkSource("20 fragments", 9, 150000, 2, 2, one, 0, 100000, 1);
 	selectFile(1);
-	spikeUs = 25000; spikeEvery = 13;
+	//(not in the first reads after a hit: the head of the file, 14 ms in stereo, doesn't last that long)
+	spikeUs = 25000; spikeEvery = 13; numReads = 0;
 	checkSource("stereo, card pauses 25 ms", 1, 300007, 2, 2, one, 0, 100000, 1);
 	spikeUs = 100000;
 	checkSource("stereo, card pauses 100 ms (goes on without a jump)", 1, 300007, 2, 2, one, 0, 100000, 0) ;

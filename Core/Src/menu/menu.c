@@ -293,6 +293,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MODAL_POSITION, CAT_MODAL, LONG_MODAL_POSITION},/*TEXT_MODAL_POSITION*/
 		{SHORT_MODAL_HARDNESS, CAT_MODAL, LONG_MODAL_HARDNESS},/*TEXT_MODAL_HARDNESS*/
 		{SHORT_MODAL_PARTIALS, CAT_MODAL, LONG_MODAL_PARTIALS},/*TEXT_MODAL_PARTIALS*/
+		{SHORT_MODAL_RING, CAT_MODAL, LONG_MODAL_RING},/*TEXT_MODAL_RING*/
+		{SHORT_DENSITY, CAT_MODAL, LONG_DENSITY},/*TEXT_MODAL_DENSITY*/
 		{SHORT_WAVETABLE_OCTAVES, CAT_GLOBAL, LONG_WAVETABLE_OCTAVES},/*TEXT_WAVETABLE_OCTAVES*/
 		{SHORT_USB_AUDIO, CAT_GLOBAL, LONG_USB_AUDIO},/*TEXT_USB_AUDIO*/
 		{SHORT_FX_TO_RVB, CAT_FX, LONG_FX_TO_RVB},/*TEXT_RVB_SEND*/
@@ -381,6 +383,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
 		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
+		{SHORT_OUTPUT_LEVEL, CAT_GLOBAL, LONG_OUTPUT_LEVEL},/*TEXT_OUTPUT_LEVEL*/
 		{SHORT_MOVE, CAT_TRACK, LONG_MOVE},/*TEXT_TRACK_MOVE*/
 		{SHORT_SIDEBAND, CAT_FX, LONG_SIDEBAND},/*TEXT_FX_SIDEBAND*/
 		{SHORT_FX_FLUTTER, CAT_FX, LONG_FX_FLUTTER},/*TEXT_FX_FLUTTER*/
@@ -749,6 +752,9 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
 		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
 		/*PAR_MENU_WRAP*/	DTYPE_ON_OFF,
+		/*PAR_FM1_DISPLAY*/	DTYPE_1B16,
+		/*PAR_FM1_BUTTONS*/	DTYPE_1B16,
+		/*PAR_OUTPUT_LEVEL*/	DTYPE_MENU | (MENU_OUTPUT_LEVEL<<8),
 };
 //---------------------------------------------------------------
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
@@ -812,6 +818,12 @@ void menu_updateVoicePages()
 					text[i] = TEXT_DECAY_OPEN;
 				else if(text[i] == TEXT_DECAY_CLOSED || text[i] == TEXT_DECAY_OPEN)
 					text[i] = TEXT_DECAY;
+			}
+			//Modal: the oscillator's hidden settings have another function (kitEngines_modalText), in free places
+			if(engine == ENGINE_MODAL && (sub == 0 || sub == 2))
+			{
+				text[3] = sub ? TEXT_MODAL_RING : TEXT_MODAL_DENSITY;
+				par[3] = sub ? slot_oscWavePar[slot] : PAR_PWM_1 + slot;
 			}
 			//an engine without waveform and PWM: the scale switch moves up to the free place, otherwise
 			//the encoder doesn't get past the gap
@@ -890,8 +902,9 @@ uint16_t menu_paramDtype(const uint16_t par)
 	uint8_t engine;
 	const uint8_t role = kitEngines_customRole(par, &engine);
 	if(role < NUM_SLOT_ROLES)
-		return kitEngines_info[engine].roleDtype[role];
-	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS)
+		return engine == ENGINE_STREAM && role == SAMPLE_ROLE_START && kitEngines_numSlices() ? DTYPE_MENU | (MENU_SAMPLE_SLICE<<8) :
+				kitEngines_info[engine].roleDtype[role];
+	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS || kitEngines_modalText(par))
 		return DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
@@ -3734,6 +3747,8 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 		return !(activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? value == DELAY_SYNC : value < DELAY_SPIRAL || value >= NUM_DELAY_TYPES ? 0 : value - DELAY_SPIRAL;
 	if(menuId == MENU_USB_AUDIO)
 		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
+	if(menuId == MENU_SAMPLE_SLICE)
+		return (uint8_t)((value & 127) * kitEngines_numSlices() / 128);
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
 	{
 		if(menu_outputOrder[i] == value)
@@ -3751,6 +3766,8 @@ static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 		return Delay_timeOfNote(place);
 	if(menuId == MENU_USB_AUDIO)
 		return menu_usbAudioOrder[place < sizeof(menu_usbAudioOrder) ? place : sizeof(menu_usbAudioOrder) - 1];
+	if(menuId == MENU_SAMPLE_SLICE && kitEngines_numSlices())
+		return (uint8_t)(place * (128 / kitEngines_numSlices()));
 	if(menuId != MENU_AUDIO_OUT)
 		return place;
 	return menu_outputOrder[place < sizeof(menu_outputOrder) ? place : sizeof(menu_outputOrder) - 1];
@@ -3843,6 +3860,12 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_MIDI_INPUT:
 		return midiInputNames[0][0];
 
+	case MENU_SAMPLE_LOOP:
+		return sampleLoopNames[0][0];
+
+	case MENU_SAMPLE_SLICE:
+		return kitEngines_numSlices();
+
 	case MENU_SAMPLE_TRIGGER:
 		return sampleTriggerNames[0][0];
 
@@ -3861,6 +3884,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
+
+	case MENU_OUTPUT_LEVEL:
+		return outputLevelNames[0][0];
 
 	case MENU_USB_12:
 	case MENU_USB_34:
@@ -4004,6 +4030,14 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(midiInputNames);
 		break;
 
+	case MENU_SAMPLE_LOOP:
+		p = MENU_ITEM(sampleLoopNames);
+		break;
+
+	case MENU_SAMPLE_SLICE:
+		numtostrpu(buf, (uint8_t)(menu_valueToPlace(menuId, curParmVal) + 1), ' ');
+		return;
+
 	case MENU_SAMPLE_TRIGGER:
 		p = MENU_ITEM(sampleTriggerNames);
 		break;
@@ -4026,6 +4060,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 
 	case MENU_USB_AUDIO:
 		p = MENU_ITEM(usbAudioNames);
+		break;
+
+	case MENU_OUTPUT_LEVEL:
+		p = MENU_ITEM(outputLevelNames);
 		break;
 
 	case MENU_USB_12:
@@ -4061,6 +4099,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_FILTER:			return LONG_ITEM(filterTypes, filterLongNames);
 	case MENU_TRANS:			return LONG_ITEM(transientNames, transientLongNames);
 	case MENU_MODAL_EXCITER:	return LONG_ITEM(modalExciterNames, modalExciterLongNames);
+	case MENU_SAMPLE_LOOP:		return LONG_ITEM(sampleLoopNames, sampleLoopLongNames);
 	case MENU_SAMPLE_TRIGGER:	return LONG_ITEM(sampleTriggerNames, sampleTriggerLongNames);
 	case MENU_SAMPLE_LENGTH:		return LONG_ITEM(sampleLengthNames, sampleLengthLongNames);
 	case MENU_WAVETABLE_LENGTH:	return LONG_ITEM(wavetableLengthNames, wavetableLengthLongNames);
@@ -4071,6 +4110,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_RETRIGGER:		return LONG_ITEM(retriggerNames, retriggerLongNames);
 	case MENU_FX:				return fxLongNames[menu_valueToPlace(menuId, curParmVal)];
 	case MENU_USB_AUDIO:		return LONG_ITEM(usbAudioNames, usbAudioLongNames);
+	case MENU_OUTPUT_LEVEL:		return LONG_ITEM(outputLevelNames, outputLevelLongNames);
 	case MENU_USB_12:
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
@@ -5525,6 +5565,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 	case PAR_MIXER_LIMITER:
 		mixer_limiterOn = value != 0;
+		break;
+
+	case PAR_OUTPUT_LEVEL:
+		mixer_setOutputLevel(value);
 		break;
 
 	case PAR_USB_AUDIO:

@@ -281,6 +281,8 @@ void kitEngines_stockLfoTargets(uint8_t* params)
 //---------------------------------------------------
 //Modal: Drum 1's page without the oscillator waveform and PWM (no oscillator is played)
 static const uint8_t kitEngines_modalHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1 };
+//(Modal itself uses them: kitEngines_modalText) every hit starts from rest, 35 hits per second
+static const uint8_t kitEngines_modalInit[][2] = { { PAR_OSC_WAVE_DRUM1, 0 }, { PAR_PWM_1, 64 } };
 //particle, VA, stream and wavetable: also without the transient (Shard_hasTransient)
 static const uint8_t kitEngines_noClickHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1, PAR_TRANS1_WAVE, PAR_TRANS1_VOL, PAR_TRANS1_FREQ };
 //filter open. The string has its own envelope: amp envelope open. The others run until the amp
@@ -334,6 +336,7 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 				DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_MODAL_PARTIALS<<8) },
 		.roleInit = { MODAL_EXC_MALLET, 64, 0, 64, 40, 64, 2 },	//mallet, 16 partials
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_modalInit),
 	},
 	{
 		.name = "string", .shortName = "str", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
@@ -403,8 +406,8 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.name = "stream", .shortName = "stm", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
 		//-, file, loop, trigger, start, length, folder (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
 		.roleText = { TEXT_EMPTY, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_SAMPLE_START, TEXT_SAMPLE_LENGTH, TEXT_EMPTY },
-		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_ON_OFF, DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LENGTH<<8), DTYPE_0B127 },
-		.roleInit = { 0, 1, 0, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LOOP<<8), DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LENGTH<<8), DTYPE_0B127 },
+		.roleInit = { 0, 1, SAMPLE_LOOP_OFF, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
 		.numHidden = sizeof(kitEngines_noClickHidden), .hidden = kitEngines_noClickHidden,
 		.lfoTarget = PAR_FMAMNT1,	//start
 		ENGINE_INIT(kitEngines_streamInit),
@@ -439,6 +442,16 @@ static uint8_t kitEngines_isRolePar(const uint8_t slot, const uint16_t par)
 	return 0;
 }
 //---------------------------------------------------
+uint8_t kitEngines_modalText(const uint16_t par)
+{
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		if(kitEngines[slot] == ENGINE_MODAL && (par == slot_oscWavePar[slot] || par == PAR_PWM_1 + slot))
+			return par == PAR_PWM_1 + slot ? TEXT_MODAL_DENSITY : TEXT_MODAL_RING;
+	}
+	return 0;
+}
+//---------------------------------------------------
 uint8_t kitEngines_rolePar2Slot(const uint16_t par)
 {
 	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
@@ -463,7 +476,6 @@ static void kitEngines_sendPar(const uint8_t par)
 //the same function in all slots). Slot 6 additionally has decay B.
 static void kitEngines_slotParams(const uint8_t slot, uint8_t* list)
 {
-	static const uint8_t oscWave[NUM_VOICE_SLOTS] = { PAR_OSC_WAVE_DRUM1, PAR_OSC_WAVE_DRUM2, PAR_OSC_WAVE_DRUM3, PAR_OSC_WAVE_SNARE, PAR_WAVE1_CYM, PAR_WAVE1_HH };
 	static const uint8_t pan[NUM_VOICE_SLOTS] = { PAR_PAN1, PAR_PAN2, PAR_PAN3, PAR_PAN4, PAR_PAN5, PAR_PAN6 };
 	//parameter groups with one parameter per slot in slot order
 	static const uint8_t perSlot[NUM_PER_SLOT_GROUPS] =
@@ -474,7 +486,7 @@ static void kitEngines_slotParams(const uint8_t slot, uint8_t* list)
 		PAR_FREQ_LFO1, PAR_AMOUNT_LFO1, PAR_WAVE_LFO1, PAR_RETRIGGER_LFO1, PAR_SYNC_LFO1, PAR_OFFSET_LFO1,
 	};
 	uint8_t n = 0;
-	list[n++] = oscWave[slot];
+	list[n++] = slot_oscWavePar[slot];
 	list[n++] = PAR_COARSE1 + 2*slot;
 	list[n++] = PAR_FINE1 + 2*slot;
 	list[n++] = PAR_VELOA1 + 2*slot;
@@ -544,7 +556,7 @@ __attribute__((noinline, optimize("Os"))) uint16_t kitEngines_paramOfAllVoices(c
 	#define FIRST_ROLE	(NUM_SLOT_PARAMS - NUM_SLOT_ROLES)
 	#define DECAY_PLACE	4
 	static const uint16_t sends[] = { PAR_QUANT1, PAR_SEND_FX1, PAR_SEND_RVB1 };
-	uint8_t own = NUM_VOICE_SLOTS, place = 0;
+	uint8_t own = NUM_VOICE_SLOTS, place = 0, sameEngine = 0;
 	uint16_t key = 0;
 	for(uint8_t i=0;i<sizeof(sends)/sizeof(sends[0]);i++)
 	{
@@ -575,7 +587,8 @@ __attribute__((noinline, optimize("Os"))) uint16_t kitEngines_paramOfAllVoices(c
 		if(own == NUM_VOICE_SLOTS)
 			return 0;
 		key = params[0][place];
-		if(place >= FIRST_ROLE)		//means something else with each engine
+		sameEngine = place >= FIRST_ROLE || kitEngines_modalText(wanted);
+		if(sameEngine)		//means something else with each engine
 			key |= (uint16_t)((kitEngines[own] + 1) << 8);
 	}
 	if(kitEngines[own] == ENGINE_MIDI)
@@ -590,7 +603,7 @@ __attribute__((noinline, optimize("Os"))) uint16_t kitEngines_paramOfAllVoices(c
 			continue;
 		if(key >= PAR_QUANT1 && key == par - own)
 			list[slot] = (uint16_t)(key + slot);
-		else if(place >= FIRST_ROLE ? engine == kitEngines[own]
+		else if(sameEngine ? engine == kitEngines[own]
 				: info->stockSlot != ENGINE_NO_STOCK_SLOT || !kitEngines_inHidden(info, params[info->templateSlot][place]))
 			list[slot] = params[slot][place];
 	}
@@ -638,7 +651,7 @@ static uint8_t kitEngines_inHidden(const KitEngineInfo* info, const uint16_t par
 //---------------------------------------------------
 uint8_t kitEngines_isHiddenParam(const uint16_t par)
 {
-	if(!kitEngines_anyCustom())
+	if(!kitEngines_anyCustom() || kitEngines_modalText(par))
 		return 0;
 	const uint8_t slot = kitEngines_slotOfParam(par);
 	if(slot >= NUM_VOICE_SLOTS || kitEngines[slot] >= NUM_ENGINES)
@@ -654,6 +667,12 @@ uint8_t kitEngines_midiSetting(const uint16_t par)
 	uint8_t slot = 0;
 	const uint8_t setting = midiVoice_setting(par, &slot);
 	return setting < NUM_MIDI_SETTINGS && kitEngines[slot] == ENGINE_MIDI ? setting : MIDI_SETTING_NONE;
+}
+//---------------------------------------------------
+uint8_t kitEngines_numSlices(void)
+{
+	const uint8_t* const voice = memchr(kitEngines, ENGINE_STREAM, NUM_VOICE_SLOTS);
+	return voice ? sampleSource_numSlices(activeParameters[slot_rolePar[voice - kitEngines][SAMPLE_ROLE_LOOP]]) : 0;
 }
 //---------------------------------------------------
 uint8_t kitEngines_midiText(const uint8_t setting)
@@ -714,20 +733,27 @@ static void kitEngines_setTarget(const uint8_t par, const uint8_t status, const 
 	kitEngines_sendTarget(status, voice, target);
 }
 //---------------------------------------------------
+//engine specific, or one of the two that Modal uses for something else
+static uint8_t kitEngines_changesMeaning(const uint8_t slot, const uint8_t withModal, const uint16_t par)
+{
+	return kitEngines_isRolePar(slot, par) || (withModal && (par == slot_oscWavePar[slot] || par == PAR_PWM_1 + slot));
+}
+//---------------------------------------------------
 //after the engine of a slot changed: modulation of its engine specific
 //parameters by the other voices and step automation of them would now change
 //a different setting, turn it off
-static void kitEngines_turnOffRoleModulation(const uint8_t slot)
+static void kitEngines_turnOffRoleModulation(const uint8_t slot, const uint8_t oldEngine)
 {
+	const uint8_t withModal = oldEngine == ENGINE_MODAL || kitEngines[slot] == ENGINE_MODAL;
 	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
 	{
 		if(i == slot)
 			continue;
-		if(kitEngines_isRolePar(slot, modTargets[activeParameters[PAR_TARGET_LFO1+i]].param))
+		if(kitEngines_changesMeaning(slot, withModal, modTargets[activeParameters[PAR_TARGET_LFO1+i]].param))
 		{
 			kitEngines_setTarget(PAR_TARGET_LFO1+i, CC_LFO_TARGET, i, 0);
 		}
-		if(kitEngines_isRolePar(slot, modTargets[activeParameters[PAR_VEL_DEST_1+i]].param))
+		if(kitEngines_changesMeaning(slot, withModal, modTargets[activeParameters[PAR_VEL_DEST_1+i]].param))
 		{
 			kitEngines_setTarget(PAR_VEL_DEST_1+i, CC_VELO_TARGET, i, 0);
 		}
@@ -736,7 +762,7 @@ static void kitEngines_turnOffRoleModulation(const uint8_t slot)
 	//all steps at once hold up the audio: the parameters are looked up in a table, by their stored number
 	uint8_t isRole[256];
 	for(uint16_t i=0;i<256;i++)
-		isRole[i] = kitEngines_isRolePar(slot, seq_automationTarget((uint8_t)i));
+		isRole[i] = kitEngines_changesMeaning(slot, withModal, seq_automationTarget((uint8_t)i));
 	Step* st = &seq_patternSet.seq_subStepPattern[0][0][0];
 	for(uint32_t i=0;i<NUM_PATTERN*NUM_TRACKS*NUM_STEPS;i++,st++)
 	{
@@ -860,7 +886,7 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 			info->lfoTarget ? paramToModTarget[kitEngines_mapParam(info->lfoTarget, info->templateSlot, slot)] : 0);
 	kitEngines_setTarget(PAR_VEL_DEST_1+slot, CC_VELO_TARGET, slot, 0);
 
-	kitEngines_turnOffRoleModulation(slot);
+	kitEngines_turnOffRoleModulation(slot, oldEngine);
 
 	//the voice was re-initialized: send all its parameters
 	kitEngines_sendSlot(slot, list);
@@ -872,7 +898,7 @@ void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_
 		return;
 	tempChanges_undo();
 
-	const uint8_t engineChanged = kitEngines[slot] != engine;
+	const uint8_t oldEngine = kitEngines[slot];
 	kitEngines[slot] = engine;
 	slot_setEngine(slot, engine);
 	menu_updateVoicePages();
@@ -903,9 +929,9 @@ void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_
 	activeParameters[PAR_VOICE_LFO1+slot] = lfoOnPerf ? LFO_VOICE_PERF : slot+1;
 	kitEngines_setTarget(PAR_TARGET_LFO1+slot, CC_LFO_TARGET, slot, (lfoOnItself || lfoOnPerf) ? kit[PAR_TARGET_LFO1+slot] : 0);
 
-	if(engineChanged)
+	if(oldEngine != engine)
 	{
-		kitEngines_turnOffRoleModulation(slot);
+		kitEngines_turnOffRoleModulation(slot, oldEngine);
 	}
 
 	kitEngines_sendSlot(slot, list);
