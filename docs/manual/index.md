@@ -97,8 +97,8 @@ Use the mouse, the computer keyboard or a MIDI device. Turn knobs with the mouse
 | V, P, L | VOICE, PERF, LOAD |
 | . and + | SAVE, COPY |
 | Shift + O, A, M, G, F, L, X | OSC, AEG, MOD, FM, FILTER, LFO, MIX |
-| arrows left and right | through the settings |
-| arrows up and down | change the value |
+| arrows, LXR-02 panel | left and right go through the settings, up and down change the value |
+| arrows, FM-1 panel | up and down go through the settings, left and right change the value |
 | Enter | click the encoder |
 
 The rest is under "Mouse and keyboard" below the synth.
