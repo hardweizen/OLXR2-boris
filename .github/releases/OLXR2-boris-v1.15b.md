@@ -1,4 +1,4 @@
-<!-- title: ring on and rain for the engine modal -->
+<!-- title: ring on and rain for the engine modal, output level -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
@@ -10,6 +10,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 
 - **Ring on for the engine `modal`:** with `rgo` (MOD page), a new hit adds to what is still ringing instead of cutting it. 0 is the sound as before, 127 keeps everything. For bells, strings and rolls with a long `dmp` and `dec`.
 - **Rain:** `exc` = `rai` hits the material at random, with random strength, as long as the envelope is open. `den` (OSC page) sets how dense, from single drops to a hiss, and an LFO can move it.
+- **Output level:** `lvl` in the config menu turns both outputs down by 3, 6, 9 or 12 dB, for example if headphones distort. Recording by USB stays at full level. It is saved with the project's settings.
 - Older kits sound the same. Older versions play rain as `bow`.
 
 Everything else is the same as in 1.14b.

@@ -53,6 +53,10 @@ void  mixer_calcNextSampleBlock(int16_t* output,int16_t* output2);
 /** 1 = 32-bit mix with an output limiter per DAC, 0 = the stock 16-bit saturating mix */
 extern uint8_t mixer_limiterOn;
 
+/** Level of both outputs behind the limiter: 0 = 0 dB, then steps of -3 dB. The recording by USB stays at full level */
+#define MIXER_NUM_OUTPUT_LEVELS	5
+void mixer_setOutputLevel(uint8_t level);
+
 /** Adds a packed stereo sample (as built with __PKHBT(left, right, 16)) to a 32-bit mix buffer. */
 static inline void mixer_addStereo(int32_t* out, int32_t x)
 {

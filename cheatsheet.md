@@ -61,7 +61,9 @@ FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
 The MIX page has three screens, press MIX again for the next: `vol pan srt drv` · `out len ch note` · `fx rev`.
 
-Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter.
+Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter > output level.
+
+`lvl` in the config menu (SHIFT + CONFIG, 5th screen, next to `wrp`) turns both outputs down by 3, 6, 9 or 12 dB, for example if headphones distort. The recording by USB (`2ch`, `6ch`) stays at full level.
 
 ## Effect, reverb, master compressor and EQ (SHIFT + FX)
 
@@ -463,7 +465,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `flm shf`, automation |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor, EQ |
-| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `Load waves?`, `SD card to USB?` |
+| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `lvl` (level of the outputs), `Load waves?`, `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
 | SHIFT + PERF | Euclid generator and [`mov`](#rotate-a-track-shift--perf-first-screen), again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |
@@ -497,7 +499,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, `lvl`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

@@ -88,6 +88,7 @@ extern uint32_t sucessTimer;
 #define MENU_WAVETABLE_NUMBER	43
 #define MENU_SAMPLE_LOOP	44
 #define MENU_SAMPLE_SLICE	45		//"sta" with slices: their number from 1 on, stored as 0-127
+#define MENU_OUTPUT_LEVEL	46
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -411,6 +412,7 @@ enum NamesEnum
 	TEXT_LOAD_WAVES,
 	TEXT_CARD,
 	TEXT_MENU_WRAP,
+	TEXT_OUTPUT_LEVEL,
 	TEXT_TRACK_MOVE,
 	TEXT_FX_SIDEBAND,
 	TEXT_FX_FLUTTER,
@@ -604,6 +606,7 @@ enum shortNamesEnum
 	SHORT_LOAD,
 	SHORT_SUB_WAVE,
 	SHORT_MENU_WRAP,
+	SHORT_OUTPUT_LEVEL,
 	SHORT_MOVE,
 	SHORT_SIDEBAND,
 	SHORT_FX_FLUTTER,
@@ -840,6 +843,7 @@ enum longNamesEnum
 	LONG_SUB_WAVE,
 	LONG_CARD,
 	LONG_MENU_WRAP,
+	LONG_OUTPUT_LEVEL,
 	LONG_MOVE,
 	LONG_SIDEBAND,
 	LONG_FX_FLUTTER,

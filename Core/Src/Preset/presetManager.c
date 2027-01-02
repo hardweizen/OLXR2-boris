@@ -1205,6 +1205,7 @@ static uint8_t preset_readGlobalData()
 	const uint8_t numStockGlobals = PAR_MIXER_LIMITER - PAR_BEGINNING_OF_GLOBALS;
 	//read into a buffer first, so a damaged file doesn't leave half of the settings overwritten
 	uint8_t data[NUM_PARAMS - PAR_BEGINNING_OF_GLOBALS];
+	const uint8_t outputLevel = activeParameters[PAR_OUTPUT_LEVEL];
 	if(f_read((FIL*)&SDFile,data,numGlobals,&bytesRead) != FR_OK || bytesRead < numStockGlobals) return 0;
 	memcpy(&activeParameters[PAR_BEGINNING_OF_GLOBALS],data,bytesRead);
 	//older OpenElixir-02 versions end after the settings they knew
@@ -1232,6 +1233,11 @@ static uint8_t preset_readGlobalData()
 	if(bytesRead <= PAR_MENU_WRAP - PAR_BEGINNING_OF_GLOBALS || activeParameters[PAR_MENU_WRAP] > 1)
 	{
 		activeParameters[PAR_MENU_WRAP] = 1;
+	}
+	//settings without it leave the level as it is: nothing gets suddenly louder
+	if(bytesRead <= PAR_OUTPUT_LEVEL - PAR_BEGINNING_OF_GLOBALS || activeParameters[PAR_OUTPUT_LEVEL] >= MIXER_NUM_OUTPUT_LEVELS)
+	{
+		activeParameters[PAR_OUTPUT_LEVEL] = outputLevel;
 	}
 	return 1;
 

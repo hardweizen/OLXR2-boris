@@ -427,6 +427,7 @@ SHIFT + CONFIG, again for the next screen. These belong to the device, not to th
 | `wtf` | `on` makes low notes of the classic waveforms brighter |
 | `usb` `u12` `u34` | [USB audio](#usb-audio) and the outputs for what the computer sends (LXR-02) |
 | `wrp` | menus start over after the last setting |
+| `lvl` | level of the outputs, 0 to -12 dB. Turn it down if the headphones distort (from version 1.15b on) |
 | `dis` `led` | brightness of display and buttons (FM-1) |
 
 ## What the FM-1 and the browser do differently

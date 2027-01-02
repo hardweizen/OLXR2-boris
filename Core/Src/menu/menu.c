@@ -383,6 +383,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
 		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
+		{SHORT_OUTPUT_LEVEL, CAT_GLOBAL, LONG_OUTPUT_LEVEL},/*TEXT_OUTPUT_LEVEL*/
 		{SHORT_MOVE, CAT_TRACK, LONG_MOVE},/*TEXT_TRACK_MOVE*/
 		{SHORT_SIDEBAND, CAT_FX, LONG_SIDEBAND},/*TEXT_FX_SIDEBAND*/
 		{SHORT_FX_FLUTTER, CAT_FX, LONG_FX_FLUTTER},/*TEXT_FX_FLUTTER*/
@@ -751,6 +752,9 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
 		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
 		/*PAR_MENU_WRAP*/	DTYPE_ON_OFF,
+		/*PAR_FM1_DISPLAY*/	DTYPE_1B16,
+		/*PAR_FM1_BUTTONS*/	DTYPE_1B16,
+		/*PAR_OUTPUT_LEVEL*/	DTYPE_MENU | (MENU_OUTPUT_LEVEL<<8),
 };
 //---------------------------------------------------------------
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
@@ -3881,6 +3885,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
 
+	case MENU_OUTPUT_LEVEL:
+		return outputLevelNames[0][0];
+
 	case MENU_USB_12:
 	case MENU_USB_34:
 		return usb12Names[0][0];
@@ -4055,6 +4062,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(usbAudioNames);
 		break;
 
+	case MENU_OUTPUT_LEVEL:
+		p = MENU_ITEM(outputLevelNames);
+		break;
+
 	case MENU_USB_12:
 	case MENU_USB_34:
 		p = MENU_ITEM(usb12Names);
@@ -4099,6 +4110,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_RETRIGGER:		return LONG_ITEM(retriggerNames, retriggerLongNames);
 	case MENU_FX:				return fxLongNames[menu_valueToPlace(menuId, curParmVal)];
 	case MENU_USB_AUDIO:		return LONG_ITEM(usbAudioNames, usbAudioLongNames);
+	case MENU_OUTPUT_LEVEL:		return LONG_ITEM(outputLevelNames, outputLevelLongNames);
 	case MENU_USB_12:
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
@@ -5553,6 +5565,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 	case PAR_MIXER_LIMITER:
 		mixer_limiterOn = value != 0;
+		break;
+
+	case PAR_OUTPUT_LEVEL:
+		mixer_setOutputLevel(value);
 		break;
 
 	case PAR_USB_AUDIO:

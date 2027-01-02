@@ -214,6 +214,20 @@ const char usb12LongNames[][9] =
 {
 	{"Stereo 1"}, {"Stereo 2"}, {"Off"},
 };
+//config menu: level of the outputs in dB
+const char outputLevelNames[][4] =
+{
+	{5},		//number of entries
+	{"0"},
+	{"-3"},
+	{"-6"},
+	{"-9"},
+	{"-12"},
+};
+const char outputLevelLongNames[][7] =
+{
+	{"0 dB"}, {"-3 dB"}, {"-6 dB"}, {"-9 dB"}, {"-12 dB"},
+};
 //Modal engine (OpenElixir-02): exciter (enum ModalExciter) and number of partials
 const char modalExciterNames[][4] =
 {
@@ -817,6 +831,7 @@ const char shortNames[][4]  =
 	{"Loa"},
 	{"swv"},
 	{"wrp"},
+	{"lvl"},
 	{"mov"},
 	{"sid"},
 	{"flu"},
@@ -1053,6 +1068,7 @@ const char longNames[][16] =
 	{"Sub wave"},
 	{"SD card to USB"},
 	{"Menu wrap"},
+	{"Output level"},
 	{"Move"},
 	{"Sideband"},
 	{"Flutter"},

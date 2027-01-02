@@ -476,6 +476,9 @@ enum ParamEnums
 	PAR_USB_12,							// where USB channels 1+2 play without a track (mixer_usbInput)
 	PAR_USB_34,							// where USB channels 3+4 play
 	PAR_MENU_WRAP,						// bool: the encoder goes on from the last setting of a page to the first one
+	PAR_FM1_DISPLAY,					// the FM-1 version's brightness of display and buttons. Without function here, so that
+	PAR_FM1_BUTTONS,					// both versions have the same file of settings
+	PAR_OUTPUT_LEVEL,					// 0 = 0 dB, 1 = -3 dB ... 4 = -12 dB, behind the limiter (mixer_setOutputLevel)
 
 	NUM_PARAMS	
 };
