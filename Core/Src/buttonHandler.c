@@ -1199,12 +1199,12 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 				break;
 			}
 			menu_switchPage(FX_MODE_PAGE);
-			menu_switchSubPage(fxBus.fxType, 1 );
+			menu_switchSubPage(menu_fxSubPage(), 1 );
 
 
 			//change visible parameters to selected FX type
-			if(menu_getSubPage() != fxBus.fxType)
-				menu_switchSubPage(fxBus.fxType, 1);
+			if(menu_getSubPage() != menu_fxSubPage())
+				menu_switchSubPage(menu_fxSubPage(), 1);
 			break;
 
 		case SEQ_SONG:

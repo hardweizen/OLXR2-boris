@@ -23,6 +23,7 @@
 #include "Soundengine/DSPAudio/FX/Delay.h"
 #include "Soundengine/DSPAudio/FX/Reverb.h"
 #include "Soundengine/DSPAudio/FX/Spiral.h"
+#include "Soundengine/DSPAudio/FX/TapeDelay.h"
 
 #define USE_REVERB 0
 
@@ -34,6 +35,7 @@ enum FxTypeEnum
 	FX_COMPRESSOR,
 	FX_DELAY,
 	FX_SPIRAL,
+	FX_TAPE,		//plays with the delay's pointers and feedback, its menu page is the delay's (menu_fxSubPage)
 #if USE_REVERB
 	FX_REVERB
 #endif
@@ -53,7 +55,7 @@ typedef struct FxStruct
 	Ringmod ringmod;
 	Compressor compressor;
 	Delay delay;
-	Spiral spiral;		//has the time (note) and the type of the delay, without ping-pong
+	Spiral spiral;
 
 
 

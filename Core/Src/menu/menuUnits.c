@@ -98,13 +98,9 @@ static uint8_t units_egTime(char* buf, const float inc, const uint8_t skipFirst)
 	return units_print(buf, lroundf(blocks * UNITS_BLOCK_MS), "ms");
 }
 //------------------------------------------------------------------------------------
-//oscillator pitch: the frequency and the note it gives for the base note C4 (60), the note a
-//step plays unless it has its own; v is the stored coarse value (60 = no offset)
-static uint8_t units_pitch(char* buf, const uint8_t v, const uint8_t fine)
+//"262Hz C4"
+static uint8_t units_hzAndNote(char* buf, const float freq, const uint8_t note)
 {
-	const uint8_t note = v;		//60 + (v - 60)
-	const float fineRatio = 1.f + (units_x(fine) - 0.5f) * (1.05946309f - 1.f);
-	const float freq = 440.f * powf(2.f, (note - 69) / 12.f) * fineRatio;
 	//the edit page's note name without its spaces (" C 4" -> "C4")
 	char name[4];
 	menu_noteNameLong(note, name);
@@ -119,6 +115,15 @@ static uint8_t units_pitch(char* buf, const uint8_t v, const uint8_t fine)
 	//no space before Hz: the top notes need 16 characters as it is
 	snprintf(buf, MENU_UNITS_LEN, "%ldHz %s", lroundf(freq), n);
 	return 1;
+}
+//------------------------------------------------------------------------------------
+//oscillator pitch: the frequency and the note it gives for the base note C4 (60), the note a
+//step plays unless it has its own; v is the stored coarse value (60 = no offset)
+static uint8_t units_pitch(char* buf, const uint8_t v, const uint8_t fine)
+{
+	const uint8_t note = v;		//60 + (v - 60)
+	const float fineRatio = 1.f + (units_x(fine) - 0.5f) * (1.05946309f - 1.f);
+	return units_hzAndNote(buf, 440.f * powf(2.f, (note - 69) / 12.f) * fineRatio, note);
 }
 //------------------------------------------------------------------------------------
 //cutoff of a one-pole low-pass y += c*(x - y); "open" from the Nyquist limit up (c = 1: passes all)
@@ -137,7 +142,6 @@ static uint8_t units_onePole(char* buf, const float c)
 static uint8_t units_delayTime(char* buf, const uint8_t time, const uint8_t range)
 {
 	Delay d;
-	d.delayType = activeParameters[PAR_FX_DELAY_TYPE];
 	d.range = units_x(range);
 	const float samples = calcDelayTime(&d, units_x(time) * d.range);
 	return units_print(buf, lroundf(samples * 1000.f / REAL_FS), "ms");
@@ -147,7 +151,7 @@ static uint8_t units_delayTime(char* buf, const uint8_t time, const uint8_t rang
 static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 {
 	const float x = units_x(v);
-	if(activeParameters[PAR_FX_TYPE] == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC && idx < 2)
+	if(activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC && ((activeParameters[PAR_FX_TYPE] == FX_DELAY && idx < 2) || (activeParameters[PAR_FX_TYPE] == FX_TAPE && idx == 0)))
 		return 0;	//the name of the note
 	switch(activeParameters[PAR_FX_TYPE])
 	{
@@ -185,6 +189,8 @@ static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 		case 2:		return units_printSigned(buf, lroundf(-96.f + x * 96.f), "dB");	//threshold
 		default:	return units_dB(buf, 1.f + x * 2.f);							//makeup gain
 		}
+	case FX_TAPE:
+		return units_print(buf, lroundf(idx == 0 ? Spiral_timeOf(x) * 1000.f / REAL_FS : idx == 3 ? x * 100.f * TAPE_MAX_FEEDBACK : x * 100.f), idx == 0 ? "ms" : "%");
 	case FX_DELAY:
 		switch(idx)
 		{
@@ -203,10 +209,17 @@ static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 		switch(idx)
 		{
 		case 0:		//time
-			return activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC ? 0 : units_print(buf, lroundf(Spiral_timeOf(x) * 1000.f / REAL_FS), "ms");
-		case 1:		//shift, below 10 Hz in 1/100
+			return units_print(buf, lroundf(Spiral_timeOf(x) * 1000.f / REAL_FS), "ms");
+		case 1:		//shift: a note, or below 10 Hz in 1/100
 		{
 			const float hz = Spiral_shiftOf(x);
+			if(v == 0)
+			{
+				snprintf(buf, MENU_UNITS_LEN, "off");
+				return 1;
+			}
+			if(v >= SPIRAL_FIRST_NOTE)
+				return units_hzAndNote(buf, hz, (uint8_t)((v < SPIRAL_MAX_SHIFT ? v : SPIRAL_MAX_SHIFT) - SPIRAL_FIRST_NOTE + 24));
 			if(hz >= 10.f)
 				return units_print(buf, lroundf(hz), "Hz");
 			const unsigned cents = (unsigned)lroundf(hz * 100.f);

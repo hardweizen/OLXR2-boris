@@ -27,6 +27,8 @@
 #define DUB_HP_RISE			1.1f	//pressed again meanwhile
 #define DUB_DRIVE			2.5f	//gain in the loop after a bar: noise after about two (1.5: later, and it ends in a whistle)
 #define DUB_REVERB			0.7f	//send to the reverb after a bar
+#define DUB_FADE_BARS		2.f		//the voices fade out, then there are only the echoes
+#define DUB_FADE_BACK		(1.f / 8.f)	//per block after the release
 #define DUB_CALM_BLOCKS		1380.f	//2 s after the release
 #define DUB_CALM_FEEDBACK	0.5f
 //short: full level for 20 ms, -40 dB at 60 ms
@@ -44,6 +46,8 @@ static float perfFx_sweepPos;
 static float perfFx_feedback;
 static float perfFx_highPass;	//Hz, 0 = off
 static float perfFx_build;		//0..1 over the first bar
+static float perfFx_faded;		//0..1 over the first bars: how far the voices are out
+static float perfFx_voiceGain = 1.f, perfFx_voiceStep;	//of this block
 static float perfFx_calm;		//1 while held, then down to 0
 
 static struct
@@ -113,6 +117,13 @@ void perfFx_tick(void)
 		perfFx_sweepPos += bars / SWEEP_BARS;
 		if(perfFx_sweepPos > 1.f) perfFx_sweepPos = 1.f;
 	}
+
+	perfFx_faded += perfFx_isHeld(PERF_DUB) ? bars / DUB_FADE_BARS : -DUB_FADE_BACK;
+	perfFx_faded = perfFx_faded < 0.f ? 0.f : perfFx_faded > 1.f ? 1.f : perfFx_faded;
+	perfFx_voiceGain += perfFx_voiceStep * OUTPUT_DMA_SIZE;		//(where the last block ended)
+	const float gain = (1.f - perfFx_faded) * (1.f - perfFx_faded);
+	if(perfFx_faded == 0.f && fabsf(perfFx_voiceGain - 1.f) < 0.001f) perfFx_voiceGain = 1.f;
+	perfFx_voiceStep = (gain - perfFx_voiceGain) * (1.f / OUTPUT_DMA_SIZE);
 
 	if(perfFx_isHeld(PERF_DUB))
 	{
@@ -227,4 +238,10 @@ void perfFx_shorten(const uint8_t slot, int16_t* buf, int16_t* right)
 	perfFx_ramp(buf, OUTPUT_DMA_SIZE, before, step);
 	if(right)
 		perfFx_ramp(right, OUTPUT_DMA_SIZE, before, step);
+}
+//----------------------------------------------------------------------
+void perfFx_fadeVoice(int16_t* buf)
+{
+	if(perfFx_voiceGain != 1.f || perfFx_voiceStep != 0.f)
+		perfFx_ramp(buf, OUTPUT_DMA_SIZE, perfFx_voiceGain, perfFx_voiceStep);
 }

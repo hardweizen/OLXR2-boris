@@ -1803,6 +1803,72 @@ static int routeTest(void)
 	}
 	return fail;
 }
+extern uint16_t stub_bpm;
+#ifdef KIT_TAPE_SIZE
+//kits of 1.11 and 1.12 with the spiral delay
+static int kitSpiralTest(void)
+{
+	int fail = 0, bad = 0;
+	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[64], p[END_OF_SOUND_PARAMETERS], fx[NUM_MASTER_FX], out[NUM_MASTER_FX];
+	kitEngines_setStock(engines);
+	memcpy(fx, masterFx_defaults, sizeof(fx));
+	fx[MFX_FX_SPREAD] = 77; fx[MFX_EQ_FREQ] = 90;
+	const uint8_t size = kitEngines_encodeKit(engines, params, fx, block);
+	params[PAR_FX_TYPE] = FX_SPIRAL; params[PAR_FX_DELAY_TYPE] = DELAY_WOBBLE; params[PAR_FX_P1] = 50; params[PAR_FX_P2] = 80; params[PAR_FX_P3] = 30; params[PAR_FX_P4] = 99;
+	memcpy(p, params, sizeof(p)); kitEngines_convertDelay(block, size, p, out);
+	fail |= mfxCheck("spiral kit of this version: unchanged", !memcmp(p, params, sizeof(p)));
+	stub_bpm = 120;
+	double worst = 0;
+	for(int old = 0; old < 2; old++)
+	{
+		const int n = old ? KIT_TAPE_SIZE : KIT_NO_SPREAD_SIZE;	//the tape version has 4 bytes more
+		block[4] = (uint8_t)(n - 5);
+		kitEngines_decodeMasterFx(block, n < size ? n : size, out);
+		fail |= mfxCheck("older kit: no spread, the EQ stays", out[MFX_FX_SPREAD] == 0 && out[MFX_EQ_FREQ] == 90);
+		for(int v = 0; v < 128; v++)
+		{
+			memcpy(p, params, sizeof(p)); p[PAR_FX_P2] = (uint8_t)v;
+			kitEngines_convertDelay(block, n < size ? n : size, p, out);
+			const double was = v ? 0.05 * pow(40000, v / 127.) : 0, is = Spiral_shiftOf(p[PAR_FX_P2] / 127.f);
+			if(v == 0) bad |= p[PAR_FX_P2] != 0;
+			else if(was > 32 && was < 1880) { const double st = fabs(12 * log2(is / was)); if(st > worst) worst = st; }
+			else if(was <= 32) bad |= fabs(log2(is / was)) > 0.18;
+			bad |= p[PAR_FX_P1] != 50 || p[PAR_FX_P3] != 30 || p[PAR_FX_P4] != 99;
+		}
+	}
+	printf("  old shifts: notes at most %.2f semitones away\n", worst);
+	fail |= mfxCheck("  shift at the nearest value", !bad && worst < 0.51);
+	for(int note = 0; note < DELAY_NUM_NOTES; note++)
+	{
+		memcpy(p, params, sizeof(p)); p[PAR_FX_DELAY_TYPE] = DELAY_SYNC; p[PAR_FX_P1] = Delay_timeOfNote(note);
+		kitEngines_convertDelay(block, KIT_NO_SPREAD_SIZE, p, out);
+		bad |= p[PAR_FX_DELAY_TYPE] != DELAY_SPIRAL || fabs(Spiral_timeOf(p[PAR_FX_P1] / 127.f) / Delay_noteSamples(note, 120) - 1) > 0.027;
+	}
+	fail |= mfxCheck("  note lengths become times", !bad);
+	params[PAR_FX_TYPE] = FX_DELAY; params[PAR_FX_DELAY_TYPE] = DELAY_SYNC;
+	memcpy(p, params, sizeof(p)); kitEngines_convertDelay(block, KIT_NO_SPREAD_SIZE, p, out);
+	fail |= mfxCheck("  kits with another effect: unchanged", !memcmp(p, params, sizeof(p)));
+	//ping-pong: a wide delay with the same time. Was: min + (max * 0.48 - min) * time * range, from HI_MAX
+	double off = 0; bad = 0;
+	for(int range = 0; range < 128; range += 9) for(int v = 0; v < 128; v += 5)
+	{
+		params[PAR_FX_DELAY_TYPE] = DELAY_PINGPONG; params[PAR_FX_P1] = (uint8_t)v; params[PAR_FX_P2] = (uint8_t)range;
+		memcpy(p, params, sizeof(p)); out[MFX_FX_SPREAD] = 0; kitEngines_convertDelay(block, KIT_NO_SPREAD_SIZE, p, out);
+		const double r = range / 127., lo = LOW_MIN + (HI_MIN - LOW_MIN) * r, was = lo + (LOW_MAX + (HI_MAX * 0.48 - LOW_MAX) * r - lo) * v / 127.;
+		Delay d; d.range = r; const double is = calcDelayTime(&d, p[PAR_FX_P1] / 127.f);
+		if(fabs(is - was) > off) off = fabs(is - was);
+		bad |= p[PAR_FX_TYPE] != FX_DELAY || p[PAR_FX_DELAY_TYPE] != DELAY_NORMAL || out[MFX_FX_SPREAD] != 127 || p[PAR_FX_P2] != range;
+	}
+	printf("  ping-pong kits: time at most %.1f ms away\n", off / 44.14);
+	fail |= mfxCheck("  ping-pong becomes a wide delay", !bad && off < HI_MAX / 127. * 0.51);
+	params[PAR_FX_DELAY_TYPE] = DELAY_OLD_TAPE; memcpy(p, params, sizeof(p)); kitEngines_convertDelay(block, size, p, out);
+	fail |= mfxCheck("  tape of the test version", p[PAR_FX_TYPE] == FX_TAPE && p[PAR_FX_DELAY_TYPE] == DELAY_NORMAL);
+	params[PAR_FX_TYPE] = FX_TAPE; params[PAR_FX_DELAY_TYPE] = DELAY_SYNC; memcpy(p, params, sizeof(p)); kitEngines_convertDelay(block, size, p, out);
+	fail |= mfxCheck("  synced tape: unchanged", !memcmp(p, params, sizeof(p)));
+	stub_bpm = 0;
+	return fail;
+}
+#endif
 static int kitBlockTest(void)
 {
 	int fail = 0;
@@ -1816,6 +1882,9 @@ static int kitBlockTest(void)
 #endif
 #ifdef EQ_CENTER
 			, 5, 60, 70, 80, 90
+#endif
+#ifdef KIT_TAPE_SIZE
+			, 33
 #endif
 	};
 	kitEngines_setStock(engines);
@@ -2300,7 +2369,7 @@ static int usbTest(void)
 		memset(p, out, sizeof(p));
 		kitEngines_convertUsbOutputs(p);
 		for(int i = 0; i < END_OF_SOUND_PARAMETERS; i++)
-			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : i == PAR_FX_TYPE && out > FX_SPIRAL ? FX_OFF : out);
+			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : i == PAR_FX_TYPE && out > FX_TAPE ? FX_OFF : out);
 	}
 	fail |= mfxCheck("kits with voices or effect on U1, U2, U12: output 1", ok);
 	mixer_usbInput[0] = mixer_usbInput[1] = usbStub_active = 0;
@@ -2325,7 +2394,6 @@ static int sendNrpnTest(void)
 }
 #endif
 #ifdef DELAY_NUM_NOTES
-extern uint16_t stub_bpm;
 extern uint8_t stub_extSync;
 //blocks of silence; returns the largest sample
 static int syncRun(int blocks, int impulse, int32_t* out)
@@ -2419,7 +2487,7 @@ static int syncedDelayTest(void)
 	fail |= mfxCheck("normal delay as before", syncEcho() == normal);
 	sendParam(PAR_FX_DELAY_TYPE, DELAY_PINGPONG); sendParam(PAR_FX_DELAY_TYPE, DELAY_SYNC);
 	stub_bpm = 120; sendParam(PAR_FX_P1, Delay_timeOfNote(5));
-	fail |= mfxCheck("from ping-pong", abs(syncEcho() - (int)(REAL_FS / 4)) <= 1);
+	fail |= mfxCheck("ping-pong of a step is free, then synced", abs(syncEcho() - (int)(REAL_FS / 4)) <= 1);
 	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
 	stub_bpm = 0;
 	return fail;
@@ -2460,8 +2528,8 @@ static int spiralTest(void)
 	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
 	sendParam(PAR_FX_TYPE, FX_SPIRAL);
 	//the shift, one echo
-	sendParam(PAR_FX_P1, 0); sendParam(PAR_FX_P2, 95); sendParam(PAR_FX_P4, 0);
-	const double f = Spiral_shiftOf(95 / 127.f);
+	sendParam(PAR_FX_P1, 0); sendParam(PAR_FX_P2, 54); sendParam(PAR_FX_P4, 0);
+	const double f = Spiral_shiftOf(54 / 127.f);
 	static const uint8_t sides[3] = { 0, 63, 127 };
 	for(int s = 0; s < 3; s++)
 	{
@@ -2486,24 +2554,74 @@ static int spiralTest(void)
 	fail |= mfxCheck("spiral: starts empty", spiralPeak(44140) == 0);
 	sendParam(PAR_FX_P4, 60); spiralRun(300, 15000, 0, 44140); spiralRun(0, 0, 400000, 44140);
 	fail |= mfxCheck("spiral: feedback 60 ends", spiralPeak(44140) < 2);
-	//synced: a hit comes back after the note
-	sendParam(PAR_FX_P4, 0); sendParam(PAR_FX_P2, 0); sendParam(PAR_FX_DELAY_TYPE, DELAY_SYNC);
-	for(int note = 0; note < DELAY_NUM_NOTES; note++)
+	//the scale of the shift: off, slow steps, then notes from C1 on
+	double last = 0;
+	for(int v = 0; v <= 127; v++)
 	{
-		sendParam(PAR_FX_P1, Delay_timeOfNote(note));
-		spiralRun(0, 0, 100000, 64);
-		int got = -1;
-		for(int b = 0; b < 600 && got < 0; b++)
-		{
-			int16_t in[OUTPUT_DMA_SIZE * 2] = { 0 }; int32_t l[OUTPUT_DMA_SIZE * 2] = { 0 }, l2[OUTPUT_DMA_SIZE * 2] = { 0 };
-			if(b == 0) in[0] = 30000;
-			FxBus_process(in, l, l + 1, l2, l2 + 1, NULL, OUTPUT_DMA_SIZE);
-			for(int i = 0; i < OUTPUT_DMA_SIZE && got < 0; i++) if(abs(l2[i * 2]) > 500) got = b * OUTPUT_DMA_SIZE + i;
-		}
-		const int want = (int)Delay_noteSamples(note, 120);
-		if(abs(got - want) > 8) { bad = 1; printf("  note %d: %d, not %d\n", note, got, want); }
+		const double hz = Spiral_shiftOf(v / 127.f);
+		if(v >= 29 && v <= 99 && fabs(hz / (440 * pow(2, (v - 74) / 12.)) - 1) > 1e-5) { bad = 1; printf("  frq %d: %.3f Hz\n", v, hz); }
+		if(v > 99 ? hz != last : v && (hz <= last || (v > 1 && v < 29 && hz > last * 1.27))) { bad = 1; printf("  frq %d: %.3f after %.3f Hz\n", v, hz, last); }
+		if(v <= 99 && Spiral_valueOfShift(hz) != v) { bad = 1; printf("  frq %d: back to %d\n", v, Spiral_valueOfShift(hz)); }
+		if(Spiral_valueOfTime(Spiral_timeOf(v / 127.f)) != v) { bad = 1; printf("  tim %d: back to %d\n", v, Spiral_valueOfTime(Spiral_timeOf(v / 127.f))); }
+		last = hz;
 	}
-	fail |= mfxCheck("spiral: 9 notes", !bad);
+	printf("  spiral: frq 1 %.3f, 28 %.2f, 29 %.2f, 65 %.2f, 99 %.1f Hz\n", Spiral_shiftOf(1 / 127.f), Spiral_shiftOf(28 / 127.f), Spiral_shiftOf(29 / 127.f), Spiral_shiftOf(65 / 127.f), last);
+	fail |= mfxCheck("spiral: frq is off, 0.05 - 30 Hz, notes C1 - A#6", !bad && Spiral_shiftOf(0) == 0 && fabs(Spiral_shiftOf(28 / 127.f) - 30) < 0.01);
+	//the synced mode is the delay's alone
+	sendParam(PAR_FX_P1, 60); sendParam(PAR_FX_DELAY_TYPE, DELAY_SYNC); spiralRun(0, 0, 0, 64);
+	fail |= mfxCheck("spiral: no synced time", fabsf(fxBus.spiral.timeSet - Spiral_timeOf(60 / 127.f)) < 0.01f);
+	//the spread: the right side as loud, the left one as without it
+	static int32_t left[44140];
+	stub_bpm = 120;
+	const struct { const char* name; uint8_t type, delay; } wide[] = { { "spiral", FX_SPIRAL, DELAY_NORMAL }, { "delay", FX_DELAY, DELAY_NORMAL }, { "synced delay", FX_DELAY, DELAY_SYNC } };
+	for(int k = 0; k < 3; k++)
+	{
+		double level[2], mono = 0; int same = 1;
+		for(int on = 0; on < 2; on++)
+		{
+			sendParam(PAR_FX_TYPE, FX_OFF); spiralRun(0, 0, 0, 64);
+			memset(FX_BUFFER, 0, sizeof(__fp16) * (FX_BUFFER_SIZE + 1)); FxBus_init();
+			sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+			sendParam(PAR_FX_DELAY_TYPE, wide[k].delay); sendParam(PAR_FX_TYPE, wide[k].type);
+			sendParam(PAR_FX_P1, k == 1 ? 30 : 60); sendParam(PAR_FX_P2, k ? 127 : 55); sendParam(PAR_FX_P3, 127); sendParam(PAR_FX_P4, 60);
+			masterFx_set(MFX_FX_SPREAD, on ? 127 : 0);
+			double l = 0, r = 0, m = 0;
+			for(int b = 0; b < 1300; b++)
+			{
+				int16_t in[OUTPUT_DMA_SIZE * 2]; int32_t o[OUTPUT_DMA_SIZE * 2] = { 0 }, o2[OUTPUT_DMA_SIZE * 2] = { 0 };
+				for(int i = 0; i < OUTPUT_DMA_SIZE; i++) in[i*2] = in[i*2+1] = (int16_t)(4000 * sin(2 * M_PI * 440 / 44140 * (b * OUTPUT_DMA_SIZE + i)) + 1000 * sin(2 * M_PI * 1234 / 44140 * (b * OUTPUT_DMA_SIZE + i)));
+				FxBus_process(in, o, o + 1, o2, o2 + 1, NULL, OUTPUT_DMA_SIZE);
+				for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+				{
+					const int n = (b - 700) * OUTPUT_DMA_SIZE + i;
+					if(b >= 700 && n < 38000)
+					{
+						if(!on) left[n] = o2[i*2]; else same &= left[n] == o2[i*2];
+						l += (double)o2[i*2] * o2[i*2]; r += (double)o2[i*2+1] * o2[i*2+1]; m += (double)(o2[i*2] - o2[i*2+1]) * (o2[i*2] - o2[i*2+1]);
+					}
+				}
+			}
+			level[on] = 10 * log10(r / l);
+			if(on) mono = 10 * log10(m / l); else same &= m == 0;
+		}
+		printf("  spread, %s: right %.2f dB against left, their difference %.1f dB\n", wide[k].name, level[1], mono);
+		fail |= mfxCheck("  left unchanged, right as loud and different", same && fabs(level[1]) < 1 && mono > -12);
+	}
+	masterFx_set(MFX_FX_SPREAD, 0);
+	//a hit comes back on the right half a delay later
+	sendParam(PAR_FX_P4, 0);
+	masterFx_set(MFX_FX_SPREAD, 127); spiralRun(0, 0, 100000, 64);
+	int at[2] = { -1, -1 };
+	for(int b = 0; b < 900; b++)
+	{
+		int16_t in[OUTPUT_DMA_SIZE * 2] = { 0 }; int32_t l[OUTPUT_DMA_SIZE * 2] = { 0 }, l2[OUTPUT_DMA_SIZE * 2] = { 0 };
+		if(b == 0) in[0] = in[1] = 15000;
+		FxBus_process(in, l, l + 1, l2, l2 + 1, NULL, OUTPUT_DMA_SIZE);
+		for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(at[i & 1] < 0 && abs(l2[i]) > 500) at[i & 1] = b * OUTPUT_DMA_SIZE + i / 2;
+	}
+	printf("  spread 127: left after %d, right after %d samples\n", at[0], at[1]);
+	fail |= mfxCheck("  right half a delay later", at[0] > 0 && abs(at[1] - at[0] * 3 / 2) < 4);
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL); sendParam(PAR_FX_TYPE, FX_SPIRAL); masterFx_set(MFX_FX_SPREAD, 100);
 	//wild knobs and modulation
 	int peak = 0;
 	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
@@ -2520,6 +2638,68 @@ static int spiralTest(void)
 	sendParam(PAR_FX_TYPE, FX_OFF); stub_bpm = 0;
 	return fail;
 }
+#ifdef KIT_TAPE_SIZE
+//the tape delay, with the spiral delay's helpers
+static int tapeTest(void)
+{
+	int fail = 0;
+	mfxDefaults();
+	sendParam(PAR_FX_TYPE, FX_OFF); spiralRun(0, 0, 0, 64);
+	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL); sendParam(PAR_FX_TYPE, FX_TAPE);
+	sendParam(PAR_FX_P1, 90); sendParam(PAR_FX_P2, 0); sendParam(PAR_FX_P3, 0); sendParam(PAR_FX_P4, 0);
+	spiralRun(1000, 6000, 40000, 44140);
+	const double clean = spiralLevel(spiralOut, 44140, 1000), third = spiralLevel(spiralOut, 44140, 3000);
+	sendParam(PAR_FX_P3, 127); spiralRun(1000, 6000, 40000, 44140);
+	const double driven = spiralLevel(spiralOut, 44140, 1000), third2 = spiralLevel(spiralOut, 44140, 3000);
+	printf("  tape, 1 kHz: sat 0 %.1f dB (3 kHz %.1f), sat 127 %.1f dB (3 kHz %.1f)\n", clean, third, driven, third2);
+	fail |= mfxCheck("tape: clean without saturation, overtones with it", clean > -2 && third < clean - 40 && third2 > driven - 20 && driven > clean - 10);
+	//synced: the note length at the tempo
+	sendParam(PAR_FX_P3, 0); stub_bpm = 120; sendParam(PAR_FX_DELAY_TYPE, DELAY_SYNC);
+	int bad = 0;
+	for(int note = 0; note < DELAY_NUM_NOTES; note++)
+	{
+		sendParam(PAR_FX_P1, Delay_timeOfNote(note)); syncRun(4000, 0, NULL);
+		const int want = Delay_noteSamples(note, 120), got = syncEcho();
+		if(abs(got - want) > 3) { bad = 1; printf("  tape, note %d: %d, not %d\n", note, got, want); }
+	}
+	fail |= mfxCheck("tape: synced", !bad);
+	sendParam(PAR_FX_P1, 90); sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL); stub_bpm = 0;
+	//the flutter spreads the tone
+	sendParam(PAR_FX_P3, 0); sendParam(PAR_FX_P2, 127); spiralRun(1000, 6000, 40000, 44140);
+	printf("  tape, flu 127: %.1f dB left at 1 kHz\n", spiralLevel(spiralOut, 44140, 1000));
+	fail |= mfxCheck("tape: flutter", spiralLevel(spiralOut, 44140, 1000) < clean - 3);
+	//the end of the range and the end of the echoes
+	static const uint8_t sats[2] = { 0, 127 };
+	for(int i = 0; i < 2; i++)
+	{
+		sendParam(PAR_FX_P3, sats[i]); sendParam(PAR_FX_P4, 127); spiralRun(300, 15000, 0, 44140 * 2); spiralRun(0, 0, 400000, 44140);
+		printf("  tape, sat %d, feedback 127: peak %d ten seconds after the sound\n", sats[i], spiralPeak(44140));
+		fail |= mfxCheck("tape: feedback 127 holds, limited", spiralPeak(44140) > 1000 && spiralPeak(44140) < 32768);
+		sendParam(PAR_FX_P4, 60); spiralRun(300, 15000, 0, 44140); spiralRun(0, 0, 500000, 44140);
+		fail |= mfxCheck("tape: feedback 60 ends", spiralPeak(44140) < 4);
+	}
+	//wild knobs, modulation and types
+	int peak = 0;
+	for(int i = 0; i < 2000; i++)
+	{
+		const uint8_t isTape = fxBus.fxType == FX_TAPE;
+		FxBus_setParameter((uint8_t)rnd(4), isTape ? (rnd(400) - 100) / 200.f : rnd(128) / 127.f);
+		if(rnd(20) == 0) for(int k = 0; k < 4; k++) FxBus_setParameter((uint8_t)k, rnd(128) / 127.f);
+		if(rnd(20) == 0) { sendParam(PAR_FX_TYPE, rnd(2) ? FX_TAPE : FX_DELAY); sendParam(PAR_FX_DELAY_TYPE, (uint8_t)rnd(3)); }
+		if(rnd(10) == 0) masterFx_set(MFX_FX_SPREAD, (uint8_t)rnd(128));
+		spiralRun(50 + rnd(8000), 15000, 0, 256);
+		const int p = spiralPeak(256); if(p > peak) peak = p;
+	}
+	int finite = 1;
+	for(int i = 0; i <= FX_BUFFER_SIZE; i++) finite &= isfinite((float)FX_BUFFER[i]);
+	printf("  tape, random settings and types: peak %d\n", peak);
+	fail |= mfxCheck("tape: random settings stay in range", peak > 1000 && peak < 100000 && finite);
+	sendParam(PAR_FX_P1, 20); sendParam(PAR_FX_P2, 127); sendParam(PAR_FX_P3, 90); sendParam(PAR_FX_P4, 60);
+	masterFx_set(MFX_FX_SPREAD, 0); sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL); sendParam(PAR_FX_TYPE, FX_OFF);
+	return fail;
+}
+#endif
 #endif
 
 #ifdef EQ_CENTER
@@ -2663,6 +2843,10 @@ static int masterFxTest(void)
 #ifdef DELAY_NUM_NOTES
 	fail |= syncedDelayTest();
 	fail |= spiralTest();
+#ifdef KIT_TAPE_SIZE
+	fail |= kitSpiralTest();
+	fail |= tapeTest();
+#endif
 #endif
 	const uint8_t routings[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_DAC2_R };
 	for(unsigned r = 0; r < sizeof(routings); r++)
@@ -2712,7 +2896,7 @@ static void perfKit(uint8_t type, uint8_t delayType)
 	}
 	sendParam(PAR_FX_TYPE, type);
 	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_STEREO);
-	sendParam(PAR_FX_P1, Delay_timeOfNote(DELAY_NOTE_DEFAULT)); sendParam(PAR_FX_P2, type == FX_DISTORTION ? 0 : 100); sendParam(PAR_FX_P3, type == FX_DISTORTION ? 0 : 110); sendParam(PAR_FX_P4, type == FX_DISTORTION ? 0 : 60);
+	sendParam(PAR_FX_P1, type == FX_SPIRAL ? 114 : Delay_timeOfNote(DELAY_NOTE_DEFAULT)); sendParam(PAR_FX_P2, type == FX_DISTORTION ? 0 : type == FX_SPIRAL ? 60 : 100); sendParam(PAR_FX_P3, type == FX_DISTORTION ? 0 : 110); sendParam(PAR_FX_P4, type == FX_DISTORTION ? 0 : 60);
 	sendParam(PAR_FX_DELAY_TYPE, delayType);
 	renderSound(1500, &peak, &nan);
 }
@@ -2744,10 +2928,10 @@ static float perfJump(const float* x, int fromBlock, int blocks)
 static int perfDubTest(void)
 {
 	static const struct { const char* name; uint8_t type, delay; } kits[] = { { "off", FX_OFF, 0 }, { "drive", FX_DISTORTION, 0 },
-			{ "delay", FX_DELAY, DELAY_NORMAL }, { "ping-pong", FX_DELAY, DELAY_PINGPONG }, { "synced", FX_DELAY, DELAY_SYNC }, { "spiral", FX_SPIRAL, DELAY_SYNC } };
+			{ "delay", FX_DELAY, DELAY_NORMAL }, { "synced", FX_DELAY, DELAY_SYNC }, { "spiral", FX_SPIRAL, DELAY_SPIRAL }, { "tape", FX_TAPE, DELAY_NORMAL }, { "synced tape", FX_TAPE, DELAY_SYNC } };
 	int fail = 0;
 	stub_bpm = 120;
-	for(int k = 0; k < 6; k++)
+	for(int k = 0; k < (int)(sizeof(kits) / sizeof(kits[0])); k++)
 	{
 		char what[80];
 		perfKit(kits[k].type, kits[k].delay);
@@ -2764,6 +2948,8 @@ static int perfDubTest(void)
 		snprintf(what, sizeof(what), "dub over effect %s: echoes, no bass in them from the start", kits[k].name);
 		const int thin = full > before + 6 && perfLevel(perfOut, 0, PERF_BEAT * 2, 120) < perfLevel(perfDry, 0, PERF_BEAT * 2, 120) - 9 && perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 120) < full - 12;
 		const double perfHalf = perfLevel(perfOut, 0, PERF_BEAT * 2, 0), perfKitDry = perfLevel(perfDry, 0, PERF_BEAT * 2, 0);
+		const double dryIn = perfLevel(perfDry, 0, PERF_BEAT, 0), dryEnd = perfLevel(perfDry, PERF_BEAT * 8 + 2, PERF_BEAT * 2, 0);
+		printf("; dry per half bar"); for(int half = 0; half < 5; half++) printf(" %.0f", perfLevel(perfDry, half * PERF_BEAT * 2, PERF_BEAT * 2, 0));
 		//held on for a bar without new hits: the noise stays by itself
 		perfBeat(PERF_BEAT * 4, 0, perfDry, perfOut);
 		const double held = perfLevel(perfOut, PERF_BEAT * 2, PERF_BEAT * 2, 0);
@@ -2771,12 +2957,16 @@ static int perfDubTest(void)
 		perfFx_release(PERF_DUB);
 		perfBeat(PERF_BEAT * 11, 0, perfDry, perfOut);
 		const double after = perfLevel(perfOut, 0, PERF_BEAT / 2, 0), end = perfLevel(perfOut, PERF_BEAT * 9, PERF_BEAT * 2, 0);
-		printf("; held %.0f, released %.0f ... %.0f, largest step %.0f / %.0f\n", held, after, end, jump, perfJump(perfOut, 0, 300));
+		const float echoJump = perfJump(perfOut, 0, 300);
+		perfBeat(PERF_BEAT, 1, perfDry, NULL);
+		const double dryBack = perfLevel(perfDry, 0, PERF_BEAT, 0);
+		printf("; held %.0f, released %.0f ... %.0f, largest step %.0f / %.0f\n", held, after, end, jump, echoJump);
 		fail |= mfxCheck(what, thin);
 		const double first = perfHalf, dryLevel = perfKitDry;
-		fail |= mfxCheck("  they grow into noise louder than the dry sound", full > first + 8 && full > dryLevel && clipped == 0);
+		fail |= mfxCheck("  the voices are gone after two bars, and back after the release", dryIn > dryEnd + 40 && dryBack > dryIn - 1.5);
+		fail |= mfxCheck("  they grow into noise about as loud as the dry sound", full > first + 6 && fabs(full - dryLevel) < 3 && clipped == 0);
 		fail |= mfxCheck("  which stays while held and ends after the release", fabs(held - full) < 4 && after > held - 14 && end < held - 40);
-		fail |= mfxCheck("  no click at the release", perfJump(perfOut, 0, 300) < 1.5f * jump + 20);
+		fail |= mfxCheck("  no click at the release", echoJump < 1.5f * jump + 20);
 		fail |= mfxCheck("  settings of the kit unchanged", fxBus.fxType == kits[k].type && (kits[k].type != FX_DELAY || (fxBus.delay.delayType == kits[k].delay
 				&& fabsf(fxBus.delay.feedback - 60 / 127.f) < 1e-6f)) && perfFx_dubFeedback() == 0 && perfFx_dubHighPass() == 0);
 	}

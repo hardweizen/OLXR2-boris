@@ -152,6 +152,12 @@ void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* en
 	}
 }
 //---------------------------------------------------
+static uint8_t kitEngines_hasSpread(const uint8_t* block, const uint16_t size)
+{
+	return size > KIT_NO_SPREAD_SIZE && memcmp(block, kitEngines_signature, 4) == 0 && block[4] > KIT_NO_SPREAD_SIZE - 5
+			&& block[4] != KIT_TAPE_SIZE - 5;
+}
+//---------------------------------------------------
 void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_t* masterFx)
 {
 	memcpy(masterFx, masterFx_defaults, NUM_MASTER_FX);
@@ -162,6 +168,8 @@ void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_
 	uint8_t num = used < KIT_BLOCK_SIZE ? (uint8_t)(used - KIT_PERF_BLOCK_SIZE) : NUM_MASTER_FX;
 	if(num == NUM_MASTER_FX_TEST14)
 		num = MFX_EQ_LOW;
+	if(num > MFX_FX_SPREAD && !kitEngines_hasSpread(block, size))
+		num = MFX_FX_SPREAD;
 	const uint8_t isV1 = num == NUM_MASTER_FX_V1;
 	for(uint8_t i=0;i<num;i++)
 	{
@@ -218,8 +226,37 @@ void kitEngines_convertUsbOutputs(uint8_t* params)
 	const uint8_t old = params[PAR_FX_ROUTING] - MIXER_ROUTING_FX_BUS;
 	if(old < 3)
 		params[PAR_FX_ROUTING] = output[old];
-	if(params[PAR_FX_TYPE] > FX_SPIRAL)
+	if(params[PAR_FX_TYPE] > FX_TAPE)
 		params[PAR_FX_TYPE] = FX_OFF;
+}
+//---------------------------------------------------
+void kitEngines_convertDelay(const uint8_t* block, const uint16_t size, uint8_t* params, uint8_t* masterFx)
+{
+	uint8_t* const fx = &params[PAR_FX_TYPE];
+	uint8_t* const type = &params[PAR_FX_DELAY_TYPE];
+	if(*fx == FX_DELAY && *type == DELAY_OLD_TAPE)
+		*fx = FX_TAPE;
+	if(*fx == FX_SPIRAL && !kitEngines_hasSpread(block, size))
+	{
+		//was: 0.05 Hz * 40000^x
+		const uint8_t shift = params[PAR_FX_P2];
+		params[PAR_FX_P2] = shift ? Spiral_valueOfShift(0.05f * powf(40000.f, shift / 127.f)) : 0;
+		//the note becomes the time it has at the tempo of now
+		if(*type == DELAY_SYNC)
+			params[PAR_FX_P1] = Spiral_valueOfTime(Delay_noteSamples(Delay_noteOfTime(params[PAR_FX_P1]), seq_getBpm()));
+		*type = DELAY_SPIRAL;
+	}
+	//the ping-pong delay, with half of the buffer for each side: a wide delay with the same time
+	if(*fx == FX_DELAY && *type == DELAY_PINGPONG)
+	{
+		const float range = params[PAR_FX_P2] / 127.f;
+		const float min = LOW_MIN + (HI_MIN - LOW_MIN) * range;
+		const float max = LOW_MAX + (HI_MAX - LOW_MAX) * range, oldMax = LOW_MAX + (HI_MAX*0.48f - LOW_MAX) * range;
+		params[PAR_FX_P1] = (uint8_t)lroundf(params[PAR_FX_P1] * (oldMax - min) / (max - min));
+		masterFx[MFX_FX_SPREAD] = 127;
+	}
+	if(*fx == FX_SPIRAL ? *type < DELAY_SPIRAL || *type >= NUM_DELAY_TYPES : *type != DELAY_SYNC)
+		*type = *fx == FX_SPIRAL ? DELAY_SPIRAL : DELAY_NORMAL;
 }
 //---------------------------------------------------
 void kitEngines_applyMasterFx(void)

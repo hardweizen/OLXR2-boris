@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.12b
+# Cheat sheet: OLXR2+boris 1.13b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -36,8 +36,11 @@ Click the encoder on any setting to see its full name and unit.
 | play only the steps I hold, as a loop | SHIFT + PERF, let go, then hold step buttons: [selected breaks](#selected-breaks-shift--perf-hold-steps) |
 | change sounds for a moment and get the old ones back | hold PERF, press OSC, FILTER ..., turn knobs, let go: [temporary changes](#temporary-changes-hold-perf) |
 | close the filters of all voices, or turn any other setting on all of them | hold PERF, press SHIFT, then FILTER, turn the knob, let go: [control all](#control-all-hold-perf-press-shift) |
-| get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
+| get echoes in time with the beat | SHIFT + FX, effect `del` or `tap`, type `Syn`; note length: `tim` on the next screen |
 | let echoes climb, fall, drift out of tune or turn metallic | SHIFT + FX, effect `spi`; on the next screen `frq` how far, `sid` which way |
+| get a chorus, a phaser, a resonator or a wobble | SHIFT + FX, effect `spi`, `pre` on `Cho` `Pha` `Res` `Wob` |
+| get the worn echoes of a tape machine | SHIFT + FX, effect `tap`; on the next screen `flu` and `sat` |
+| make the echoes wider | SHIFT + FX, 4th knob: `spr` |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
 On the voice pages, PERF, SHIFT + PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
@@ -47,7 +50,7 @@ The settings go round: after the last one comes the first again, also backwards.
 
 | Setting | What it does |
 |---|---|
-| `fx` | send to the effect (delay, spiral delay, drive, ring modulator, compressor), 0 = off |
+| `fx` | send to the effect (delay, tape delay, spiral delay, drive, ring modulator, compressor), 0 = off |
 | `rev` | send straight to the reverb, past the effect, 0 = off |
 
 Both come after volume and pan. The dry sound stays on `out`; with `out` `off` only the sends are heard. The effect has no dry/wet any more: the send is the mix.
@@ -63,14 +66,21 @@ Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ
 
 | Screen | Setting | What it does |
 |---|---|---|
-| Effect 1 | `typ` `out` ... | effect (`off` `drv` `rng` `cmp` `del` `spi`), its output, its type or ratio |
+| Effect 1 | `typ` `out` ... | effect (`off` `drv` `rng` `cmp` `del` `tap` `spi`), its output, its type, ratio or preset, and `spr` for the three delays |
 | Effect 2 | | the four settings of the effect together, e.g. `tim` `rng` `ton` `fbk` of the delay (the ring modulator has only `frq`, on the first screen) |
-| Delay type | `Del` `Pp` `Syn` | normal, ping-pong, synced to the tempo (own or external clock). `del` starts with `Syn` |
+| Delay (`del`) | `typ` | `Fre` free time, `Syn` synced to the tempo (own or external clock). It starts with `Syn` |
+| `del` `tap` `spi` | `spr` | stereo spread: 0 = mono. The right side comes later, by up to half the time; with `spi` both sides turn apart |
 | Synced delay | `tim` | note length, T = triplet, D = dotted: `32` `16T` `16` `8T` `16D` `8` `4T` `8D` `4`; starts with `8D`. No `rng`. Too long for the delay (`8D` below 61 bpm, `4` below 81 bpm): half the length |
-| Spiral delay (`spi`) | `typ` | `Del` free time, `Syn` note lengths as above; it starts with `Syn` |
-| | `frq` | frequency: every echo is this much higher or lower than the one before, 0-2000 Hz. Starts with 6 Hz |
-| | `tim` | time: 1 ms-0.74 s, or the note. Turning it bends the pitch like a tape |
-| | `sid` | sideband: left down, middle both, right up (start) |
+| Tape delay (`tap`) | `typ` | `Fre` free time (start), `Syn` note lengths as above |
+| | `tim` | time: 1 ms-0.74 s, or the note. Turning it bends the pitch |
+| | `flu` | flutter: how unsteady the tape runs |
+| | `sat` | saturation: warmer, more compressed and darker with every echo |
+| | `fbk` | feedback, 0-110 %: above 115 the echoes don't end by themselves |
+| Spiral delay (`spi`) | `pre` | preset: `Spi` spiral, `Cho` chorus, `Pha` phaser, `Res` resonator, `Wob` wobble. Sets the four knobs of the next screen, then turn them as you like |
+| | `frq` | frequency: every echo is this much higher or lower than the one before. 0 = off, 1-28 slow, 0.05-30 Hz, 29-99 exact semitones, C1 to A#6 |
+| | dot, e.g. `.53` | this `frq` is the root (`roo`) or the fifth of the kit's scale |
+| | `tim` | time: 1 ms-0.74 s, no sync. Turning it bends the pitch like a tape |
+| | `sid` | sideband: left down, middle both, right up |
 | | `fbk` | feedback, 0-110 %: above 115 the echoes don't end by themselves |
 | Reverb | `fx` | how much of the effect goes on into the reverb, 0 = none |
 | | `usb` | how much of [USB channels 3+4](#usb-audio) goes into the reverb, 0 = none |
@@ -95,7 +105,7 @@ Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 | 12 | `Loop 32` | repeats a step twice as fast |
 | 13 | `Low-pass` | closes over two bars |
 | 14 | `High-pass` | opens over two bars |
-| 15 | `Dub` | all voices into the delay and the reverb, the echoes grow into noise within about two bars; high-pass in both rising from 200 to 800 Hz over one bar |
+| 15 | `Dub` | all voices into the delay and the reverb, the echoes grow into noise within about two bars, and the voices fade out meanwhile, so that only the echoes are left; high-pass in both rising from 200 to 800 Hz over one bar |
 | 16 | `Short` | all sounds cut to about 60 ms, MIDI notes too |
 
 Let go and everything is as before; the pattern goes on underneath a loop. Effects can be combined; of the loops and of the two
