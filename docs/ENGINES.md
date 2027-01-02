@@ -33,17 +33,23 @@ decay and levels decide the material, from strings and wooden bars to drum skins
 resonator replaces the oscillator; filter, amp envelope, drive, transient, LFO, velocity, pan and
 output work as with every engine. The pitch comes from coarse, fine and the step note;
 the amp envelope works on top of the ringing as a gate (slot 6: decay A/B as usual).
-The menu pages are Drum 1's without oscillator waveform and PWM.
+The menu pages are Drum 1's without oscillator waveform and PWM, whose parameters are ring on and the density of the rain.
 
 | Role | Name | Setting |
 |---|---|---|
-| 0 | `exc` exciter | `mlt` mallet (a short hit), `nse` noise burst, `bow` sustained noise while the amp envelope is open |
+| 0 | `exc` exciter | `mlt` mallet (a short hit), `nse` noise burst, `bow` sustained noise while the amp envelope is open, `rai` rain: random hits of random strength while it is open |
 | 1 | `dmp` damping | how long it rings (30 ms - 9 s); with `bow`, low values turn the tone into breathy, filtered noise |
 | 2 | `str` structure | material: harmonic (string) → bar → membrane (drum skin) → bell |
 | 3 | `brt` brightness | high modes quieter and shorter when turned down |
 | 4 | `pos` position | where it is struck: edge → middle |
-| 5 | `hrd` hardness | harder = shorter and brighter hit (mallet, noise burst) |
+| 5 | `hrd` hardness | harder = shorter and brighter hit (mallet, noise burst), brighter drops (rain) |
 | 6 | `prt` partials | 8, 12, 16 or 24 modes (more = richer bells and plates, more CPU) |
+| waveform | `rgo` ring on (MOD page) | share of the ringing that a new hit keeps: 0 = every hit starts from rest, 127 = it adds to all of it |
+| pulse width | `den` density (OSC page) | hits per second of the rain, 2 - 600; without function for the other exciters |
+
+Ring on is heard with a long damping (from about 100) and a long decay of the amp envelope. The kept ringing stays as loud as it was,
+whatever the velocity of the new hit, and moves to the new note, as there is one resonator per voice. Rain always rings on, and its hits are different each time.
+`rgo` and `den` have the CC or NRPN of the slot's main waveform and pulse width and can be targets of LFO, velocity and step automation.
 
 ## String and particle
 

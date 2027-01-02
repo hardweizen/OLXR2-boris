@@ -1441,6 +1441,136 @@ static int drumOverlapTest(void)
 }
 #endif
 
+#ifdef MODAL_RAIN_MIN
+//Modal: ring on, the rain and their settings in place of the oscillator's waveform and pulse width
+static int modalCheck(const char* what, int ok)
+{
+	printf("modal: %-55s %s\n", what, ok ? "ok" : "FAILED");
+	return !ok;
+}
+//blocks of the voice c, returns its energy; *corner: the sharpest corner of the wave
+static double modalRun(VoiceSlot* c, int16_t* out, int blocks, int* corner)
+{
+	static int16_t last[2];
+	double sum = 0;
+	for(int b = 0; b < blocks; b++, out += OUTPUT_DMA_SIZE)
+	{
+		SVF_recalcFreq(&c->u.c.filter);
+		Modal_calcAsync(&c->u.modal);
+		Modal_calcSyncBlock(&c->u.modal, out, OUTPUT_DMA_SIZE);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			const int a = abs(out[i] - 2 * last[0] + last[1]);
+			if(corner && a > *corner) *corner = a;
+			last[1] = last[0];
+			last[0] = out[i];
+			sum += (double)out[i] * out[i];
+		}
+	}
+	return sum;
+}
+#define MODAL_TEST_BLOCKS	200
+static int modalTest(void)
+{
+	static VoiceSlot c;
+	static int16_t a[MODAL_TEST_BLOCKS * OUTPUT_DMA_SIZE], b[MODAL_TEST_BLOCKS * OUTPUT_DMA_SIZE];
+	int fail = 0;
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		const uint8_t wave = slot_oscWavePar[slot], pwm = PAR_PWM_1 + slot, exc = slot_rolePar[slot][0], damp = slot_rolePar[slot][1];
+		const uint8_t stock = voiceSlots[slot].engine;
+		if(stock != ENGINE_DRUM) switchEngine(slot, ENGINE_DRUM);
+		sendParam(wave, 3);
+		sendParam(pwm, 99);
+		//another voice's LFO on this waveform, and a step that automates it
+		const uint8_t other = (slot + 1) % NUM_VOICE_SLOTS;
+		activeParameters[PAR_TARGET_LFO1 + other] = paramToModTarget[wave];
+		switchEngine(slot, ENGINE_MODAL);
+		fail |= modalCheck("a voice that changes to it starts with its own values", activeParameters[wave] == 0 && activeParameters[pwm] == 64
+				&& voiceSlots[slot].u.modal.res.ring == 0.f && activeParameters[PAR_TARGET_LFO1 + other] == 0);
+		fail |= modalCheck("names of the modulation targets", modTargetNameIdx(paramToModTarget[wave]) == TEXT_MODAL_RING
+				&& modTargetNameIdx(paramToModTarget[pwm]) == TEXT_MODAL_DENSITY);
+		uint16_t all[NUM_TRACKS];
+		for(uint8_t s = 0; s < NUM_TRACKS; s++) all[s] = 0;
+		kitEngines_paramOfAllVoices(wave, all);
+		int onlyModal = all[slot] == wave;
+		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++) onlyModal &= (all[s] != PAR_NONE) == (kitEngines[s] == ENGINE_MODAL);
+		fail |= modalCheck("control all: only the voices with Modal", onlyModal);
+
+		sendParam(PAR_VELOD1 + 2*slot, 127);
+		sendParam(damp, 110);
+		double energy[3];
+		int corner[3] = { 0 };
+		for(int r = 0; r < 3; r++)		//ring on 0, 64, 127: two hits, the second an octave lower
+		{
+			sendParam(wave, (uint8_t)(r == 2 ? 127 : r * 64));
+			c = voiceSlots[slot];
+			c.u.c.volumeMod = 1;
+			Modal_trigger(&c.u.modal, 127, 60);
+			c.u.c.oscVolEg.decay = 0;
+			modalRun(&c, a, MODAL_TEST_BLOCKS, NULL);
+			Modal_trigger(&c.u.modal, 30, 48);
+			energy[r] = modalRun(&c, a, MODAL_TEST_BLOCKS, &corner[r]);
+			if(r == 0)
+			{
+				c = voiceSlots[slot];
+				c.u.c.volumeMod = 1;
+				Modal_trigger(&c.u.modal, 30, 48);
+				c.u.c.oscVolEg.decay = 0;
+				modalRun(&c, b, MODAL_TEST_BLOCKS, NULL);
+				fail |= modalCheck("rgo 0: every hit the same", memcmp(a + 40 * OUTPUT_DMA_SIZE, b + 40 * OUTPUT_DMA_SIZE, sizeof(a) / 2) == 0);
+			}
+		}
+		fail |= modalCheck("rgo adds to the ringing", energy[1] > energy[0] * 1.1 && energy[2] > energy[1] * 1.1);
+		fail |= modalCheck("and a soft hit on it doesn't click", corner[1] < 2 * corner[0] && corner[2] < 2 * corner[0]);
+		for(int i = 0; i < 300; i++)	//very many hits at any pitch: stays in range
+		{
+			Modal_trigger(&c.u.modal, (uint8_t)(1 + rnd(127)), (uint8_t)(20 + rnd(90)));
+			modalRun(&c, a, 3, NULL);
+		}
+		int finite = 1;
+		for(int k = 0; k < MODAL_MAX_MODES; k++) finite &= isfinite(c.u.modal.res.y1[k]) && fabsf(c.u.modal.res.y1[k]) < 1000.f;
+		fail |= modalCheck("300 hits on top of each other stay in range", finite);
+
+		sendParam(exc, MODAL_EXC_RAIN);
+		sendParam(damp, 20);
+		double wet[3];
+		for(int d = 0; d < 3; d++)
+		{
+			sendParam(pwm, (uint8_t)(d == 2 ? 127 : d * 64));
+			c = voiceSlots[slot];
+			Modal_trigger(&c.u.modal, 127, 60);
+			c.u.c.oscVolEg.decay = 0;
+			modalRun(&c, a, MODAL_TEST_BLOCKS, NULL);
+			modalRun(&c, a, MODAL_TEST_BLOCKS, NULL);
+			//share of the time with sound
+			int loud = 0;
+			for(int i = 0; i < MODAL_TEST_BLOCKS * 4; i++)
+			{
+				int peak = 0;
+				for(int k = 0; k < OUTPUT_DMA_SIZE / 4; k++) if(abs(a[i * OUTPUT_DMA_SIZE / 4 + k]) > peak) peak = abs(a[i * OUTPUT_DMA_SIZE / 4 + k]);
+				loud += peak > 300;
+			}
+			wet[d] = loud / (MODAL_TEST_BLOCKS * 4.);
+		}
+		printf("modal: rain, share of the time with sound: %.2f %.2f %.2f\n", wet[0], wet[1], wet[2]);
+		fail |= modalCheck("den makes the rain denser", wet[0] < wet[1] && wet[1] < wet[2]);
+		for(int i = 0; i < 8; i++) modalRun(&c, a, MODAL_TEST_BLOCKS, NULL);
+		c.u.c.oscVolEg.decay = 0.05;
+		for(int i = 0; i < 8; i++) modalRun(&c, a, MODAL_TEST_BLOCKS, NULL);
+		fail |= modalCheck("the rain stops with the envelope and the voice rests", !c.u.modal.res.active && !c.u.modal.res.held);
+		//the LFO's way: a modulated value between the steps of the knob
+		MidiMsg m = { 0 };
+		m.status = MIDI_CC2;
+		m.data1 = pwm - 128;
+		midiParser_ccHandler(m, 0, 1, 0.3f);
+		fail |= modalCheck("den can be modulated", fabsf(voiceSlots[slot].u.modal.res.densitySet - 0.3f) < 0.001f);
+		switchEngine(slot, stock);
+	}
+	return fail;
+}
+#endif
+
 static int engineTest(void)
 {
 	static const char* const names[NUM_ENGINES] = { "drum", "snare", "cymbal", "hihat",
@@ -1466,6 +1596,9 @@ static int engineTest(void)
 	fail |= trxBdKitTest();
 	fail |= engineOutputTest();
 	fail |= engineKeepTest();
+#ifdef MODAL_RAIN_MIN
+	fail |= modalTest();
+#endif
 	fail |= sineFmTest();
 #ifdef HAVE_ENGINE_VA
 	fail |= vaTest();

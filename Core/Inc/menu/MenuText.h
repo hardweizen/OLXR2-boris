@@ -217,10 +217,11 @@ const char usb12LongNames[][9] =
 //Modal engine (OpenElixir-02): exciter (enum ModalExciter) and number of partials
 const char modalExciterNames[][4] =
 {
-	{3},		//number of entries
+	{4},		//number of entries
 	{"mlt"},
 	{"nse"},
 	{"bow"},
+	{"rai"},
 };
 const char modalPartialNames[][4] =
 {
@@ -580,7 +581,7 @@ const char transientLongNames[][14] =
 };
 const char modalExciterLongNames[][12] =
 {
-	{"Mallet"}, {"Noise burst"}, {"Bow"},
+	{"Mallet"}, {"Noise burst"}, {"Bow"}, {"Rain"},
 };
 const char outputLongNames[][9] =
 {
@@ -748,6 +749,7 @@ const char shortNames[][4]  =
 	{"pos"},
 	{"hrd"},
 	{"prt"},
+	{"rgo"},
 	{"wtf"},
 	{"usb"},
 	{"rev"},
@@ -973,6 +975,7 @@ const char longNames[][16] =
 	{"Position"},
 	{"Hardness"},
 	{"Partials"},
+	{"Ring on"},
 	{"Wavetable Fix"},
 	{"USB Audio"},
 	{"Reverb Send"},

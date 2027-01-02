@@ -117,6 +117,8 @@ uint8_t kitEngines_pageSlot(const uint8_t engine);
 //par is a role parameter of a slot whose engine has no stock slot: its role (and *engine),
 //otherwise NUM_SLOT_ROLES
 uint8_t kitEngines_customRole(const uint16_t par, uint8_t* engine);
+//"ring on" and the density of the rain of a slot with Modal (in place of waveform and pulse width): their name (TEXT_*), otherwise 0
+uint8_t kitEngines_modalText(const uint16_t par);
 //par is a parameter of a slot whose engine has no stock slot and has no function there
 uint8_t kitEngines_isHiddenParam(const uint16_t par);
 //what a parameter of a slot with the engine midi does (enum MidiVoiceSetting), otherwise MIDI_SETTING_NONE

@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.14b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.15b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -201,6 +201,9 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 
 When its engine changes, a voice keeps its output and sends, and the envelope, filter and main settings that you have changed. The rest starts with the
 engine's standard settings, listed in [docs/ENGINE_DEFAULTS.md](docs/ENGINE_DEFAULTS.md).
+
+The modal engine from OpenElixir-02 has two additions: with `rgo` a new hit adds to what is still ringing, and the exciter `rai` is rain, random drops on metal, wood or a
+drum skin with the density `den`. See the [cheat sheet](cheatsheet.md#modal-ring-on-and-rain).
 
 The original drum engine now also works as a bass: a note that starts while the one before still sounds no longer clicks.
 

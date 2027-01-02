@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.14b
+# Cheat sheet: OLXR2+boris 1.15b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -273,6 +273,7 @@ also works as a bass with a long decay. New are:
 | Particle | random grains | `res` diffuse room - resonance, `spr` pitch spread, `den` density |
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
+| Modal (in OpenElixir-02 too) | strings, wood, skins, bells | new: `rgo` ring on, `exc` = `rai` rain with `den`, see [Modal](#modal-ring-on-and-rain) |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
 | Stream | WAV and AIFF files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
 | Wavetable | your own wavetables or any WAV or AIFF file as one, on any voice | `pos` `sub` `swv` `wav` `len`, see [wavetables](#wavetables-engine-wavetable) |
@@ -284,6 +285,16 @@ Changing the engine loads its [standard settings](docs/ENGINE_DEFAULTS.md). Thes
 - always `out`, `fx`, `rev`, `len`, `ch` and `nte`
 
 Particle, VA, stream and wavetable have no click (CLICK page is empty).
+
+### Modal: ring on and rain
+
+| Setting | Where | What it does |
+|---|---|---|
+| `rgo` | MOD page | how much of the ringing a new hit leaves: 0 = none, every hit starts anew, 127 = all, the hits add up. For long `dmp` (from about 100) and a long `dec` |
+| `exc` = `rai` | FM page | rain: random hits of random strength while the envelope is open; with `dec` 127 it doesn't stop. `hrd` makes the drops softer or sharper |
+| `den` | OSC page | density of the rain, 2 to 600 hits per second; only for `rai` |
+
+All notes share one resonator: with `rgo`, the old ringing moves to the new note. Rain always rings on. `rgo` and `den` can be modulated and automated.
 
 ## Samples from the SD card (engine `stream`)
 

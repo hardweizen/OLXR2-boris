@@ -2,7 +2,7 @@
 
 I hate preparing things in advance, and my goldfish brain can't remember too many button combinations. So this manual is for people like me: enough to get a beat going right away, and the rest to look up when you need it.
 
-It covers the LXR-02 (version 1.14b), the FM-1 (1.13b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
+It covers the LXR-02 (version 1.15b), the FM-1 (1.15b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
 
 You don't need a device to follow along: [open the synth in your browser](https://hardweizen.github.io/olxr2-boris-fm1/synth/) and choose a panel.
 
@@ -223,7 +223,7 @@ What to turn first:
 - **VA:** `shp` goes from triangle over saw to pulse. For acid: a short `fdc`, a lot of `fam` and resonance, a little `gld`. For a reese: `det` around the middle, a long decay, no `fam`.
 - **sine:** `swp` and `swd` are the pitch drop of a kick, `clk` its click, `fld` folds the wave and makes it dirty.
 - **fm:** `ra1` sets the character, `de1` how much of it. Above the middle, `de1` falls off after each hit.
-- **modal:** `str` is the material, `dmp` how long it rings, `exc` what it is hit with.
+- **modal:** `str` is the material, `dmp` how long it rings, `exc` what it is hit with. From version 1.15b on, `rgo` lets new hits add to what is still ringing (long `dmp` and `dec`), and `exc` = `rai` is rain: random drops, `den` how many. With `dec` all the way up it never stops raining.
 - **string:** `dmp` how long it rings, `str` from sitar to stiff metal.
 - **particle:** `den` how many grains, `spr` how far their pitches scatter, `res` from a small room to ringing.
 

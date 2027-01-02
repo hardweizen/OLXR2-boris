@@ -41,6 +41,7 @@ void Modal_init(ModalVoice* v, uint8_t slot)
 	SVF_init(&v->filter);
 	lfo_init(&v->lfo);
 	modal_init(&v->res);
+	v->strike = 1.f;
 }
 //------------------------------------------------------------------------------------
 void Modal_trigger(ModalVoice* v, const uint8_t vel, const uint8_t note)
@@ -61,23 +62,41 @@ void Modal_trigger(ModalVoice* v, const uint8_t vel, const uint8_t note)
 	v->pending = 1;
 }
 //------------------------------------------------------------------------------------
-//the new strike: envelope, resonator and filter from rest; the previous one goes to the tail
+//the new strike: resonator and filter from rest, apart from what rings on; the previous one goes to the tail
 static void Modal_restart(ModalVoice* v)
 {
-	slopeEg2_trigger(&v->oscVolEg);
-	//the envelope would continue an attack from its current level
-	if(v->oscVolEg.state == EG_A)
-		v->oscVolEg.value = 0;
-	if(v->res.active)
+	float level = 1.f;
+	v->strike = 1.f;
+	if(modal_keep(&v->res) > 0.f)
 	{
-		v->tail = v->filter;
-		v->tailGain = v->lastVolume;
-		v->tailLeft = MODAL_TAIL_BLOCKS;
+		//ring on: all of the ringing stays in this voice, what isn't kept fades out there. It goes on as
+		//loud as it was heard: a louder hit turns it down in the resonator, a softer one strikes less
+		//(turning the ringing up would run into the limiter)
+		const float volume = v->vol * v->egValueOscVol * (v->volumeMod ? v->velo : 1.f);
+		if(volume > 0.0001f)
+			level = v->lastVolume / volume;
+		if(level > 1.f)
+		{
+			v->strike = 1.f / level;
+			level = 1.f;
+		}
+		v->filter.s1 *= level;
+		v->filter.s2 *= level;
+		v->tailLeft = 0;
 	}
-	SVF_reset(&v->filter);
-	//the level follows the velocity like every engine (volumeMod), so the exciter always
-	//strikes fully; the hit starts at its level (a ramp would soften a hard attack)
-	modal_trigger(&v->res, 1.f);
+	else
+	{
+		if(v->res.active)
+		{
+			v->tail = v->filter;
+			v->tailGain = v->lastVolume;
+			v->tailLeft = MODAL_TAIL_BLOCKS;
+		}
+		SVF_reset(&v->filter);
+	}
+	//the level follows the velocity like every engine (volumeMod), so without ring on the exciter
+	//always strikes fully; the hit starts at its level (a ramp would soften a hard attack)
+	modal_triggerLevel(&v->res, v->strike, level);
 	v->freshHit = 1;
 }
 //------------------------------------------------------------------------------------
@@ -96,8 +115,15 @@ void Modal_calcAsync(ModalVoice* v)
 	modal_setFrequency(&v->res, v->osc.freq * v->osc.pitchMod * v->osc.modNodeValue);
 
 	if(start)
-		Modal_restart(v);
+	{
+		slopeEg2_trigger(&v->oscVolEg);
+		//the envelope would continue an attack from its current level
+		if(v->oscVolEg.state == EG_A && modal_keep(&v->res) == 0.f)
+			v->oscVolEg.value = 0;
+	}
 	v->egValueOscVol = slopeEg2_calc(&v->oscVolEg);
+	if(start)
+		Modal_restart(v);
 
 	//during the attack of the amp envelope the strike keeps ringing: a long attack swells it up
 	//(otherwise the ringing decays meanwhile and only its quiet tail fades in)
@@ -125,7 +151,7 @@ void Modal_calcSyncBlock(ModalVoice* v, int16_t* buf, const uint8_t size)
 
 	//the amp envelope advances once per block: ramp the level over the block, steps click
 	//on a ringing resonator (e.g. during a short attack)
-	v->combinedVolume = v->vol * v->egValueOscVol * (v->volumeMod ? v->velo : 1.f);
+	v->combinedVolume = v->vol * v->egValueOscVol * (v->volumeMod ? v->velo : 1.f) / v->strike;
 	float gain = v->freshHit ? v->combinedVolume : v->lastVolume;
 	const float step = (v->combinedVolume - gain) / size;
 	v->freshHit = 0;
@@ -133,7 +159,7 @@ void Modal_calcSyncBlock(ModalVoice* v, int16_t* buf, const uint8_t size)
 	{
 		gain += step;
 		fader[j] = calcOnePole(&v->FaderVolumeFilter, faderVolume);
-		const float tmp = (float)buf[j] + transBuf[j];
+		const float tmp = (float)buf[j] + transBuf[j] * v->strike;
 		buf[j] = __SSAT((int32_t)(gain * tmp * fader[j]), 16);
 	}
 	v->lastVolume = v->combinedVolume;

@@ -408,6 +408,8 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		{
 			const float soft = 1.f - x;
 			const uint8_t exciter = activeParameters[slot_rolePar[slot][0]];
+			if(exciter == MODAL_EXC_RAIN)	//low-pass of the drops
+				return units_print(buf, lroundf(300.f * powf(60.f, x)), "Hz");
 			const uint32_t len = exciter == MODAL_EXC_MALLET ?
 					2 + (uint32_t)(soft * soft * 0.006f * MODAL_SAMPLE_RATE) :
 					(uint32_t)((0.001f + soft * soft * 0.08f) * MODAL_SAMPLE_RATE);
@@ -562,6 +564,15 @@ uint8_t menuUnits_text(const uint16_t par, const uint8_t v, char* buf)
 	}
 
 	const float x = units_x(v);
+	switch(kitEngines_modalText(par))
+	{
+	case TEXT_MODAL_RING:
+		return units_print(buf, lroundf(x * 100.f), "%");
+	case TEXT_MODAL_DENSITY:
+		return units_print(buf, lroundf(MODAL_RAIN_MIN * powf(MODAL_RAIN_RANGE, x)), "/s");
+	default:
+		break;
+	}
 	//the same parameter of slot 1 (slot 6 decay B maps to decay)
 	switch(kitEngines_mapParam(par, slot, 0))
 	{

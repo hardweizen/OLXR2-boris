@@ -27,6 +27,7 @@ typedef struct
 	// engine specific
 	ModalResonator res;
 	float lastVolume;		//level at the end of the last block (the level ramps from there)
+	float strike;			//level of the strike in the resonator; less than 1 for a soft hit on a louder ringing
 	uint8_t freshHit;		//new strike: starts at its level, no ramp
 	volatile uint8_t pending;	//triggered, the strike starts in the next block (Modal_calcAsync)
 	//tail: the ringing of the previous strike fades out through its own copy of the filter,

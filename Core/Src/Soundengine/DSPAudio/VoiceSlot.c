@@ -285,6 +285,25 @@ static void slot_setModalRole(ModalVoice* v, const uint8_t role, const uint8_t i
 	}
 }
 //---------------------------------------------------
+const uint8_t slot_oscWavePar[NUM_VOICE_SLOTS] = { PAR_OSC_WAVE_DRUM1, PAR_OSC_WAVE_DRUM2, PAR_OSC_WAVE_DRUM3, PAR_OSC_WAVE_SNARE, PAR_WAVE1_CYM, PAR_WAVE1_HH };
+//Modal plays no oscillator: its waveform and pulse width are "ring on" and the density of the rain
+static uint8_t slot_setModalExtra(const uint16_t par, const float flt)
+{
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		if(voiceSlots[slot].engine != ENGINE_MODAL)
+			continue;
+		if(par == slot_oscWavePar[slot])
+			modal_setRing(&voiceSlots[slot].u.modal.res, flt);
+		else if(par == PAR_PWM_1 + slot)
+			modal_setDensity(&voiceSlots[slot].u.modal.res, flt);
+		else
+			continue;
+		return 1;
+	}
+	return 0;
+}
+//---------------------------------------------------
 uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float flt, const uint8_t isFloatModulator)
 {
 	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
@@ -355,5 +374,5 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 			return 1;
 		}
 	}
-	return 0;
+	return slot_setModalExtra(par, flt);
 }

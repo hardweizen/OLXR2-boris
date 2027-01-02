@@ -293,6 +293,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MODAL_POSITION, CAT_MODAL, LONG_MODAL_POSITION},/*TEXT_MODAL_POSITION*/
 		{SHORT_MODAL_HARDNESS, CAT_MODAL, LONG_MODAL_HARDNESS},/*TEXT_MODAL_HARDNESS*/
 		{SHORT_MODAL_PARTIALS, CAT_MODAL, LONG_MODAL_PARTIALS},/*TEXT_MODAL_PARTIALS*/
+		{SHORT_MODAL_RING, CAT_MODAL, LONG_MODAL_RING},/*TEXT_MODAL_RING*/
+		{SHORT_DENSITY, CAT_MODAL, LONG_DENSITY},/*TEXT_MODAL_DENSITY*/
 		{SHORT_WAVETABLE_OCTAVES, CAT_GLOBAL, LONG_WAVETABLE_OCTAVES},/*TEXT_WAVETABLE_OCTAVES*/
 		{SHORT_USB_AUDIO, CAT_GLOBAL, LONG_USB_AUDIO},/*TEXT_USB_AUDIO*/
 		{SHORT_FX_TO_RVB, CAT_FX, LONG_FX_TO_RVB},/*TEXT_RVB_SEND*/
@@ -813,6 +815,12 @@ void menu_updateVoicePages()
 				else if(text[i] == TEXT_DECAY_CLOSED || text[i] == TEXT_DECAY_OPEN)
 					text[i] = TEXT_DECAY;
 			}
+			//Modal: the oscillator's hidden settings have another function (kitEngines_modalText), in free places
+			if(engine == ENGINE_MODAL && (sub == 0 || sub == 2))
+			{
+				text[3] = sub ? TEXT_MODAL_RING : TEXT_MODAL_DENSITY;
+				par[3] = sub ? slot_oscWavePar[slot] : PAR_PWM_1 + slot;
+			}
 			//an engine without waveform and PWM: the scale switch moves up to the free place, otherwise
 			//the encoder doesn't get past the gap
 			for(uint8_t i=1;i<8;i++)
@@ -892,7 +900,7 @@ uint16_t menu_paramDtype(const uint16_t par)
 	if(role < NUM_SLOT_ROLES)
 		return engine == ENGINE_STREAM && role == SAMPLE_ROLE_START && kitEngines_numSlices() ? DTYPE_MENU | (MENU_SAMPLE_SLICE<<8) :
 				kitEngines_info[engine].roleDtype[role];
-	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS)
+	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS || kitEngines_modalText(par))
 		return DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);

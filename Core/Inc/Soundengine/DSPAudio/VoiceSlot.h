@@ -88,6 +88,8 @@ extern VoiceSlot voiceSlots[NUM_VOICE_SLOTS];
 //of a slot these are exactly its stock parameters. This table is part of the
 //kit format: never change it.
 extern const uint8_t slot_rolePar[NUM_VOICE_SLOTS][NUM_SLOT_ROLES];
+//waveform of the main oscillator
+extern const uint8_t slot_oscWavePar[NUM_VOICE_SLOTS];
 
 //write-only command (NRPN 98, not stored in kits): value = slot*4 + engine for engines 0-3,
 //24 + slot + 6*(engine-4) for the engines added later
