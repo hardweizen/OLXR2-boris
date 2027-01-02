@@ -112,7 +112,7 @@ take the place of its TUNE.
 | 0 | `ra2` ratio 2 | pitch of modulator 2 |
 | 6 | `de2` depth 2 | depth of modulator 2 |
 
-Kits with wavetable, an engine of the versions 0.21 to 1.15b, load with VA: a saw with the same sub octave; an LFO or velocity on the position moves the shape.
+Kits with wavetable, an engine of the versions 0.21 to 1.15b, load with VA: a saw with the same sub octave; an LFO or velocity on the position moves the shape. The engine was removed to make room for further features. For noise and crackle there is particle, for morphing through the classic waveforms VA (`shp`).
 
 Kits with trx-bd, an engine of undboris 0.3 and 0.4, load with the sine engine: sweep and click are taken over (the
 sweep up to 48 semitones), its decay becomes that of the amp envelope; drive and hold are left out. Step

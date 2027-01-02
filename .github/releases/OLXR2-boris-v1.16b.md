@@ -14,7 +14,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 - **`not` is only the Game of Life now,** from 0 to 100 %. The random notes in its upper half are gone; patterns that used them play their own notes. For random notes there is `rng` of Mikado.
 - **32 patterns in a project instead of 64,** as on the FM-1. This frees 137 KB of the LXR's memory for new functions. Kits and songs stay 64.
 - **A shorter config menu:** `wrp` has moved up to the 3rd screen, `lvl` to the USB settings on the 4th. The limiter and the wavetable fix (`lim` and `wtf`) are always on and no longer settings.
-- **The engine `wavetable` is gone,** and with it `Load waves?`. This frees half of the LXR's flash for new functions.
+- **The engine `wavetable` is gone,** and with it `Load waves?`. It took up half of the LXR's flash, and that space makes the development of further features possible. Other engines can take its place: `particle` for noise and crackle, and `VA` for morphing through the classic waveforms with `shp`.
 
 **What may sound different in older projects:** voices with the engine `wavetable` now play `VA`, a saw with the same sub octave; what moved `pos` moves `shp`. And if `wtf` was off, as it was from the start, low notes of the classic waveforms are brighter now.
 

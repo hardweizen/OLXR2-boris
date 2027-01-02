@@ -227,6 +227,8 @@ What to turn first:
 - **string:** `dmp` how long it rings, `str` from sitar to stiff metal.
 - **particle:** `den` how many grains, `spr` how far their pitches scatter, `res` from a small room to ringing.
 
+The engine `wavetable` is gone since version 1.16b, to make room for further features. Use `particle` for noise and crackle, and `VA` to morph through the classic waveforms: `shp`, moved by an LFO or step by step. Older kits with `wavetable` play `VA`.
+
 All settings of all engines: [engines in detail](https://github.com/hardweizen/olxr2-boris/blob/main/docs/ENGINES.md).
 
 ### Long samples from the SD card
