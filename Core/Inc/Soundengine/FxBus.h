@@ -34,7 +34,8 @@ enum FxTypeEnum
 	FX_RING,
 	FX_COMPRESSOR,
 	FX_DELAY,
-	FX_SPIRAL,		//in the menu it is the types of the delay from DELAY_SPIRAL on
+	FX_SPIRAL,
+	FX_TAPE,		//plays with the delay's pointers and feedback, its menu page is the delay's (menu_fxSubPage)
 #if USE_REVERB
 	FX_REVERB
 #endif

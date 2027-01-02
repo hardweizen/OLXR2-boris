@@ -851,6 +851,8 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 			mixer_voice_samples[v] = held;
 		}
 		mixer_decimateBlock(v,sampleData);
+		perfFx_fadeVoice(sampleData);
+		if(stereo) perfFx_fadeVoice(rightData);
 		if(usbOut) mixer_sendVoice(usbOut, v, sampleData, stereo ? rightData : NULL);
 		//copy to selected dma buffer
 #if USE_SQRT_LUT

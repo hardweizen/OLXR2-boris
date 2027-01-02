@@ -87,7 +87,7 @@ static struct
 	float level;		//of the delay
 	float kitLevel;		//of the kit's effect, which pauses while the button is held
 } fxBus_dub = { .kitLevel = 1.f };
-static float fxBus_dubFilter[2][2];	//state of the high-pass
+static float fxBus_dubFilter[2];	//state of the high-pass
 #define DUB_FILTER		0.85f		//squared: PERF_DUB_TONE
 #define DUB_FADE_BLOCKS	690		//1 s
 #define DUB_FADE_FEEDBACK	0.5f
@@ -150,17 +150,24 @@ static __attribute__((noinline)) void FxBus_delayRight(const Delay* d, int32_t* 
 	fxBus_spread.fade = fade;
 	fxBus_spread.tone = tone;
 }
-static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_t* out2, uint32_t size, uint8_t channels)
+static uint32_t FxBus_syncedSamples(void)
+{
+	//here and not when a setting changes: also an LFO on the time and the tempo arrive this way
+	float time = fxBus.parameter[0];
+	time = time < 0.f ? 0.f : time > 1.f ? 1.f : time;
+	const uint8_t note = Delay_noteOfTime((uint8_t)(time * 127.f + 0.5f));
+	return Delay_noteSamples(note, FxBus_syncBpm());
+}
+//isTape: 0, TAPE_ON or TAPE_STARTS
+enum { TAPE_ON = 1, TAPE_STARTS };
+static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_t* out2, uint32_t size, uint8_t channels, const uint8_t isTape)
 {
 	const float feedback = d->feedback;
 	const float tone = d->tone.r;
-	const float tone2 = d->tone2.r;
 	const float dub = perfFx_dubFeedback();
 	const float highPass = perfFx_dubHighPass();
 	const uint32_t from = d->write;
 	const float limit = perfFx_dubFeedbackLimit();
-	static uint8_t tapeOn;
-	const uint8_t isTape = d->delayType == DELAY_TAPE;
 	if(isTape)
 		d->feedback *= TAPE_MAX_FEEDBACK;
 	if(limit < 1.f && d->feedback > limit)
@@ -170,19 +177,19 @@ static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_
 		if(d->feedback < 1.f)
 			d->feedback += (1.f - d->feedback) * dub;
 		if(tone < PERF_DUB_TONE) d->tone.r += (PERF_DUB_TONE - tone) * dub;
-		if(tone2 < PERF_DUB_TONE) d->tone2.r += (PERF_DUB_TONE - tone2) * dub;
 	}
 	if(isTape)
 	{
 		//(the noise of "dub" would not get through the saturation)
-		TapeDelay_set(Spiral_timeOf(fxBus.parameter[0]), fxBus.parameter[1], fxBus.parameter[2] * (1.f - dub), !tapeOn);
+		TapeDelay_set(d->delayType == DELAY_SYNC ? FxBus_syncedSamples() : Spiral_timeOf(fxBus.parameter[0]),
+				fxBus.parameter[1], fxBus.parameter[2] * (1.f - dub), isTape == TAPE_STARTS);
 		TapeDelay_process(fxBuffer, out, size, channels, d->write, d->feedback, masterFx_value[MFX_FX_SPREAD] * (1.f / 127.f));
 		//the other types go on from here
 		d->write = (d->write + size) & FX_BUFFER_SIZE;
 		d->oldRead = (d->oldRead + size) & FX_BUFFER_SIZE;
 		d->newRead = (d->newRead + size) & FX_BUFFER_SIZE;
 	}
-	else if(d->delayType != DELAY_PINGPONG)
+	else
 	{
 		const uint8_t spread = channels == 2 && d == &fxBus.delay ? masterFx_value[MFX_FX_SPREAD] : 0;
 		Delay_process(d, fxBuffer, out, out2, size, spread ? 1 : channels, WET_ONLY);
@@ -191,17 +198,10 @@ static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_
 		else if(d == &fxBus.delay)
 			fxBus_spread.on = 0;
 	}
-	else
-		Delay_processPingPong(d, fxBuffer, out, out2, size, channels, WET_ONLY);
-	if(d == &fxBus.delay) tapeOn = isTape;
 	d->feedback = feedback;
-	if(dub != 0.f)
-	{
-		d->tone.r = tone;
-		d->tone2.r = tone2;
-	}
+	d->tone.r = tone;
 	if(highPass != 0.f)
-		Delay_highPass(d, from, size, highPass, perfFx_dubDrive(), fxBus_dubFilter);
+		Delay_highPass(from, size, highPass, perfFx_dubDrive(), fxBus_dubFilter);
 	else
 		memset(fxBus_dubFilter, 0, sizeof(fxBus_dubFilter));
 }
@@ -232,14 +232,6 @@ static void FxBus_startDub(void)
 	}
 	fxBus_dub.on = 1;
 }
-static uint32_t FxBus_syncedSamples(void)
-{
-	//here and not when a setting changes: also an LFO on the time and the tempo arrive this way
-	float time = fxBus.parameter[0];
-	time = time < 0.f ? 0.f : time > 1.f ? 1.f : time;
-	const uint8_t note = Delay_noteOfTime((uint8_t)(time * 127.f + 0.5f));
-	return Delay_noteSamples(note, FxBus_syncBpm());
-}
 static __attribute__((noinline)) void FxBus_processSpiral(const int16_t *fxBuffer, int32_t* out, uint32_t size, uint8_t channels, uint8_t start)
 {
 	Spiral* const d = &fxBus.spiral;
@@ -258,9 +250,8 @@ static __attribute__((noinline)) void FxBus_processSpiral(const int16_t *fxBuffe
 		d->feedback += (1.f - d->feedback) * dub;
 	Spiral_process(d, fxBuffer, out, size, channels);
 	d->feedback = feedback;
-	//(fxBus_dub.delay is never a ping-pong delay: one line)
 	if(highPass != 0.f)
-		Delay_highPass(&fxBus_dub.delay, from, size, highPass, perfFx_dubDrive(), fxBus_dubFilter);
+		Delay_highPass(from, size, highPass, perfFx_dubDrive(), fxBus_dubFilter);
 	else
 		memset(fxBus_dubFilter, 0, sizeof(fxBus_dubFilter));
 }
@@ -318,9 +309,9 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	//"dub" with a kit that has another effect: the delay plays instead of it
 	static uint8_t lastType = FX_OFF;
 	const uint8_t type = fxBus.fxType;
-	const uint8_t spiralStarts = type == FX_SPIRAL && lastType != FX_SPIRAL;
+	const uint8_t starts = type != lastType;
 	lastType = type;
-	const uint8_t hasEchoes = type == FX_DELAY || type == FX_SPIRAL;
+	const uint8_t hasEchoes = type == FX_DELAY || type == FX_SPIRAL || type == FX_TAPE;
 	const uint8_t dub = perfFx_isHeld(PERF_DUB) && !hasEchoes;
 	if(dub)
 		FxBus_startDub();
@@ -378,11 +369,15 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	case FX_DELAY:
 		if(fxBus.delay.delayType == DELAY_SYNC)
 			Delay_setSyncedTime(&fxBus.delay, FxBus_syncedSamples());
-		FxBus_processDelay(&fxBus.delay, fxBuffer, out, out2, size, channels);
+		FxBus_processDelay(&fxBus.delay, fxBuffer, out, out2, size, channels, 0);
+		break;
+
+	case FX_TAPE:
+		FxBus_processDelay(&fxBus.delay, fxBuffer, out, out2, size, channels, starts ? TAPE_STARTS : TAPE_ON);
 		break;
 
 	case FX_SPIRAL:
-		FxBus_processSpiral(fxBuffer, out, size, channels, spiralStarts);
+		FxBus_processSpiral(fxBuffer, out, size, channels, starts);
 		break;
 #if USE_REVERB
 	case FX_REVERB:
@@ -408,7 +403,7 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		}
 		memset(kitOut, 0, sizeof(kitOut));
 		Delay_setSyncedTime(&fxBus_dub.delay, Delay_noteSamples(DELAY_NOTE_DEFAULT, FxBus_syncBpm()));
-		FxBus_processDelay(&fxBus_dub.delay, fxBuffer, kitOut, kitOut + 1, size, channels);
+		FxBus_processDelay(&fxBus_dub.delay, fxBuffer, kitOut, kitOut + 1, size, channels, 0);
 		FxBus_addFaded(effectOut, kitOut, size, channels, level, fxBus_dub.level);
 	}
 
@@ -454,15 +449,18 @@ IN_ITCM_RAM void FxBus_updateParameter()
 
 	case FX_DELAY:
 		if(fxBus.delay.delayType != DELAY_SYNC)
-			fxBus.delay.syncedSamples = 0;
-		if(fxBus.delay.delayType == DELAY_NORMAL || fxBus.delay.delayType == DELAY_PINGPONG)	//(the others: FxBus_processDelay)
 		{
+			fxBus.delay.syncedSamples = 0;
 			Delay_setRange(&fxBus.delay, fxBus.parameter[1]);
 			Delay_setDelayTime(&fxBus.delay, fxBus.parameter[0]);
 		}
 		Delay_setFilter(&fxBus.delay, fxBus.parameter[2]);
 		Delay_setFeedback(&fxBus.delay, fxBus.parameter[3]);
 
+		break;
+
+	case FX_TAPE:	//(the others: FxBus_processDelay)
+		Delay_setFeedback(&fxBus.delay, fxBus.parameter[3]);
 		break;
 
 	case FX_SPIRAL:

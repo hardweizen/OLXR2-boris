@@ -412,6 +412,7 @@ enum NamesEnum
 	TEXT_FX_FLUTTER,
 	TEXT_FX_SATURATION,
 	TEXT_FX_SPREAD,
+	TEXT_FX_PRESET,
 
 
 	NUM_NAMES
@@ -602,6 +603,7 @@ enum shortNamesEnum
 	SHORT_SIDEBAND,
 	SHORT_FX_FLUTTER,
 	SHORT_FX_SATURATION,
+	SHORT_FX_PRESET,
 
 	
 };
@@ -836,6 +838,7 @@ enum longNamesEnum
 	LONG_SIDEBAND,
 	LONG_FX_FLUTTER,
 	LONG_FX_SATURATION,
+	LONG_FX_PRESET,
 	
 };
 
@@ -953,6 +956,8 @@ extern const enum Datatypes parameter_dtypes[NUM_PARAMS];
 uint16_t menu_paramDtype(const uint16_t par);
 /** a kit was loaded: its delay time counts, not the one from before the synced delay was chosen */
 void menu_forgetDelayTime(void);
+/** FX page: the sub page of the effect that is on */
+uint8_t menu_fxSubPage(void);
 extern uint8_t mainParameters[NUM_KIT_SLOTS][END_OF_SOUND_PARAMETERS];		// keeps all kits from sd card in memory
 extern uint8_t activeParameters[NUM_PARAMS];					// keeps the currently used kit in memory -> editBuffer
 //extern uint8_t morphParameters[END_OF_SOUND_PARAMETERS];

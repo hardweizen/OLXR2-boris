@@ -253,11 +253,13 @@ const char reverbNames[][4] =
 //-----------------------------------------------------------------
 const char delayNames[][4] =
 {
-	{9},		//number of entries
-	{"Del"},
-	{"Pp"},
+	{2},		//number of entries
+	{"Fre"},
 	{"Syn"},
-	{"Tap"},
+};
+const char spiralNames[][4] =
+{
+	{5},		//number of entries
 	{"Spi"},
 	{"Cho"},
 	{"Pha"},
@@ -278,12 +280,14 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{5},		//number of entries
+	{7},		//number of entries, in the order of menu_fxOrder
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
-	{"del"},	//(also FX_SPIRAL)
+	{"del"},
+	{"tap"},
+	{"spi"},
 	//{"rev"}
 };
 //-----------------------------------------------------------------
@@ -580,7 +584,7 @@ const char retriggerLongNames[][8] =
 };
 const char fxLongNames[][11] =
 {
-	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"},
+	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"}, {"Tape"}, {"Spiral"},
 };
 const char distLongNames[][9] =
 {
@@ -588,7 +592,11 @@ const char distLongNames[][9] =
 };
 const char delayLongNames[][10] =
 {
-	{"Delay"}, {"Ping-pong"}, {"Synced"}, {"Tape"}, {"Spiral"}, {"Chorus"}, {"Phaser"}, {"Resonator"}, {"Wobble"},
+	{"Free"}, {"Synced"},
+};
+const char spiralLongNames[][10] =
+{
+	{"Spiral"}, {"Chorus"}, {"Phaser"}, {"Resonator"}, {"Wobble"},
 };
 //note lengths of the synced delay (T: triplet, D: dotted)
 const char delayNoteNames[][4] =
@@ -794,6 +802,7 @@ const char shortNames[][4]  =
 	{"sid"},
 	{"flu"},
 	{"sat"},
+	{"pre"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -1028,6 +1037,7 @@ const char longNames[][16] =
 	{"Sideband"},
 	{"Flutter"},
 	{"Satur."},
+	{"Preset"},
 };
 
 

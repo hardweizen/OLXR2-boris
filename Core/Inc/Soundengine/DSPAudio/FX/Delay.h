@@ -38,13 +38,15 @@
 #define HI_MIN SECONDS_TO_SAMPLES(0.02)
 #define HI_MAX FX_BUFFER_SIZE //SECONDS_TO_SAMPLES(6)
 
+//the second setting of the delays
 enum DelayTypesEnum
 {
-	DELAY_NORMAL,
-	DELAY_PINGPONG,
+	//delay and tape delay
+	DELAY_NORMAL,		//"free"
+	DELAY_PINGPONG,		//only in kits up to 1.12 (kitEngines_convertDelay)
 	DELAY_SYNC,			//a note length at the tempo: the time setting chooses one of the DELAY_NUM_NOTES
-	DELAY_TAPE,			//TapeDelay.c
-	//the spiral delay (the effect FX_SPIRAL): which settings it started with
+	DELAY_OLD_TAPE,		//only in kits of a test version
+	//the spiral delay (FX_SPIRAL): the preset it started with
 	DELAY_SPIRAL,
 	DELAY_CHORUS,
 	DELAY_PHASER,
@@ -56,6 +58,8 @@ enum DelayTypesEnum
 /** note lengths of the synced delay: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4 */
 #define DELAY_NUM_NOTES		9
 #define DELAY_NOTE_DEFAULT	7	//dotted 1/8
+/** Delay_timeOfNote as a constant */
+#define DELAY_TIME_OF_NOTE(note)	((2*(note) + 1) * 64 / DELAY_NUM_NOTES)
 
 typedef struct DelayStruct
 {
@@ -67,7 +71,6 @@ typedef struct DelayStruct
 	float interpValue;
 	float interpStep;
 	int16_t tmpBuffer[2];
-	int16_t tmpBuffer2[2]; //used for stereo or pingpong delay
 	float feedback;
 	float range;
 
@@ -76,7 +79,6 @@ typedef struct DelayStruct
 	uint8_t timePending;
 
 	OnePoleFilter tone;
-	OnePoleFilter tone2;
 	//RingBuffer timeBuffer;
 	uint8_t delayType;
 	uint32_t syncedSamples;	//time of the synced delay that is set, 0 = none
@@ -87,7 +89,6 @@ typedef struct DelayStruct
 void Delay_init(Delay* d);
 void Delay_calcBuffer(Delay* d, uint8_t bufferIdx);
 void Delay_process(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* outR, uint16_t size,  uint8_t channels, float dryWet);
-void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* outR, uint16_t size,  uint8_t channels, float dryWet);
 void Delay_setDelayTime(Delay* d, float t);
 /** the note length of a time setting (0-127), and the middle one of its settings */
 uint8_t Delay_noteOfTime(uint8_t time);
@@ -97,12 +98,12 @@ uint32_t Delay_noteSamples(uint8_t note, uint16_t bpm);
 /** synced delay, call for every block: fades to a new time when it changes */
 void Delay_setSyncedTime(Delay* d, uint32_t samples);
 /** high-pass (12 dB/octave) over the samples written since write was at from, so over the input and the
- * feedback, then a gain (drive) into a soft clipper at DRIVE_CEILING. g: tan(pi * cutoff / sample rate). state: 0 at the start, one for each line of the ping-pong delay */
-void Delay_highPass(const Delay* d, uint32_t from, uint32_t size, float g, float drive, float (*state)[2]);
+ * feedback, then a gain (drive) into a soft clipper at DRIVE_CEILING. g: tan(pi * cutoff / sample rate). state: two values, 0 at the start */
+void Delay_highPass(uint32_t from, uint32_t size, float g, float drive, float* state);
 void Delay_setFeedback(Delay* d, float fb);
 void Delay_setRange(Delay* d, float r);
 void Delay_setFilter(Delay* d, float f);
-/** delay length in samples for time x range (timeCv) and d's type and range (also the menu units) */
+/** delay length in samples for time x range (timeCv) and d's range (also the menu units) */
 float calcDelayTime(Delay* d, float timeCv);
 
 

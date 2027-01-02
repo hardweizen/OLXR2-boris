@@ -386,6 +386,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_FX_FLUTTER, CAT_FX, LONG_FX_FLUTTER},/*TEXT_FX_FLUTTER*/
 		{SHORT_FX_SATURATION, CAT_FX, LONG_FX_SATURATION},/*TEXT_FX_SATURATION*/
 		{SHORT_SPREAD, CAT_FX, LONG_SPREAD},/*TEXT_FX_SPREAD*/
+		{SHORT_FX_PRESET, CAT_FX, LONG_FX_PRESET},/*TEXT_FX_PRESET*/
 
 
 };
@@ -841,15 +842,15 @@ static const Page menu_tapePage =
 	TEXT_FX_TYPE,	TEXT_FX_ROUTING,	TEXT_FX_TYPE,	TEXT_FX_SPREAD,	TEXT_FX_TIME,	TEXT_FX_FLUTTER,	TEXT_FX_SATURATION,	TEXT_FX_FEEDBACK,
 	PAR_FX_TYPE,	PAR_FX_ROUTING,	PAR_FX_DELAY_TYPE,	PAR_FX_SPREAD,	PAR_FX_P1,	PAR_FX_P2,	PAR_FX_P3,	PAR_FX_P4
 };
-//the ping-pong delay is as wide as it gets
-static const Page menu_pingPongPage =
-{
-	TEXT_FX_TYPE,	TEXT_FX_ROUTING,	TEXT_FX_TYPE,	TEXT_SKIP,	TEXT_FX_TIME,	TEXT_FX_RANGE,	TEXT_FX_TONE,	TEXT_FX_FEEDBACK,
-	PAR_FX_TYPE,	PAR_FX_ROUTING,	PAR_FX_DELAY_TYPE,	PAR_NONE,	PAR_FX_P1,	PAR_FX_P2,	PAR_FX_P3,	PAR_FX_P4
-};
 static uint8_t menu_isDelaySynced(void)
 {
-	return activeParameters[PAR_FX_TYPE] == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
+	const uint8_t fxType = activeParameters[PAR_FX_TYPE];
+	return (fxType == FX_DELAY || fxType == FX_TAPE) && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
+}
+//the tape has no sub page of its own, it would cost RAM for every voice page: see menu_getPage
+uint8_t menu_fxSubPage(void)
+{
+	return fxBus.fxType == FX_TAPE ? FX_DELAY : fxBus.fxType;
 }
 
 //Last Step page
@@ -862,12 +863,10 @@ void menu_openLastStep(void)
 
 const Page* menu_getPage(const uint8_t page, const uint8_t sub)
 {
+	if(page == FX_MODE_PAGE && sub == FX_DELAY && activeParameters[PAR_FX_TYPE] == FX_TAPE)
+		return &menu_tapePage;
 	if(page == FX_MODE_PAGE && sub == FX_DELAY && menu_isDelaySynced())
 		return &menu_syncedDelayPage;
-	if(page == FX_MODE_PAGE && sub == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_PINGPONG)
-		return &menu_pingPongPage;
-	if(page == FX_MODE_PAGE && sub == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_TAPE)
-		return &menu_tapePage;
 	if(page <= VOICE7_PAGE && menu_voicePageBuilt[page])
 		return &menu_voicePages[page][sub];
 	return &menuPages[page][sub];
@@ -906,145 +905,109 @@ uint16_t menu_paramDtype(const uint16_t par)
 	return parameter_dtypes[menu_stockParam(par)];
 }
 
-//The time setting means something else for the synced delay: choosing it starts with a dotted 1/8, leaving
-//it brings back the time from before (or that of a new kit, if a kit came in between)
-#define NO_DELAY_TIME	0xFF
-#define DELAY_TIME_INIT	62
-static uint8_t menu_oldDelayTime = NO_DELAY_TIME;
-//the effect "delay" starts synced when it is chosen the first time in a kit; leaving it without a change
-//brings back the time, which is a setting of the other effects, too
-static uint8_t menu_keepDelayType = 0;
-static uint8_t menu_startedDelayType = DELAY_SYNC;	//the type it had before, DELAY_SYNC: not started here
-//The tape and the spiral delay have their own settings, as the knobs mean something else there. Those of the others come back with them
+//P1-P4 mean something else for the delay, the tape and the spiral delay: each has its own settings and its own second setting (enum
+//DelayTypesEnum), which come back with it. The other effects share the rest
 #define NUM_FX_KNOBS		4		//PAR_FX_P1 ... PAR_FX_P4
-enum { KNOBS_OTHERS, KNOBS_TAPE, KNOBS_SPIRAL, NUM_KNOB_SETS };
-static uint8_t menu_fxKnobs[NUM_KNOB_SETS][NUM_FX_KNOBS];	//of the sets that are not in use
-static uint8_t menu_fxKnobsKept = 0;						//bit: there are some, otherwise it starts with those below
-static uint8_t menu_otherDelayType = DELAY_SYNC;			//the type KNOBS_OTHERS were used with
-//Settings a type of the spiral delay starts with: time, shift, sideband, feedback
-static const uint8_t menu_spiralStart[NUM_DELAY_TYPES - DELAY_SPIRAL][NUM_FX_KNOBS] = {
+#define DELAY_TIME_INIT		62
+enum { KNOBS_OTHERS, KNOBS_DELAY, KNOBS_TAPE, KNOBS_SPIRAL, NUM_KNOB_SETS };
+typedef struct
+{
+	uint8_t type;					//PAR_FX_DELAY_TYPE
+	uint8_t knobs[NUM_FX_KNOBS];	//PAR_FX_P1 ...
+	uint8_t otherTime;				//PAR_FX_P1 of the other type: free or synced
+} FxKnobs;
+//how they start: the delay as in a new kit
+static const FxKnobs menu_fxStart[NUM_KNOB_SETS] = {
+	[KNOBS_DELAY] =		{ DELAY_SYNC,	{ DELAY_TIME_OF_NOTE(DELAY_NOTE_DEFAULT), 127, 90, 50 },	DELAY_TIME_INIT },
+	[KNOBS_TAPE] =		{ DELAY_NORMAL,	{ 114, 40, 50, 60 },	DELAY_TIME_OF_NOTE(DELAY_NOTE_DEFAULT) },		//375 ms
+	[KNOBS_SPIRAL] =	{ DELAY_SPIRAL,	{ 95, 55, 127, 98 },	0 },
+};
+//the presets of the spiral delay: time, shift, sideband, feedback
+static const uint8_t menu_spiralPresets[NUM_DELAY_TYPES - DELAY_SPIRAL][NUM_FX_KNOBS] = {
 	{ 95, 55, 127, 98 },	//spiral
 	{ 48, 17, 127, 49 },	//chorus
 	{ 13, 10, 127, 90 },	//phaser
 	{ 39, 0, 127, 112 },	//resonator
 	{ 101, 18, 63, 95 },	//wobble
 };
+static FxKnobs menu_fxKnobs[NUM_KNOB_SETS];		//of the effects that are off
+static uint8_t menu_fxKnobsKept = 0;			//bit: there are some
+static uint8_t menu_otherTime;					//of the effect that is on
+static uint8_t menu_otherTimeKept = 0;
+static uint8_t menu_knobsOf(const uint8_t fxType)
+{
+	return fxType == FX_SPIRAL ? KNOBS_SPIRAL : fxType == FX_TAPE ? KNOBS_TAPE : fxType == FX_DELAY ? KNOBS_DELAY : KNOBS_OTHERS;
+}
 void menu_forgetDelayTime(void)
 {
 	menu_fxKnobsKept = 0;
-	menu_otherDelayType = DELAY_SYNC;
-	menu_oldDelayTime = NO_DELAY_TIME;
-	menu_keepDelayType = 0;
-	menu_startedDelayType = DELAY_SYNC;
-}
-static void menu_setNormalDelayType(const uint8_t oldType, const uint8_t type)
-{
-	//the time gets another meaning
-	tempChanges_undoOne(PAR_FX_P1);
-	const uint8_t enter = oldType != DELAY_SYNC && type == DELAY_SYNC;
-	const uint8_t leave = oldType == DELAY_SYNC && type != DELAY_SYNC;
-	if(enter)
-	{
-		menu_oldDelayTime = activeParameters[PAR_FX_P1];
-		activeParameters[PAR_FX_P1] = Delay_timeOfNote(DELAY_NOTE_DEFAULT);
-	}
-	else if(leave)
-	{
-		activeParameters[PAR_FX_P1] = menu_oldDelayTime != NO_DELAY_TIME ? menu_oldDelayTime : DELAY_TIME_INIT;
-		menu_oldDelayTime = NO_DELAY_TIME;
-	}
-	//the time while the synced delay is on, else it would jump there and back
-	if(leave)
-		frontPanel_sendData(CC_2, PAR_FX_P1-128, activeParameters[PAR_FX_P1]);
-	frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, type);
-	if(enter)
-		frontPanel_sendData(CC_2, PAR_FX_P1-128, activeParameters[PAR_FX_P1]);
+	menu_otherTimeKept = 0;
 }
 static void menu_setFxKnobs(const uint8_t* values)
 {
 	for(uint8_t i=0;i<NUM_FX_KNOBS;i++)
 	{
+		tempChanges_undoOne(PAR_FX_P1 + i);
 		activeParameters[PAR_FX_P1 + i] = values[i];
 		frontPanel_sendData(CC_2, (uint8_t)(PAR_FX_P1 + i - 128), values[i]);
 	}
 }
-static uint8_t menu_knobsOf(const uint8_t fxType, const uint8_t delayType)
-{
-	return fxType == FX_SPIRAL ? KNOBS_SPIRAL : fxType == FX_DELAY && delayType == DELAY_TAPE ? KNOBS_TAPE : KNOBS_OTHERS;
-}
-static void menu_switchKnobs(const uint8_t from, const uint8_t to)
-{
-	if(from == to)
-		return;
-	for(uint8_t i=0;i<NUM_FX_KNOBS;i++)
-		tempChanges_undoOne(PAR_FX_P1 + i);
-	memcpy(menu_fxKnobs[from], &activeParameters[PAR_FX_P1], NUM_FX_KNOBS);
-	menu_fxKnobsKept |= (uint8_t)(1 << from);
-	if(!(menu_fxKnobsKept & (1 << to)))
-	{
-		const uint8_t delayType = activeParameters[PAR_FX_DELAY_TYPE];
-		const uint8_t start[2][NUM_FX_KNOBS] = {
-			{ menu_otherDelayType == DELAY_SYNC ? Delay_timeOfNote(DELAY_NOTE_DEFAULT) : DELAY_TIME_INIT, 127, 90, 50 },	//(as in a new kit)
-			{ 114, 40, 50, 60 } };		//375 ms
-		memcpy(menu_fxKnobs[to], to != KNOBS_SPIRAL ? start[to] : menu_spiralStart[delayType >= DELAY_SPIRAL && delayType < NUM_DELAY_TYPES ? delayType - DELAY_SPIRAL : 0], NUM_FX_KNOBS);
-	}
-	menu_setFxKnobs(menu_fxKnobs[to]);
-}
+//free or synced, or another preset
 static void menu_setDelayType(const uint8_t oldType, const uint8_t type)
 {
-	const uint8_t oldFx = activeParameters[PAR_FX_TYPE], fx = type >= DELAY_SPIRAL ? FX_SPIRAL : FX_DELAY;
-	const uint8_t from = menu_knobsOf(oldFx, oldType), to = menu_knobsOf(fx, type);
-	if(type == oldType && fx == oldFx)
+	const uint8_t set = menu_knobsOf(activeParameters[PAR_FX_TYPE]);
+	if(type == oldType)
 		return;
-	if(from == KNOBS_OTHERS)
+	if(type >= DELAY_SPIRAL && type < NUM_DELAY_TYPES)
 	{
-		if(to == KNOBS_OTHERS)
-		{
-			menu_setNormalDelayType(oldType, type);
-			return;
-		}
-		menu_otherDelayType = oldType;
+		frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, type);
+		if(set == KNOBS_SPIRAL)
+			menu_setFxKnobs(menu_spiralPresets[type - DELAY_SPIRAL]);
+		return;
 	}
-	if(fx != oldFx)
-	{
-		activeParameters[PAR_FX_TYPE] = fx;
-		frontPanel_sendData(CC_2, PAR_FX_TYPE-128, fx);
-	}
-	frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, to == KNOBS_OTHERS ? menu_otherDelayType : type);
-	menu_switchKnobs(from, to);
-	if(to == KNOBS_OTHERS)
-		menu_setNormalDelayType(menu_otherDelayType, type);
-	else if(to == KNOBS_SPIRAL)
-	{
-		for(uint8_t i=0;i<NUM_FX_KNOBS;i++)
-			tempChanges_undoOne(PAR_FX_P1 + i);
-		menu_setFxKnobs(menu_spiralStart[type - DELAY_SPIRAL]);
-	}
+	//the time gets another meaning: that of the other type comes back
+	tempChanges_undoOne(PAR_FX_P1);
+	uint8_t time = type == DELAY_SYNC ? DELAY_TIME_OF_NOTE(DELAY_NOTE_DEFAULT) : set == KNOBS_TAPE ? menu_fxStart[KNOBS_TAPE].knobs[0] : DELAY_TIME_INIT;
+	if(menu_otherTimeKept)
+		time = menu_otherTime;
+	menu_otherTime = activeParameters[PAR_FX_P1];
+	menu_otherTimeKept = 1;
+	activeParameters[PAR_FX_P1] = time;
+	//the time while the synced delay is on, else it would jump there and back
+	if(type == DELAY_SYNC)
+		frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, type);
+	frontPanel_sendData(CC_2, PAR_FX_P1-128, time);
+	if(type != DELAY_SYNC)
+		frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, type);
 }
 static void menu_setFxType(const uint8_t oldType, const uint8_t type)
 {
-	const uint8_t delayType = activeParameters[PAR_FX_DELAY_TYPE];
-	const uint8_t from = menu_knobsOf(oldType, delayType);
-	if(oldType == FX_DELAY && type != FX_DELAY)
+	const uint8_t from = menu_knobsOf(oldType), to = menu_knobsOf(type);
+	if(from != to)
 	{
-		if(menu_startedDelayType != DELAY_SYNC && delayType == DELAY_SYNC && activeParameters[PAR_FX_P1] == Delay_timeOfNote(DELAY_NOTE_DEFAULT))
+		for(uint8_t i=0;i<NUM_FX_KNOBS;i++)
+			tempChanges_undoOne(PAR_FX_P1 + i);
+		FxKnobs* const old = &menu_fxKnobs[from];
+		old->type = activeParameters[PAR_FX_DELAY_TYPE];
+		memcpy(old->knobs, &activeParameters[PAR_FX_P1], NUM_FX_KNOBS);
+		old->otherTime = menu_otherTimeKept ? menu_otherTime : menu_fxStart[from].otherTime;
+		menu_fxKnobsKept |= (uint8_t)(1 << from);
+		//the others start with the values of the delay, as they always did
+		const uint8_t source = menu_fxKnobsKept & (1 << to) || to != KNOBS_OTHERS ? to : KNOBS_DELAY;
+		FxKnobs new = menu_fxKnobsKept & (1 << source) ? menu_fxKnobs[source] : menu_fxStart[source];
+		if(source != to && new.type == DELAY_SYNC)
+			new.knobs[0] = new.otherTime;
+		menu_otherTime = new.otherTime;
+		menu_otherTimeKept = 1;
+		if(to != KNOBS_OTHERS)
 		{
-			activeParameters[PAR_FX_DELAY_TYPE] = menu_startedDelayType;
-			menu_setNormalDelayType(DELAY_SYNC, menu_startedDelayType);
+			activeParameters[PAR_FX_DELAY_TYPE] = new.type;
+			frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, new.type);
 		}
-		else
-			menu_keepDelayType = 1;
-		menu_startedDelayType = DELAY_SYNC;
+		menu_setFxKnobs(new.knobs);
 	}
+	//last, so that it starts with its own settings
 	frontPanel_sendData(CC_2, PAR_FX_TYPE-128, type);
-	const uint8_t starts = oldType != FX_DELAY && type == FX_DELAY && !menu_keepDelayType && delayType != DELAY_SYNC;
-	menu_switchKnobs(from, menu_knobsOf(type, starts ? DELAY_SYNC : delayType));
-	if(starts)
-	{
-		menu_startedDelayType = delayType;
-		activeParameters[PAR_FX_DELAY_TYPE] = DELAY_SYNC;
-		menu_setNormalDelayType(delayType, DELAY_SYNC);
-	}
 }
 //the shift fits the kit's scale: its root and fifth are overtones of a voice on the root
 static uint8_t menu_isHarmonicShift(const uint8_t value)
@@ -3759,15 +3722,16 @@ static const uint8_t menu_usbAudioOrder[] = {USB_AUDIO_OFF, USB_AUDIO_STEREO, US
 _Static_assert(sizeof(menu_usbAudioOrder) == USB_AUDIO_NUM_LAYOUTS && sizeof(menu_usbAudioOrder) == sizeof(usbAudioNames)/sizeof(usbAudioNames[0]) - 1,
 		"one place per USB setting");
 //value of a menu parameter -> its place in the list, and back
+static const uint8_t menu_fxOrder[] = {FX_OFF, FX_DISTORTION, FX_RING, FX_COMPRESSOR, FX_DELAY, FX_TAPE, FX_SPIRAL};
+_Static_assert(sizeof(menu_fxOrder) == sizeof(fxNames)/sizeof(fxNames[0]) - 1, "one place per effect");
 static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_noteOfTime(value);
-	//the spiral delay is among the types of the delay
 	if(menuId == MENU_FX)
-		return value == FX_SPIRAL ? FX_DELAY : value;
+		return value == FX_SPIRAL ? 6 : value == FX_TAPE ? 5 : value;
 	if(menuId == MENU_DELAY)
-		return activeParameters[PAR_FX_TYPE] == FX_SPIRAL && value < DELAY_SPIRAL ? DELAY_SPIRAL : value;
+		return !(activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? value == DELAY_SYNC : value < DELAY_SPIRAL || value >= NUM_DELAY_TYPES ? 0 : value - DELAY_SPIRAL;
 	if(menuId == MENU_USB_AUDIO)
 		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
@@ -3780,7 +3744,9 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 {
 	if(menuId == MENU_FX)
-		return place == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] >= DELAY_SPIRAL ? FX_SPIRAL : place;
+		return menu_fxOrder[place < sizeof(menu_fxOrder) ? place : sizeof(menu_fxOrder) - 1];
+	if(menuId == MENU_DELAY)
+		return (activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? (uint8_t)(DELAY_SPIRAL + place) : place ? DELAY_SYNC : DELAY_NORMAL;
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_timeOfNote(place);
 	if(menuId == MENU_USB_AUDIO)
@@ -3842,7 +3808,7 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 		return ratioNames[0][0];
 
 	case MENU_DELAY:
-		return delayNames[0][0];
+		return (activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? spiralNames[0][0] : delayNames[0][0];
 
 	case MENU_DELAY_NOTE:
 		return delayNoteNames[0][0];
@@ -3991,7 +3957,7 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		break;
 
 	case MENU_DELAY:
-		p = delayNames[menu_valueToPlace(menuId, curParmVal) + 1];
+		p = ((activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? spiralNames : delayNames)[menu_valueToPlace(menuId, curParmVal) + 1];
 		break;
 
 	case MENU_DELAY_NOTE:
@@ -4108,7 +4074,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_USB_12:
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
-	case MENU_DELAY:			return delayLongNames[menu_valueToPlace(menuId, curParmVal)];
+	case MENU_DELAY:			return ((activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? spiralLongNames : delayLongNames)[menu_valueToPlace(menuId, curParmVal)];
 	case MENU_DELAY_NOTE:		return delayNoteLongNames[Delay_noteOfTime(curParmVal)];
 	case MENU_SCALE_TYPE:		return LONG_ITEM(scaleNames, scaleLongNames);
 	case MENU_PAT_MODE:			return LONG_ITEM(patModeNames, patModeLongNames);
@@ -5008,7 +4974,7 @@ static uint8_t menu_getRound(uint8_t* subPages)
 	if(menu_activePage == FX_MODE_PAGE)
 	{
 		//the reverb, the master compressor and the EQ follow the effect
-		subPages[num++] = fxBus.fxType;
+		subPages[num++] = menu_fxSubPage();
 		for(uint8_t i=FX_REVERB_SUB_PAGE;i<=FX_EQ_SUB_PAGE;i++)
 			subPages[num++] = i;
 	}
@@ -5184,7 +5150,7 @@ void menu_nextFxScreen(void)
 	if(!isOn2ndScreen && has2ndPage(subPage))
 		menuIndex = (uint8_t)((subPage << PAGE_SHIFT) | 4);
 	else if(subPage == FX_EQ_SUB_PAGE)
-		menuIndex = (uint8_t)(fxBus.fxType << PAGE_SHIFT);
+		menuIndex = (uint8_t)(menu_fxSubPage() << PAGE_SHIFT);
 	else
 		menuIndex = (uint8_t)((subPage >= FX_REVERB_SUB_PAGE ? subPage + 1 : FX_REVERB_SUB_PAGE) << PAGE_SHIFT);
 	menu_repaintAll();

@@ -1,4 +1,4 @@
-<!-- title: tape delay, spiral types and stereo spread -->
+<!-- title: tape delay, spiral presets and stereo spread -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
@@ -8,15 +8,17 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 
 ## New in 1.13b
 
-- **Tape delay,** type `Tap` of the delay: `tim` time, `flu` flutter, `sat` saturation, `fbk` feedback up to 110 %.
-- **The spiral delay is now a type of the delay:** SHIFT + FX, `del`, second `typ`. `spi` is gone from the list of effects.
-- **Five places to start:** `Spi` spiral, `Cho` chorus, `Pha` phaser, `Res` resonator, `Wob` wobble.
-- **`frq` goes from 0 to 99:** up to 28 slow, 0.05-30 Hz, from 29 on exact semitones. A dot in front of the number marks the root and the fifth of the
-  kit's scale.
-- **Stereo spread:** `spr` makes every delay wider, except the ping-pong.
+- **Three delays as effects of their own:** `del`, `tap` and `spi` on SHIFT + FX. Delay and tape run free (`Fre`) or in time (`Syn`).
+- **Tape delay** `tap`: `tim` time, `flu` flutter, `sat` saturation, `fbk` feedback up to 110 %.
+- **Presets for the spiral delay:** `pre` chooses `Spi` spiral, `Cho` chorus, `Pha` phaser, `Res` resonator or `Wob` wobble to start from.
+- **`frq` of the spiral delay goes from 0 to 99:** up to 28 slow, 0.05-30 Hz, from 29 on exact semitones. A dot in front of the number marks the
+  root and the fifth of the kit's scale.
+- **Stereo spread:** `spr` makes all three delays wider. It replaces the ping-pong delay.
+- **`Dub`:** the voices fade out over two bars, so that only the echoes are left, and its noise is no longer louder than the beat.
 - The spiral delay has no sync any more.
-- Kits with the spiral delay from 1.11b and 1.12b are converted when you load them. Step automation of its `frq` and `tim` is not, so check it.
-- Older versions don't know the tape and play the spiral delay of new kits at another `frq`.
+- Older kits are converted when you load them: ping-pong becomes `Fre` with full `spr` and the same time, and the spiral delay of 1.11b and 1.12b gets
+  the nearest new `frq`. Step automation of its `frq` and `tim` is not converted, so check it.
+- Older versions play kits with the tape without an effect, and the spiral delay of new kits at another `frq`.
 
 Everything else is the same as in 1.12b.
 

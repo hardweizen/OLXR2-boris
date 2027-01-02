@@ -44,7 +44,7 @@ enum
 	MFX_EQ_MID,
 	MFX_EQ_HIGH,
 	MFX_EQ_FREQ,		//of the mid band
-	MFX_FX_SPREAD,		//stereo width of the delays (kits with it have the spiral delay's shift of 1.13, see kitEngines_convertSpiral)
+	MFX_FX_SPREAD,		//stereo width of the delays (kits with it have the spiral delay's shift of 1.13, see kitEngines_convertDelay)
 	NUM_MASTER_FX
 };
 

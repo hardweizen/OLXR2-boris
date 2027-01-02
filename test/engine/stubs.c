@@ -31,6 +31,7 @@ void euklid_setSteps(uint8_t trackNr, uint8_t value, uint8_t patternNr) { }
 void led_updateSeqLeds(void) { }
 uint8_t menu_getActiveVoice(void) { return 0; }
 uint8_t menu_getSubPage(void) { return 0; }
+uint8_t menu_fxSubPage(void) { return 0; }
 uint8_t menu_getViewedPattern(void) { return 0; }
 void menu_repaint(void) { }
 void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle) { }

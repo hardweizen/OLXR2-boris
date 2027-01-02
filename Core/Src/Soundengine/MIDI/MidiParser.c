@@ -1177,7 +1177,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 #if USE_REVERB
 				if(value.itg > FX_REVERB) break;
 #else
-				if(value.itg > FX_SPIRAL) break;
+				if(value.itg > FX_TAPE) break;
 #endif
 #if 1
 #if USE_REVERB
@@ -1190,8 +1190,8 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				//change visible parameters to selected FX type
 				if(menu_activePage == FX_MODE_PAGE)
 				{
-					if(menu_getSubPage() != fxBus.fxType && menu_getSubPage() < FX_REVERB_SUB_PAGE)
-						menu_switchSubPage(fxBus.fxType, 1 );
+					if(menu_getSubPage() != menu_fxSubPage() && menu_getSubPage() < FX_REVERB_SUB_PAGE)
+						menu_switchSubPage(menu_fxSubPage(), 1 );
 				}
 #endif
 				break;
@@ -1240,6 +1240,8 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			case CC2_FX_DELAY_TYPE:
 				{
 					const uint8_t oldType = fxBus.delay.delayType;
+					if(value.itg == DELAY_PINGPONG)	//(step automation of an older kit)
+						value.itg = DELAY_NORMAL;
 					fxBus.delay.delayType = value.itg;
 					//the time and range settings mean something else for each type
 					if(value.itg != oldType && value.itg != DELAY_SYNC)
