@@ -100,7 +100,7 @@ The effect `del` starts with `Syn` when you choose it, also in new kits.
 
 - `ton` and `fbk` work as before, `rng` has no function and is hidden. The echo is mono until you turn up `spr`.
 - The delay holds 0.74 s. A note that is longer at a slow tempo is halved and so stays in time: `8D` below 61 bpm, `4` below 81 bpm.
-- Going back to `Del` or `Pp` brings back the time from before.
+- Going back to `Fre` brings back the time from before.
 - Saved with the kit. Versions before 0.11 play such a kit with the ping-pong delay.
 - The ping-pong delay `Pp` is gone, `spr` takes its place. Older kits with it get `Fre` with the same time and full `spr`.
 
