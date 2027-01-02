@@ -494,6 +494,23 @@ static void grainTest(void)
 		CHECK(gain > 0.5 && worst < 0.07, "the first grain: the file from the start on, gain %.2f, largest error %.3f", gain, worst);
 		sampleSource_rest(&SRC);
 	}
+	//no clicks when they walk over an end of the file: with a constant value every step in the output is one
+	{
+		size_t size; uint8_t* w = makeWav(0, 30000, 1, 2, 44140, 0, 0, &size);
+		for(size_t i = size - 60000; i < size; i += 2) w[i] = 0, w[i + 1] = 0x40;
+		writeFile("/streams/008FLAT.WAV", w, size); free(w); sampleStream_scan(); selectFile(8);
+		for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
+		static const int den[] = { 0, 30, 76, 127 }, speed[] = { 0, 31, 95, 127 }, size_[] = { 40, 76, 127 };
+		for(int i = 0; i < 48; i++)
+		{
+			setPar(start, i % 5 * 30); setGrains(size_[i % 3], den[i / 3 % 4], 20, speed[i / 12], 0, 100);
+			voiceControl_noteOn(SLOT, 60, 127); play(20);
+			const double level2 = play(1500);
+			if(maxStep > 260 || level2 < 300) { CHECK(0, "the ends of a file: size %d, density %d, speed %d: step %d, level %.0f", size_[i % 3], den[i / 3 % 4], speed[i / 12], maxStep, level2); }
+		}
+		CHECK(1, "the ends of a file, 48 settings");
+		voiceControl_noteOn(SLOT, 60, 0); play(20); selectFile(0); setPar(start, 64); for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
+	}
 	//levels
 	for(int k = 0; k < 2; k++)
 		for(int d = 0; d <= 127; d += 42)

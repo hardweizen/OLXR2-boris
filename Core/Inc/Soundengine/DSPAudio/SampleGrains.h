@@ -40,8 +40,10 @@ typedef struct
 	float left, right;	//level
 	uint8_t start;		//first sample in this block
 	uint8_t active;
-	uint8_t hard;		//the first one of a hit: without fade in
+	float attack;		//of the first one after a hit or a jump: 1 / the part of its length it fades in. 0: all others
 } SampleGrain;
+
+enum GrainOpening { GRAIN_OPENING_NO, GRAIN_OPENING_HIT, GRAIN_OPENING_JUMP };
 
 typedef struct
 {
@@ -49,7 +51,8 @@ typedef struct
 	float wait;			//samples until the next one
 	float walked;		//frames from the start of the part
 	uint32_t noise;
-	uint8_t opening;	//the next one is the first, at the start
+	uint8_t opening;	//the next one is the first, at the place (enum GrainOpening)
+	uint8_t leaving;	//the place has jumped out of the window: blocks until the old grains are silent
 } SampleGrains;
 
 struct SampleSourceStruct;
