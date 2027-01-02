@@ -188,16 +188,21 @@ void Shard_calcAsync(ShardVoice* v)
 		if(restarts)
 		{
 			//every hit starts from rest, the rest of the previous one fades out
-			v->declick = v->sounding ? v->lastOut : 0.f;
-			SVF_reset(&v->filter);
-			if(v->type == SHARD_STREAM)
+			//(but the grains of a stream may go on, as if nothing had happened)
+			const uint8_t goesOn = v->type == SHARD_STREAM && v->sounding && sampleSource_ringsOn(&v->e.sample);
+			if(!goesOn)
+			{
+				v->declick = v->sounding ? v->lastOut : 0.f;
+				SVF_reset(&v->filter);
+			}
+			if(v->type == SHARD_STREAM && !goesOn)
 			{
 				SampleSource* s = &v->e.sample;
 				s->declick = v->sounding ? s->lastOut : 0.f;
 				memset(s->filter, 0, sizeof(s->filter));
 			}
 			slopeEg2_trigger(&v->oscVolEg);
-			if(v->oscVolEg.state == EG_A)
+			if(v->oscVolEg.state == EG_A && !goesOn)
 				v->oscVolEg.value = 0;
 		}
 		else
@@ -383,6 +388,7 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 	uint8_t active;
 	const uint8_t strike = v->strike;
 	v->strike = 0;
+	float headroom = 1.f;		//(the source comes at this part of its level)
 	switch(v->type)
 	{
 	case SHARD_STRING:
@@ -403,6 +409,21 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 		active = 1;
 		break;
 	case SHARD_STREAM:
+		if(v->e.sample.isGrains)
+		{
+			SampleGrains* const gs = &v->e.sample.m.grains;
+			gs->volume = v->vol * v->egValueOscVol * (v->volumeMod ? v->velo : 1.f);
+			if(strike && gs->carry > 0.f)
+			{
+				//the level jumps to that of the new hit, the old grains stay at theirs (after a much quieter hit nearly)
+				const float carry = gs->volume > 0.f ? v->lastVolume / gs->volume : 1.f;
+				gs->carry = carry < GRAIN_HEADROOM ? carry : GRAIN_HEADROOM;
+				v->lastVolume = carry < GRAIN_HEADROOM ? gs->volume : v->lastVolume * (1.f / GRAIN_HEADROOM);
+				v->freshHit = 0;
+			}
+			if(v->e.sample.grain[GRAIN_TAIL] > 0.f)
+				headroom = GRAIN_HEADROOM;
+		}
 		active = sampleSource_render(&v->e.sample, strike, Shard_sampleSpeed(v), out, right ? outRight : NULL);
 		break;
 	case SHARD_WAVETABLE:
@@ -440,7 +461,7 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 	const float gain = v->freshHit ? v->combinedVolume : v->lastVolume;
 	const float step = (v->combinedVolume - gain) / size;
 	v->freshHit = 0;
-	const int32_t peak = v->type == SHARD_STREAM || v->type == SHARD_WAVETABLE ? Shard_calcSampleLevel(v, buf, right, gain, step, faderVolume, size) :
+	const int32_t peak = v->type == SHARD_STREAM || v->type == SHARD_WAVETABLE ? Shard_calcSampleLevel(v, buf, right, gain * headroom, step * headroom, faderVolume, size) :
 			Shard_calcLevel(v, buf, gain, step, faderVolume, size);
 	v->lastVolume = v->combinedVolume;
 

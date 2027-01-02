@@ -10,8 +10,8 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 
 - **Grains in the engine `stream`:** `lop` has a third setting, `grn`. It plays up to 12 short pieces of a file from the SD card at once, from around `sta`:
   frozen tones, clouds, slow motion.
-- **Six settings on the FM page:** `siz` length of a grain, `den` how many at once, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen,
-  left = backwards), `pit` random pitch, `wid` stereo width. LFO, velocity and steps can change all of them, and `sta`, while they sound.
+- **Seven settings on the FM page:** `siz` length of a grain, `den` how many at once, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen,
+  left = backwards), `pit` random pitch, `wid` stereo width, `tai` tail: how long the last hit rings on under the next one. LFO, velocity and steps can change all of them but `tai`, and `sta`, while they sound.
 - Pitch and speed are independent of each other.
 - The grains are mono with 8 bit. A kit can have either grains or the engine `particle`, not both.
 - Older kits sound the same. Older versions play a kit with `grn` as a normal loop.

@@ -24,6 +24,8 @@
 #define GRAIN_ATTACK_HIT	44.f
 #define GRAIN_ATTACK_JUMP	400.f
 #define GRAIN_FIRST_LENGTH	2048.f		//near the end of the file it begins before the place to get this long
+#define GRAIN_ATTACK_TAIL	132.f		//a hit into the tail of the last one: softer
+#define GRAIN_KNEE			0.75f		//two clouds at once: louder than this part of the most is rounded off
 #define GRAIN_LEAVE_BLOCKS	6			//the fade out before a jump, 9 ms
 _Static_assert(SAMPLE_WINDOW_MIRROR >= GRAIN_BLOCK * 4 + 2, "a grain reads past the end of the window");
 
@@ -56,6 +58,11 @@ uint8_t sampleGrains_setting(const uint16_t par, uint8_t* slot)
 			return groups[i][1];
 		}
 	}
+	if(par == PAR_GRAIN_TAIL)
+	{
+		*slot = sampleStream_slot();
+		return *slot < NUM_VOICE_SLOTS ? GRAIN_TAIL : NUM_GRAIN_SETTINGS;
+	}
 	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
 	{
 		if(par != spread[i] && par != slot_rolePar[i][SAMPLE_ROLE_SIZE])
@@ -77,6 +84,7 @@ void sampleGrains_setParameter(const uint16_t par, const float value)
 }
 //------------------------------------------------------------------------------------
 float sampleGrains_length(const float size)		{ return 5.f * powf(100.f, size); }
+float sampleGrains_tail(const float tail)		{ return tail > 0.f ? 50.f * powf(100.f, tail) : 0.f; }
 float sampleGrains_overlap(const float density)	{ return 0.5f * powf(24.f, density); }
 //------------------------------------------------------------------------------------
 static float grains_random(SampleGrains* g)		//-1..1
@@ -96,16 +104,23 @@ typedef struct
 	float width;
 } GrainPlan;
 
-static void grains_start(SampleSource* s, const GrainPlan* p, const uint8_t at)
+//old: of the tail
+static void grains_start(SampleSource* s, const GrainPlan* p, const uint8_t at, const uint8_t old)
 {
 	SampleGrains* const gs = &s->m.grains;
-	SampleGrain* g = gs->grain;
-	while(g < &gs->grain[SAMPLE_GRAINS] && g->active)
-		g++;
-	if(g == &gs->grain[SAMPLE_GRAINS])
+	SampleGrain* g = NULL;
+	uint8_t num = 0;
+	for(uint8_t i=0;i<SAMPLE_GRAINS_MAX;i++)
+	{
+		if(!gs->grain[i].active)
+			g = &gs->grain[i];
+		else if(old || !gs->grain[i].old)
+			num++;
+	}
+	if(!g || num >= SAMPLE_GRAINS)
 		return;
 
-	const uint8_t first = gs->opening;
+	const uint8_t first = old ? GRAIN_OPENING_NO : gs->opening;
 	float step = p->step;
 	const float pitch = s->grain[GRAIN_PITCH];
 	const float r = grains_random(gs);
@@ -166,11 +181,15 @@ static void grains_start(SampleSource* s, const GrainPlan* p, const uint8_t at)
 	g->attack = 0.f;
 	if(first)
 	{
-		const float samples = first == GRAIN_OPENING_JUMP ? GRAIN_ATTACK_JUMP : p->place == 0 ? GRAIN_ATTACK_START : GRAIN_ATTACK_HIT;
+		const float samples = first == GRAIN_OPENING_JUMP ? GRAIN_ATTACK_JUMP : gs->tail > 0.f ? GRAIN_ATTACK_TAIL :
+				p->place == 0 ? GRAIN_ATTACK_START : GRAIN_ATTACK_HIT;
 		g->attack = samples * 2.f < length ? length / samples : 2.f;
 	}
 	g->active = 1;
-	gs->opening = 0;
+	g->old = old;
+	g->rest = 0.f;
+	if(!old)
+		gs->opening = 0;
 }
 //------------------------------------------------------------------------------------
 //fade: it ends with this block
@@ -180,7 +199,9 @@ static inline __attribute__((always_inline)) void grains_play(SampleGrain* g, co
 	const float step = g->step, dx = g->dx;
 	float t = g->frac, x = g->x;
 	float l = stereo ? g->left : 0.5f * (g->left + g->right), r = g->right;
-	const float dl = fade ? l * (1.f / GRAIN_BLOCK) : 0.f, dr = fade ? r * (1.f / GRAIN_BLOCK) : 0.f;
+	const uint8_t ends = fade || (g->rest > 0.f && g->rest <= GRAIN_BLOCK);
+	const float fall = ends ? 1.f / GRAIN_BLOCK : g->rest > 0.f ? 1.f / g->rest : 0.f;
+	const float dl = l * fall, dr = r * fall;
 	const float attack = g->attack;
 	for(uint32_t i=g->start;i<GRAIN_BLOCK;i++)
 	{
@@ -210,8 +231,78 @@ static inline __attribute__((always_inline)) void grains_play(SampleGrain* g, co
 	g->frac = t - (float)n;
 	g->x = x;
 	g->start = 0;
-	if(fade)
+	if(g->rest > 0.f)
+	{
+		const float gain = 1.f - GRAIN_BLOCK * fall;
+		g->left *= gain;
+		g->right *= gain;
+		g->rest -= GRAIN_BLOCK;
+	}
+	if(ends)
 		g->active = 0;
+}
+//------------------------------------------------------------------------------------
+uint8_t sampleGrains_rings(const SampleSource* s, const uint32_t from)
+{
+	const SampleWindow* const w = &sampleStream.window;
+	return s->grain[GRAIN_TAIL] > 0.f && s->numGrains && !s->m.grains.leaving && from >= w->from && from < w->to
+			&& (w->to == sampleStream.numFrames || w->to - from > 16*GRAIN_BLOCK);
+}
+//------------------------------------------------------------------------------------
+//a hit: the cloud of the last one becomes the tail. What is left of an earlier tail ends with its grains
+static void grains_keep(SampleSource* s, const float carry)
+{
+	SampleGrains* const gs = &s->m.grains;
+	const float samples = sampleGrains_tail(s->grain[GRAIN_TAIL]) * (0.001f * REAL_FS);
+	for(SampleGrain* g=gs->grain;g<&gs->grain[SAMPLE_GRAINS_MAX];g++)
+	{
+		if(!g->active)
+			continue;
+		if(!g->old)
+			g->old = 1;
+		g->left *= carry;
+		g->right *= carry;
+		if(!(g->rest > 0.f && g->rest < samples))
+			g->rest = samples;
+	}
+	gs->oldPlace = gs->place;
+	gs->oldWait = gs->wait;
+	gs->tail = carry;
+	gs->tailStep = carry * GRAIN_BLOCK / samples;
+}
+//more than 12: the ones that are closest to their end make room
+static void grains_limit(SampleGrains* gs, const float length)
+{
+	uint8_t num = 0;
+	for(uint8_t i=0;i<SAMPLE_GRAINS_MAX;i++)
+		num += gs->grain[i].active;
+	const float rest = length < 3*512.f ? length * (1.f / 3.f) : 512.f;
+	while(num-- > SAMPLE_GRAINS)
+	{
+		SampleGrain* last = NULL;
+		for(SampleGrain* g=gs->grain;g<&gs->grain[SAMPLE_GRAINS_MAX];g++)
+		{
+			if(g->active && g->old == 1 && (!last || g->x > last->x))
+				last = g;
+		}
+		if(!last)
+			return;
+		last->old = 2;		//(not again)
+		if(!(last->rest > 0.f && last->rest < rest))
+			last->rest = rest;
+	}
+}
+//most: where the voice would clip
+static inline __attribute__((always_inline)) float grains_round(float x, const float most, const float toMost)
+{
+	x *= toMost;
+	const float over = (fabsf(x) - GRAIN_KNEE) * (1.f / (1.f - GRAIN_KNEE));
+	if(over > 0.f)
+	{
+		const float y = GRAIN_KNEE + (1.f - GRAIN_KNEE) * over / (1.f + over);
+		x = x < 0.f ? -y : y;
+	}
+	return x * most;
 }
 //------------------------------------------------------------------------------------
 void sampleGrains_render(SampleSource* s, const uint8_t strike, const float step, float* left, float* right)
@@ -220,8 +311,15 @@ void sampleGrains_render(SampleSource* s, const uint8_t strike, const float step
 	const SampleWindow* const w = &sampleStream.window;
 	if(strike)
 	{
-		for(uint8_t i=0;i<SAMPLE_GRAINS;i++)
-			gs->grain[i].active = 0;
+		if(gs->carry > 0.f)
+			grains_keep(s, gs->carry);
+		else
+		{
+			for(uint8_t i=0;i<SAMPLE_GRAINS_MAX;i++)
+				gs->grain[i].active = 0;
+			gs->tail = 0.f;
+		}
+		gs->carry = 0.f;
 		gs->opening = GRAIN_OPENING_HIT;
 		gs->leaving = 0;
 		gs->walked = 0.f;
@@ -248,7 +346,9 @@ void sampleGrains_render(SampleSource* s, const uint8_t strike, const float step
 	{
 		gs->opening = GRAIN_OPENING_JUMP;
 		gs->leaving = GRAIN_LEAVE_BLOCKS;
+		gs->tail = 0.f;
 	}
+	gs->place = (float)p.place;
 	if(gs->opening)
 		gs->wait = 0.f;
 
@@ -276,19 +376,41 @@ void sampleGrains_render(SampleSource* s, const uint8_t strike, const float step
 			gs->wait = gap;
 		while(gs->wait < GRAIN_BLOCK)
 		{
-			grains_start(s, &p, (uint8_t)gs->wait);
+			grains_start(s, &p, (uint8_t)gs->wait, 0);
 			const float next = gap * (1.f + 0.6f * spread * grains_random(gs));
 			gs->wait += next < GRAIN_MIN_GAP ? GRAIN_MIN_GAP : next;
 		}
 		gs->wait -= GRAIN_BLOCK;
 		gs->walked += p.walk * GRAIN_BLOCK;
+
+		//the tail goes on where the cloud was, as long as the window reaches there and there are grains left
+		if(gs->tail > 0.f && (gs->oldPlace < (float)p.from || gs->oldPlace >= (float)p.to))
+			gs->tail = 0.f;
+		if(gs->tail > 0.f)
+		{
+			GrainPlan old = p;
+			old.place = (uint32_t)gs->oldPlace;
+			old.level *= gs->tail;
+			if(gs->oldWait > gap)
+				gs->oldWait = gap;
+			while(gs->oldWait < GRAIN_BLOCK)
+			{
+				grains_start(s, &old, (uint8_t)gs->oldWait, 1);
+				const float next = gap * (1.f + 0.6f * spread * grains_random(gs));
+				gs->oldWait += next < GRAIN_MIN_GAP ? GRAIN_MIN_GAP : next;
+			}
+			gs->oldWait -= GRAIN_BLOCK;
+			gs->oldPlace += p.walk * GRAIN_BLOCK;
+			gs->tail -= gs->tailStep;
+		}
+		grains_limit(gs, p.length);
 	}
 
 	//(a fade of all of them together, also if the place comes back meanwhile)
 	const float fadeFrom = gs->leaving ? gs->leaving * (1.f / GRAIN_LEAVE_BLOCKS) : 1.f;
 	const uint8_t isLast = gs->leaving == 1;
 	uint8_t num = 0;
-	for(SampleGrain* g=gs->grain;g<&gs->grain[SAMPLE_GRAINS];g++)
+	for(SampleGrain* g=gs->grain;g<&gs->grain[SAMPLE_GRAINS_MAX];g++)
 	{
 		if(!g->active)
 			continue;
@@ -318,6 +440,17 @@ void sampleGrains_render(SampleSource* s, const uint8_t strike, const float step
 				right[i] *= gain;
 		}
 		gs->leaving--;
+	}
+	if(s->grain[GRAIN_TAIL] > 0.f)
+	{
+		const float most = gs->volume >= 1.f ? 1.f : gs->volume * GRAIN_HEADROOM > 1.f ? 1.f / gs->volume : GRAIN_HEADROOM;
+		const float toMost = 1.f / most, level = most * (1.f / GRAIN_HEADROOM);
+		for(uint32_t i=0;i<GRAIN_BLOCK;i++)
+		{
+			left[i] = grains_round(left[i], level, toMost);
+			if(right)
+				right[i] = grains_round(right[i], level, toMost);
+		}
 	}
 	s->numGrains = num;
 }

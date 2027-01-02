@@ -260,6 +260,7 @@ From version 1.14b on, `lop` has a third setting: `grn`. Now `stream` doesn't pl
 - `spd`: how fast they walk through the file. At 0 they stay, to the left they go backwards. The pitch stays the same.
 - `pit`: random pitch. The left half only detunes, the right half throws in octaves and fifths.
 - `wid`: how wide they spread between left and right.
+- `tai`: the tail. At 0 every hit cuts the grains of the last one. Further right they ring on under the new ones, up to 5 seconds. It works while `sta` stays in the same area of the file.
 
 To begin with, take a file with a long tone or chord, one step, `spd` at 0, and turn `sta` while it sounds. Then let a slow LFO do that. `coa` tunes it.
 

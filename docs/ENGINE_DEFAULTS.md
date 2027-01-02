@@ -120,6 +120,7 @@ With `qnt` on, `coa` shows the note, otherwise the distance to C4 in semitones.
 | `spd` | – | – | – | – | 0 | – | – | – | – | – | – | – | – |
 | `pit` | – | – | – | – | 0 | – | – | – | – | – | – | – | – |
 | `wid` | – | – | – | – | 100 | – | – | – | – | – | – | – | – |
+| `tai` | – | – | – | – | 0 | – | – | – | – | – | – | – | – |
 
 The settings of `stream` are those of its grains, on the page only with `lop` = `grn`.
 

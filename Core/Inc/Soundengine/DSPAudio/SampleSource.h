@@ -88,6 +88,8 @@ uint8_t sampleSource_isStereo(const SampleSource* s);
 void sampleSource_aim(SampleSource* s, const uint32_t from);
 /** a hit: returns 0 if it doesn't start the sample (velocity 0 stops it, "run" lets it go on) */
 uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel);
+/** right after a hit that starts: 1 if the old grains go on under it (the tail), so that nothing is cut off */
+uint8_t sampleSource_ringsOn(SampleSource* s);
 /** the amp envelope has closed */
 void sampleSource_rest(SampleSource* s);
 /** one block. speed: 1 = as recorded. right: only for a stereo file, NULL mixes it to mono. returns 0 when nothing plays any more */

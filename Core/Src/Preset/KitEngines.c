@@ -153,6 +153,7 @@ static void kitEngines_convertStream(uint8_t* params, const uint8_t slot)
 		if(sampleGrains_setting(list[i], &of) < NUM_GRAIN_SETTINGS)
 			params[list[i]] = kitEngines_slotInitValue(info, stockList, i);
 	}
+	params[PAR_GRAIN_TAIL] = 0;
 }
 //---------------------------------------------------
 void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* engines, uint8_t* params)
@@ -708,7 +709,7 @@ uint8_t kitEngines_grainSetting(const uint16_t par)
 {
 	uint8_t slot = 0;
 	const uint8_t setting = sampleGrains_setting(par, &slot);
-	return setting < NUM_GRAIN_SETTINGS && kitEngines[slot] == ENGINE_STREAM ? setting : NUM_GRAIN_SETTINGS;
+	return setting < NUM_GRAIN_SETTINGS && slot < NUM_VOICE_SLOTS && kitEngines[slot] == ENGINE_STREAM ? setting : NUM_GRAIN_SETTINGS;
 }
 //---------------------------------------------------
 uint8_t kitEngines_grainVoice(void)
@@ -728,7 +729,7 @@ uint8_t kitEngines_particleVoice(void)
 //---------------------------------------------------
 uint8_t kitEngines_grainText(const uint8_t setting)
 {
-	static const uint8_t text[NUM_GRAIN_SETTINGS] = { TEXT_GRAIN_SIZE, TEXT_GRAIN_DENSITY, TEXT_GRAIN_SPREAD, TEXT_GRAIN_SPEED, TEXT_GRAIN_PITCH, TEXT_GRAIN_WIDTH };
+	static const uint8_t text[NUM_GRAIN_SETTINGS] = { TEXT_GRAIN_SIZE, TEXT_GRAIN_DENSITY, TEXT_GRAIN_SPREAD, TEXT_GRAIN_SPEED, TEXT_GRAIN_PITCH, TEXT_GRAIN_WIDTH, TEXT_GRAIN_TAIL };
 	return text[setting];
 }
 //---------------------------------------------------
@@ -840,6 +841,8 @@ static void kitEngines_sendSlot(const uint8_t slot, const uint8_t* list)
 	{
 		kitEngines_sendPar(PAR_VELOD6_OPEN);
 	}
+	if(kitEngines[slot] == ENGINE_STREAM)
+		kitEngines_sendPar(PAR_GRAIN_TAIL);
 	const uint8_t changed = kitEngines_separateGrains(kitEngines, activeParameters);
 	if(changed < NUM_VOICE_SLOTS)
 		kitEngines_sendPar(slot_rolePar[changed][SAMPLE_ROLE_LOOP]);
@@ -920,6 +923,8 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 			continue;
 		activeParameters[list[i]] = kitEngines_slotInitValue(info, stockList, i);
 	}
+	if(engine == ENGINE_STREAM)
+		activeParameters[PAR_GRAIN_TAIL] = 0;
 	if(slot == NUM_VOICE_SLOTS-1 && !groupChanged[KEEP_ENVELOPE])
 	{
 		//decay B: the hi-hat's own, otherwise the same as decay A
@@ -960,6 +965,8 @@ void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_
 	{
 		activeParameters[list[i]] = kit[list[i]];
 	}
+	if(engine == ENGINE_STREAM)
+		activeParameters[PAR_GRAIN_TAIL] = kit[PAR_GRAIN_TAIL];
 	if(slot == NUM_VOICE_SLOTS-1)
 	{
 		activeParameters[PAR_VELOD6_OPEN] = kit[PAR_VELOD6_OPEN];

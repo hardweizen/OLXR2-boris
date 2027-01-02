@@ -321,11 +321,12 @@ Up to 12 short pieces of the file at once, taken from around `sta`. They play un
 | `spd` | how fast the place walks through the file: 0 = it stays (frozen), 64 = as recorded, left = backwards |
 | `pit` | random pitch of each grain: left half up to a semitone, right half more and more octaves and fifths |
 | `wid` | random panning. 0 = mono, saves CPU |
+| `tai` | tail: how long the last hit rings on under the next one, up to 5 s. 0 = every hit cuts it. Not for LFO, velocity and steps |
 
 - `sta` is the place, `len` the part they walk through again and again (with `spd`); `coa` `fin` change only the pitch, not the speed.
 - The FM page is empty while `lop` is `off` or `on`.
 - The grains are mono with 8 bit, also from a stereo file.
-- After a big jump of `sta` they start anew within some milliseconds.
+- After a big jump of `sta` (more than about 0.2 s) they start anew within some milliseconds, without a tail.
 - A kit has either grains or `particle`: with `particle` on a voice, `lop` stops at `on`. While a voice plays grains, the engine menu shows `[particle]grn v2` for the others, and a click does nothing.
 - Older versions play such a kit with `lop` = `on`.
 

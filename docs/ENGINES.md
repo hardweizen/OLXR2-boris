@@ -178,7 +178,7 @@ loop the next part is already loaded, so it follows `sta` up to 0.1 s later.
 where it was. Loading and saving take turns with the stream. The autosave waits until the sample is over. A file in more than 32 pieces can't be played
 (`fragments`): copy it onto the card again.
 
-**Grains.** With `lop` = `grn` up to 12 short pieces of the file sound at once. The FM page, empty otherwise, has their settings. All of them can be changed by LFO, velocity and steps.
+**Grains.** With `lop` = `grn` up to 12 short pieces of the file sound at once. The FM page, empty otherwise, has their settings. All of them but `tai` can be changed by LFO, velocity and steps.
 
 | Parameter | Name | Setting |
 |---|---|---|
@@ -188,20 +188,24 @@ where it was. Loading and saving take turns with the stream. The autosave waits 
 | click `wav` | `spd` speed | of the place through the file: -98 to 100 % of the recorded speed, 0: it stays |
 | click `vol` | `pit` random pitch | up to the middle up to a semitone; above it that share of the grains plays an octave up or down or a fifth up |
 | click `frq` | `wid` width | random panning; 0 is mono |
+| one for the whole kit | `tai` tail | how long the cloud of the last hit goes on under the new one: 0 = it is cut, else 50 ms * 100^x, up to 5 s |
 
 The left column is the parameter of the other engines that the setting uses, also by MIDI and in the kit.
 
 - **The place** starts at `sta` and walks with `spd` through the part that `len` gives, again and again. It follows `sta` while the grains sound. Pitch doesn't change the speed.
 - **Memory.** The grains come from a window of 22,264 frames (0.5 s at 44.1 kHz) around the place, mono with 8 bit (mu-law), which the card keeps filled. It shares its RAM with the buffer of the normal
-  playback and the diffuser of particle. If the place jumps out of it, the grains fade out in 1.5 ms and start anew when the card has the first frames; the whole window takes about 35 ms, with a stereo file 70 ms.
+  playback and the diffuser of particle. If the place jumps out of it, the grains fade out in 9 ms and start anew when the card has the first frames; the whole window takes about 35 ms, with a stereo file 70 ms.
 - **Limits.** A grain has to fit into the window: a long one that plays fast is shortened. The pitch of a grain goes up to two octaves up.
-- **The first grain** of a hit starts at the place itself, without fade in, so that a drum keeps its attack.
+- **The first grain** of a hit starts at the place itself and fades in within 1 ms, so that a drum keeps its attack.
+- **The tail.** With `tai` above 0 a hit doesn't cut the old grains: they stay at their level, fade out, and new ones follow them where the old cloud was. The first grain of the new hit then fades in
+  within 3 ms, and what would clip is rounded off. At full density the oldest grains make room, so that there are 12 at once, for some milliseconds up to 16. There is no tail if the new place is
+  outside of the window: after a jump of `sta` by more than about 0.2 s. The amp envelope counts for both clouds.
 - **Level.** The more grains, the quieter each of them. The sum is about as loud as the file.
 - **Either grains or particle.** With particle on any voice, `lop` has no `grn`. While a voice plays grains, the engine menu shows `[particle]grn v2` for the other voices and a click does nothing.
   If both come together anyway, particle stays and `lop` becomes `on`: when a kit or a voice is loaded, or when NRPN 98 sets the engine. `grn` from a step, an LFO or MIDI plays as `on` beside particle.
 - **Turning `lop`** while it plays: it fades out and goes on in the other way.
 - **Older versions** play a kit with `grn` as `on`. Kits from before 1.14b get the standard settings of the grains, which don't sound until `lop` is `grn`.
-- **CPU:** 12 grains in stereo need about 30,000 instructions per block of 64 samples, 4 to 5 grains 10,000. Particle with diffusion needs 24,000.
+- **CPU:** 12 grains in stereo need about 30,000 instructions per block of 64 samples (up to 41,000 for some milliseconds after a hit with a tail), 4 to 5 grains 10,000. Particle with diffusion needs 24,000.
 
 ## Wavetable
 

@@ -152,6 +152,16 @@ uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel)
 	return 1;
 }
 //------------------------------------------------------------------------------------
+uint8_t sampleSource_ringsOn(SampleSource* s)
+{
+	if(!s->isGrains)
+		return 0;
+	const uint8_t rings = s->playing && !s->waiting && s->loaded == s->wanted && s->folder == sampleStream.folder && sampleSource_wantsGrains(s)
+			&& sampleGrains_rings(s, sampleSource_from(s, s->wantedStart));
+	s->m.grains.carry = rings;		//(the level: Shard_calcSyncBlock)
+	return rings;
+}
+//------------------------------------------------------------------------------------
 void sampleSource_rest(SampleSource* s)
 {
 	s->waiting = 0;

@@ -381,6 +381,14 @@ static uint8_t units_grain(const uint8_t setting, const uint8_t v, char* buf)
 		if(x <= 0.5f)
 			return units_print(buf, lroundf(1200.f * log2f(1.f + x * 0.1189f)), "ct");
 		return units_print(buf, lroundf((2.f*x - 1.f) * 100.f), "% jump");
+	case GRAIN_TAIL:
+	{
+		const long ms = lroundf(sampleGrains_tail(x));
+		if(ms < 1000)
+			return units_print(buf, ms, "ms");
+		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld s", ms / 1000, ms % 1000 / 100);
+		return 1;
+	}
 	default:
 		return units_print(buf, lroundf(100.f * x), "%");
 	}
@@ -564,6 +572,8 @@ uint8_t menuUnits_text(const uint16_t par, const uint8_t v, char* buf)
 {
 	if(units_global(par, v, buf))
 		return 1;
+	if(kitEngines_grainSetting(par) == GRAIN_TAIL)		//(one for the kit)
+		return units_grain(GRAIN_TAIL, v, buf);
 	const uint8_t slot = kitEngines_slotOfParam(par);
 	if(slot >= NUM_VOICE_SLOTS)
 		return 0;

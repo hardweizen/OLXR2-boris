@@ -494,6 +494,34 @@ static void grainTest(void)
 		CHECK(gain > 0.5 && worst < 0.07, "the first grain: the file from the start on, gain %.2f, largest error %.3f", gain, worst);
 		sampleSource_rest(&SRC);
 	}
+	//the tail: the cloud of the last hit goes on under the next one
+	setPar(loop, 2); setPar(start, 64); setPar(length, 0); setGrains(76, 76, 38, 63, 0, 100);
+	for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
+	{
+		static const int den[] = { 0, 30, 76, 127 }, size_[] = { 20, 76, 127 };
+		for(int i = 0; i < 24; i++)
+		{
+			const int tail = i < 12 ? 64 : 0;
+			setGrains(size_[i % 3], den[i / 3 % 4], 38, 63, 0, 100); setPar(PAR_GRAIN_TAIL, tail);
+			voiceControl_noteOn(SLOT, 60, 127); play(400); grainMost = 0;
+			int kept = 0, left = 0;
+			for(int h = 0; h < 20; h++)
+			{
+				const int before = SRC.numGrains;
+				voiceControl_noteOn(SLOT, 60, h % 2 ? 127 : 60); playGrains(1, 0, 1); kept += before && SRC.numGrains >= before; left += before;
+				playGrains(20 + 7 * h, 0, 1);
+			}
+			CHECK(grainMost <= 16 && (!tail || !left || kept >= 1), "tail %d, size %d, density %d: %d grains at most, goes on at %d of 20 hits", tail, size_[i % 3], den[i / 3 % 4], grainMost, kept);
+			playGrains(4000, 0, 1);
+			int old = 0;
+			for(int k = 0; k < 16; k++) old += SRC.m.grains.grain[k].active && SRC.m.grains.grain[k].old;
+			CHECK(!old && SRC.m.grains.tail <= 0.f && SRC.numGrains <= 12, "the tail has ended");
+		}
+		setPar(PAR_GRAIN_TAIL, 127);
+		for(int k = 0; k < 400; k++) { if(k % 5 == 0) setPar(start, HAL_RNG_GetRandomNumber(NULL) >> 25); voiceControl_noteOn(SLOT, 60, 127); playGrains(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40, 0, 1); }
+		CHECK(SRC.playing && SRC.numGrains <= 16, "many hits with a long tail");
+		setPar(PAR_GRAIN_TAIL, 0); voiceControl_noteOn(SLOT, 60, 0); play(20); setPar(start, 64);
+	}
 	//no clicks when they walk over an end of the file: with a constant value every step in the output is one
 	{
 		size_t size; uint8_t* w = makeWav(0, 30000, 1, 2, 44140, 0, 0, &size);
@@ -509,6 +537,18 @@ static void grainTest(void)
 			if(maxStep > 260 || level2 < 300) { CHECK(0, "the ends of a file: size %d, density %d, speed %d: step %d, level %.0f", size_[i % 3], den[i / 3 % 4], speed[i / 12], maxStep, level2); }
 		}
 		CHECK(1, "the ends of a file, 48 settings");
+		//hits into the tail: with every density, loud and quiet, closed and open envelope
+		int worst = 0, cut = 0;
+		for(int i = 0; i < 72; i++)
+		{
+			setPar(start, 64); setGrains(size_[i % 3], den[i / 3 % 4], 20, 63, 0, 100); setPar(PAR_VELOD1, i / 36 ? 127 : 60);
+			setPar(PAR_GRAIN_TAIL, i / 12 % 3 * 50);
+			voiceControl_noteOn(SLOT, 60, 127); play(100); int most = 0;
+			for(int h = 0; h < 12; h++) { voiceControl_noteOn(SLOT, 60, h % 2 ? 127 : 50); play(25 + 5 * h); if(maxStep > most) most = maxStep; }
+			if(i / 12 % 3 == 0) { if(most > cut) cut = most; } else if(most > worst) { worst = most; printf("  size %d, density %d, tail %d, decay %d: step %d\n", size_[i % 3], den[i / 3 % 4], i / 12 % 3 * 50, i / 36, most); }
+		}
+		CHECK(worst < cut, "hits into the tail: largest step %d, without it %d", worst, cut);
+		setPar(PAR_VELOD1, 127); setPar(PAR_GRAIN_TAIL, 0);
 		voiceControl_noteOn(SLOT, 60, 0); play(20); selectFile(0); setPar(start, 64); for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
 	}
 	//levels

@@ -225,7 +225,7 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
 
 **Grains:** with `lop` = `grn` the engine plays up to 12 short pieces of the file at once, from around `sta`: frozen tones, clouds, slow motion. Then the FM page has the settings `siz` length
-of a grain, `den` how many, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen, left = backwards), `pit` random pitch and `wid` stereo width. Pitch and speed are
+of a grain, `den` how many, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen, left = backwards), `pit` random pitch, `wid` stereo width and `tai` how long the last hit rings on under the next one. Pitch and speed are
 independent of each other. The grains are mono with 8 bit. A kit can have either grains or the engine `particle`: with one of them
 in use, the other can't be chosen.
 

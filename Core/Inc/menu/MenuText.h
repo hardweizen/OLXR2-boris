@@ -819,6 +819,7 @@ const char shortNames[][4]  =
 	{"spd"},
 	{"pit"},
 	{"wid"},
+	{"tai"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -1058,6 +1059,7 @@ const char longNames[][16] =
 	{"Speed"},
 	{"Rnd.Ptch"},
 	{"Width"},
+	{"Tail"},
 };
 
 
