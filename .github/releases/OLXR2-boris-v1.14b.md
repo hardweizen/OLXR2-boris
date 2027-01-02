@@ -1,4 +1,4 @@
-<!-- title: grains and sliced loops in the engine stream -->
+<!-- title: sliced loops in the engine stream -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
@@ -8,14 +8,9 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 
 ## New in 1.14b
 
-- **Grains in the engine `stream`:** `lop` has a third setting, `grn`. It plays up to 12 short pieces of a file from the SD card at once, from around `sta`:
-  frozen tones, clouds, slow motion.
-- **Seven settings on the FM page:** `siz` length of a grain, `den` how many at once, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen,
-  left = backwards), `pit` random pitch, `wid` stereo width, `tai` tail: how long the last hit rings on under the next one. LFO, velocity and steps can change all of them but `tai`, and `sta`, while they sound.
-- Pitch and speed are independent of each other.
-- The grains are mono with 8 bit. A kit can have either grains or the engine `particle`, not both.
-- **Parts of a file:** `lop` on `8` or `16` cuts the file into that many equal parts. `sta` is the number of the part, a hit plays it once. Hold a step and turn `sta` to give it its own part.
-- Older kits sound the same. Older versions play a kit with `grn`, `8` or `16` as a normal loop.
+- **Slices in the engine `stream`:** `lop` on `8`, `16` or `32` cuts a file from the SD card into that many equal slices. `sta` is the number of the slice, a hit plays it once.
+- Hold a step and turn `sta` to give it its own slice, or let an LFO or velocity choose. `len` makes the slices shorter.
+- Older kits sound the same. Older versions play a kit with slices as a normal loop.
 
 Everything else is the same as in 1.13b.
 
@@ -38,7 +33,7 @@ Everything else is the same as in 1.13b.
 - **New voice engines:** String and Particle (from Mutable Instruments Plaits by way of
   [SHARD-02](https://github.com/olloylv/shard-lxr02)), Sine and FM (from MONO2K) and VA
   (from Plaits), for any voice.
-- **Samples** of any length straight from the SD card, on one voice, also as grains.
+- **Samples** of any length straight from the SD card, on one voice, also cut into slices.
 - **Your own wavetables** from the LXR's memory, on any voice.
 - **MIDI tracks** for VSTs and external synths, with their audio back in by USB.
 - **Scales:** one root note and scale for the kit, switched on per voice, so random knob turns stay in key.

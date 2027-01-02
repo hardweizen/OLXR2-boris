@@ -23,16 +23,6 @@
 #define SAMPLE_HEAD_SECTORS		5		//in the voice: 29 ms mono, 14 ms stereo (16 bit)
 #define SAMPLE_RING_SECTORS		16		//power of 2. 92 ms mono, 46 ms stereo
 
-//the window for the grains: 8 bit (mu-law), mono. It shares its RAM with the ring and the diffuser of the engine particle
-#define SAMPLE_DIFFUSER_SIZE	8192		//16 bit
-#define SAMPLE_LANDING			4			//sectors per read, in front of the window
-#define SAMPLE_WINDOW_MIRROR	264			//its first frames again behind the last one
-#define SAMPLE_WINDOW_CHUNK		(SAMPLE_LANDING * SAMPLE_SECTOR / 2)	//most frames per read
-#define SAMPLE_WINDOW_SIZE		(SAMPLE_RING_SECTORS * SAMPLE_SECTOR + 2 * SAMPLE_DIFFUSER_SIZE - SAMPLE_LANDING * SAMPLE_SECTOR)
-#define SAMPLE_WINDOW_FRAMES	(SAMPLE_WINDOW_SIZE - SAMPLE_WINDOW_MIRROR)		//0.5 s
-#define SAMPLE_WINDOW_WANTED	(SAMPLE_WINDOW_FRAMES - 2 * SAMPLE_WINDOW_CHUNK)
-#define SAMPLE_WINDOW_BEFORE	(SAMPLE_WINDOW_WANTED * 2 / 5)		//the place: 0.18 s behind its start
-
 #define SAMPLE_FOLDERS			32		//below "streams"
 #define SAMPLE_PASSES			32		//power of 2, more than fit into the ring (one sector each)
 #define SAMPLE_WHOLE			0xffffffffu
@@ -45,12 +35,6 @@ typedef struct
 	uint32_t base;				//its number in the ring
 	uint32_t repeats;			//a very short one stays in the ring and is played several times
 } SamplePass;
-
-//the frames from..to - 1 of the file are there, frame n at n % SAMPLE_WINDOW_FRAMES
-typedef struct
-{
-	volatile uint32_t from, to;
-} SampleWindow;
 
 typedef struct
 {
@@ -85,27 +69,10 @@ typedef struct
 	volatile uint8_t loop;
 	volatile uint32_t part;			//frames of a pass (setting "len"), SAMPLE_WHOLE: to the end of the file
 	volatile uint32_t least;		//frames in the time that one read of the card should last at least
-	SampleWindow window;			//lop = grn
-	volatile uint8_t usesDiffuser;	//the window has its RAM
 } SampleStream;
 
 extern SampleStream sampleStream;
-typedef union
-{
-	struct
-	{
-		uint8_t ring[SAMPLE_RING_SECTORS * SAMPLE_SECTOR];
-		int16_t diffuser[SAMPLE_DIFFUSER_SIZE];		//ShardEngines.c
-	} stream;
-	struct
-	{
-		uint8_t landing[SAMPLE_LANDING * SAMPLE_SECTOR];
-		uint8_t window[SAMPLE_WINDOW_SIZE];
-	} grains;
-} SampleStreamMemory;
-extern SampleStreamMemory sampleStream_memory;
-#define sampleStream_ring		sampleStream_memory.stream.ring
-#define sampleStream_window		sampleStream_memory.grains.window
+extern uint8_t sampleStream_ring[SAMPLE_RING_SECTORS * SAMPLE_SECTOR];
 
 typedef struct
 {
@@ -136,8 +103,6 @@ void sampleStream_task(void);
 void sampleStream_yieldCard(void);
 /** a part that begins at from. sector: the first one that comes from the ring */
 SamplePass sampleStream_pass(const uint32_t from, const uint32_t to, const uint32_t sector, const uint32_t base);
-/** the frames that the grains should have around a place in the part partFrom..partTo - 1 */
-void sampleStream_windowAround(const uint32_t place, const uint32_t partFrom, const uint32_t partTo, uint32_t* from, uint32_t* to);
 /** the sector of a frame */
 uint32_t sampleStream_sector(const uint32_t frame);
 /** a sample is playing: no autosave now */

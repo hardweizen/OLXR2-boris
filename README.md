@@ -218,18 +218,12 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 - **Numbers:** `smp` is the number of the file within its folder, for turning through the folder or for steps. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
   others fill the free ones in alphabetical order. Up to 128 files per folder; the LXR shows the card's short names of 8 characters.
 - **Parts of a file:** `sta` is where a hit starts, `len` how many steps it lasts (`all` = to the end). With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece, in time.
+- **Slices:** `lop` on `8`, `16` or `32` cuts the file into that many equal slices. `sta` is the number of the slice, a hit plays it once. Steps, an LFO or velocity can choose it: for chopping drum loops.
 - **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
   changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.
 - **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.
 - **As on any voice:** filter, amp envelope, drive, LFO, velocity, sends, performance effects. `coa` 0 is the original speed; tuning and step notes
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
-
-**Parts:** with `lop` on `8` or `16` the file is cut into that many equal parts. `sta` is the number of the part, a hit plays it once. Steps, an LFO or velocity can choose it: for chopping drum loops.
-
-**Grains:** with `lop` = `grn` the engine plays up to 12 short pieces of the file at once, from around `sta`: frozen tones, clouds, slow motion. Then the FM page has the settings `siz` length
-of a grain, `den` how many, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen, left = backwards), `pit` random pitch, `wid` stereo width and `tai` how long the last hit rings on under the next one. Pitch and speed are
-independent of each other. The grains are mono with 8 bit. A kit can have either grains or the engine `particle`: with one of them
-in use, the other can't be chosen.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 

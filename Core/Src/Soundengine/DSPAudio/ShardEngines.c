@@ -32,7 +32,6 @@
  * THE SOFTWARE.
  */
 #include "Soundengine/DSPAudio/ShardEngines.h"
-#include "Soundengine/SampleStream.h"
 #include "Soundengine/config.h"
 #include "main.h"
 #include <math.h>
@@ -331,9 +330,9 @@ void shardString_render(ShardString* s, const uint8_t trigger, const float f0, f
 //====================================================================================
 //the diffuser (a small reverb) needs 16 KB: there is one, for the first voice that wants it. The
 //other particle voices are dry meanwhile
-#define DIFFUSER_SIZE	SAMPLE_DIFFUSER_SIZE
+#define DIFFUSER_SIZE	8192
 #define DIFFUSER_MASK	(DIFFUSER_SIZE-1)
-#define diffuser_buffer	sampleStream_memory.stream.diffuser		//the grains of the engine stream need it, too
+INDTCMZ static int16_t diffuser_buffer[DIFFUSER_SIZE];
 static struct
 {
 	uint8_t slotPlus1;		//the voice that uses it, 0: none
@@ -346,11 +345,6 @@ static struct
 //------------------------------------------------------------------------------------
 static uint8_t diffuser_claim(const uint8_t slot)
 {
-	if(sampleStream.usesDiffuser)
-	{
-		diffuser.slotPlus1 = 0;
-		return 0;
-	}
 	if(diffuser.slotPlus1 == slot + 1)
 		return 1;
 	if(diffuser.slotPlus1)

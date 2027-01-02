@@ -131,13 +131,7 @@ void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint
 //no card (the stream itself: test/engine/stream.sh)
 #include "Soundengine/SampleStream.h"
 SampleStream sampleStream;
-#ifdef SAMPLE_DIFFUSER_SIZE
-SampleStreamMemory sampleStream_memory;
-uint8_t sampleStream_slot(void) { return 0xff; }
-void sampleStream_windowAround(const uint32_t place, const uint32_t partFrom, const uint32_t partTo, uint32_t* from, uint32_t* to) { *from = *to = 0; }
-#else
 uint8_t sampleStream_ring[SAMPLE_RING_SECTORS * SAMPLE_SECTOR];
-#endif
 volatile SampleStreamStats sampleStream_stats;
 #ifdef SAMPLE_PASSES
 SamplePass sampleStream_pass(const uint32_t from, const uint32_t to, const uint32_t sector, const uint32_t base) { return (SamplePass){ .from = from, .to = to, .sector = sector, .base = base, .repeats = 1 }; }

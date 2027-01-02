@@ -455,9 +455,6 @@ uint8_t modTargetNameIdx(const uint8_t idx)
 	const uint8_t midi = kitEngines_midiSetting(par);
 	if(midi < NUM_MIDI_SETTINGS)
 		return kitEngines_midiText(midi);
-	const uint8_t grain = kitEngines_grainSetting(par);
-	if(grain < NUM_GRAIN_SETTINGS)
-		return kitEngines_grainText(grain);
 	if(kitEngines_isHiddenParam(par))
 		return MOD_TARGET_HIDDEN;
 	const uint8_t slot = kitEngines_rolePar2Slot(par);

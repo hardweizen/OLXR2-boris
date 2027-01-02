@@ -55,39 +55,19 @@ void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t val
 	case SAMPLE_ROLE_TRIGGER:	s->run = value != 0;		break;
 	case SAMPLE_ROLE_START:		s->start = flt < 0.f ? 0.f : flt > 1.f ? 1.f : flt;		break;
 	case SAMPLE_ROLE_LENGTH:	s->length = value < NUM_SAMPLE_LENGTHS ? value : NUM_SAMPLE_LENGTHS-1;	break;
-	default:												break;	//(the size of the grains: sampleGrains_setParameter)
+	default:												break;
 	}
 }
-uint8_t sampleSource_wantsGrains(const SampleSource* s)
-{
-	if(s->loop != SAMPLE_LOOP_GRAINS)
-		return 0;
-	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
-	{
-		if(voiceSlots[i].engine == ENGINE_PARTICLE)
-			return 0;
-	}
-	return 1;
-}
+//------------------------------------------------------------------------------------
 uint8_t sampleSource_numSlices(const uint8_t loop)
 {
-	return loop == SAMPLE_LOOP_SLICES8 ? 8 : loop == SAMPLE_LOOP_SLICES16 ? 16 : 0;
+	return loop >= SAMPLE_LOOP_SLICES8 && loop < NUM_SAMPLE_LOOPS ? (uint8_t)(8 << (loop - SAMPLE_LOOP_SLICES8)) : 0;
 }
 uint8_t sampleSource_slice(const float start, const uint8_t numSlices)
 {
 	//(as from a knob, 0-127: the same number of values for each one)
 	return (uint8_t)((uint32_t)(start * 127.f + 0.01f) * numSlices / 128);
 }
-//the part is played again and again
-static uint8_t sampleSource_repeats(const SampleSource* s)
-{
-	return s->loop == SAMPLE_LOOP_ON || s->loop == SAMPLE_LOOP_GRAINS;
-}
-uint8_t sampleSource_isStereo(const SampleSource* s)
-{
-	return s->isGrains ? s->grain[GRAIN_WIDTH] > 0.f : sampleStream.channels == 2;
-}
-//------------------------------------------------------------------------------------
 uint32_t sampleSource_startFrame(const float start)
 {
 	//(the last step still leaves something. In double: float has 24 bits)
@@ -139,33 +119,17 @@ static void sampleSource_end(SampleSource* s)
 	sampleSource_aim(s, sampleSource_from(s, s->start));	//the main loop gets ready for the next hit
 	s->playing = 0;
 	s->stop = 0;
-	s->numGrains = 0;
-}
-//one block of the fade out is over
-static void sampleSource_nextStop(SampleSource* s)
-{
-	if(++s->stop <= SAMPLE_FADE_BLOCKS)
-		return;
-	sampleSource_end(s);
-	if(s->changing)
-	{
-		s->changing = 0;
-		s->wanted = s->number;
-		s->wantedStart = s->start;
-		s->waiting = SAMPLE_WAIT_BLOCKS;
-	}
 }
 //------------------------------------------------------------------------------------
 uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel)
 {
-	s->changing = 0;
 	if(vel == 0)
 	{
 		s->stop = 1;
 		return 0;
 	}
 	if(s->run && s->playing && !s->stop && s->number == s->loaded && s->folder == sampleStream.folder
-			&& (sampleSource_repeats(s) || s->frame + (uint32_t)(SAMPLE_RUN_REST * sampleStream.rate) < sampleStream.pass.to))
+			&& (s->loop == SAMPLE_LOOP_ON || s->frame + (uint32_t)(SAMPLE_RUN_REST * sampleStream.rate) < sampleStream.pass.to))
 		return 0;
 	s->wanted = s->number;
 	s->wantedStart = s->start;
@@ -173,20 +137,9 @@ uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel)
 	return 1;
 }
 //------------------------------------------------------------------------------------
-uint8_t sampleSource_ringsOn(SampleSource* s)
-{
-	if(!s->isGrains)
-		return 0;
-	const uint8_t rings = s->playing && !s->waiting && s->loaded == s->wanted && s->folder == sampleStream.folder && sampleSource_wantsGrains(s)
-			&& sampleGrains_rings(s, sampleSource_from(s, s->wantedStart));
-	s->m.grains.carry = rings;		//(the level: Shard_calcSyncBlock)
-	return rings;
-}
-//------------------------------------------------------------------------------------
 void sampleSource_rest(SampleSource* s)
 {
 	s->waiting = 0;
-	s->changing = 0;
 	if(s->playing)
 		sampleSource_end(s);
 }
@@ -197,7 +150,7 @@ static uint32_t sampleSource_edge(const SampleSource* s, float* gain, float* gai
 	const SamplePass* const p = &sampleStream.pass;
 	const uint32_t half = (p->to - p->from) / 2;
 	const uint32_t in = p->from == 0 ? 0 : half < SAMPLE_FADE_IN ? half : SAMPLE_FADE_IN;
-	const uint32_t out = p->to == sampleStream.numFrames && (p->from == 0 || !sampleSource_repeats(s)) ? 0 : half < SAMPLE_FADE_OUT ? half : SAMPLE_FADE_OUT;
+	const uint32_t out = p->to == sampleStream.numFrames && (p->from == 0 || s->loop != SAMPLE_LOOP_ON) ? 0 : half < SAMPLE_FADE_OUT ? half : SAMPLE_FADE_OUT;
 	if(s->frame < p->from + in)
 	{
 		*gainStep = 1.f / in;
@@ -222,9 +175,9 @@ static uint32_t sampleSource_find(SampleSource* s, const uint8_t** data, uint8_t
 	SamplePass* const p = &sampleStream.pass;
 	if(s->frame >= p->to)
 	{
-		if(p->repeats > 1 && sampleSource_repeats(s))
+		if(p->repeats > 1 && s->loop == SAMPLE_LOOP_ON)
 			p->repeats--;
-		else if(!sampleSource_repeats(s))
+		else if(s->loop != SAMPLE_LOOP_ON)
 		{
 			*data = silence;
 			*gain = *gainStep = 0.f;
@@ -250,7 +203,7 @@ static uint32_t sampleSource_find(SampleSource* s, const uint8_t** data, uint8_t
 		if(first >= p->sector && p->repeats <= 1)
 			sampleStream.consumed = p->base + first - p->sector;
 	}
-	#define SECTOR_DATA(n)	((n) < p->sector ? &s->m.head[((n) - sampleStream.headSector) * SAMPLE_SECTOR] : &sampleStream_ring[(p->base + (n) - p->sector) % SAMPLE_RING_SECTORS * SAMPLE_SECTOR])
+	#define SECTOR_DATA(n)	((n) < p->sector ? &s->head[((n) - sampleStream.headSector) * SAMPLE_SECTOR] : &sampleStream_ring[(p->base + (n) - p->sector) % SAMPLE_RING_SECTORS * SAMPLE_SECTOR])
 	if(first == last)
 	{
 		*data = SECTOR_DATA(first) + pos % SAMPLE_SECTOR;
@@ -372,29 +325,18 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 
 	float step = speed * sampleStream.rate * (1.f / REAL_FS);
 	if(!(step < SAMPLE_MAX_STEP)) step = SAMPLE_MAX_STEP;
-	//(the grains walk through the part at the speed of the file, at any pitch)
-	sampleSource_measure(s, s->isGrains ? sampleStream.rate * (1.f / REAL_FS) : step);
-	s->blocks++;
-	const uint8_t isReady = s->isGrains == sampleSource_wantsGrains(s);		//else the main loop has to change it first
-	if(!isReady && s->playing && !s->stop && !strike)
-	{
-		//"lop" was turned: fade out, then it goes on the other way
-		s->stop = 1;
-		s->changing = 1;
-	}
-	uint8_t starts = 0;
+	sampleSource_measure(s, step);
 	if(strike)
 		s->waiting = SAMPLE_WAIT_BLOCKS;
 	if(s->waiting)
 	{
 		const uint8_t listed = s->folder == sampleStream.folder;	//else the numbers still mean other files
-		if((s->stop && !s->changing) || (listed && s->failed == s->wanted))
+		if(s->stop || (listed && s->failed == s->wanted))
 			s->waiting = 0;
-		else if(listed && s->loaded == s->wanted && isReady)
+		else if(listed && s->loaded == s->wanted)
 		{
 			s->waiting = 0;
 			sampleSource_start(s);
-			starts = 1;
 		}
 		else
 		{
@@ -410,29 +352,13 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 		s->stop = 0;
 		return 0;
 	}
-	sampleStream.loop = sampleSource_repeats(s);
+	sampleStream.loop = s->loop == SAMPLE_LOOP_ON;
 
 	float gain = 1.f, gainStep = 0.f;
 	if(s->stop)
 	{
 		gain = 1.f - (s->stop - 1) * (1.f / SAMPLE_FADE_BLOCKS);
 		gainStep = -1.f / (SAMPLE_FADE_BLOCKS * SAMPLE_BLOCK);
-	}
-	if(s->isGrains)
-	{
-		sampleGrains_render(s, starts, step, left, right);
-		if(s->stop)
-		{
-			for(uint32_t i=0;i<SAMPLE_BLOCK;i++)
-			{
-				gain += gainStep;
-				left[i] *= gain;
-				if(right)
-					right[i] *= gain;
-			}
-			sampleSource_nextStop(s);
-		}
-		return s->playing || s->waiting;
 	}
 	uint8_t inTime;
 	if(sampleStream.sampleBytes == 2)
@@ -458,11 +384,9 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 			sampleStream_stats.lowest = filled;
 	}
 
-	if(s->stop)
-		sampleSource_nextStop(s);
-	else if(!sampleStream.loop && s->frame >= sampleStream.pass.to + 3)
+	if((s->stop && ++s->stop > SAMPLE_FADE_BLOCKS) || (!sampleStream.loop && s->frame >= sampleStream.pass.to + 3))
 		sampleSource_end(s);
-	return s->playing || s->waiting;
+	return s->playing;
 }
 //------------------------------------------------------------------------------------
 void sampleSource_stopTrack(const uint8_t track)
@@ -476,7 +400,6 @@ void sampleSource_stopTrack(const uint8_t track)
 	if(voiceSlots[slot].engine != ENGINE_STREAM)
 		return;
 	SampleSource* s = &voiceSlots[slot].u.shard.e.sample;
-	s->changing = 0;
 	if(!s->stop)
 		s->stop = 1;
 }

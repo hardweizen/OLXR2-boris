@@ -208,7 +208,7 @@ An engine is what makes the sound. Select a voice, press SHIFT + KIT, turn to an
 | Engine | Good for |
 |---|---|
 | drum, snare, cymbal, hi-hat | the LXR's own drums. The drum engine also makes basses |
-| stream | long samples from the SD card and grains of them, made for the LXR-02 |
+| stream | long samples from the SD card, made for the LXR-02 |
 | VA | analog basses, acid, reese |
 | sine | round kicks, toms, sub |
 | fm | bells, metal, hard basses |
@@ -248,31 +248,15 @@ The engine `stream` plays WAV and AIFF files straight from the SD card, as long 
 
 ### Chopping a loop
 
-From version 1.14b on, `lop` can also be `8` or `16`. The file is cut into that many equal parts, and `sta` is the number of the part. A step plays its part once.
+From version 1.14b on, `lop` can also be `8`, `16` or `32`. The file is cut into that many equal slices, and `sta` is the number of the slice. A step plays its slice once.
 
 1. Take a drum loop that is cut to one or two whole bars, and set `lop` to `16`.
-2. Set a few steps. Hold a step and turn `sta`: this step plays another part.
-3. For surprises, let a random LFO turn `sta`. With `len` you make the parts shorter.
+2. Set a few steps. Hold a step and turn `sta`: this step plays another slice.
+3. For surprises, let a random LFO turn `sta`. With `len` you make the slices shorter.
 
 The FM-1 has no SD card, so `stream` stays silent there. In the browser it plays the samples of an SD card that you open with "The whole SD card", as long as all files together are smaller than 12 MB.
 
 To stop a long sample, mute the track, stop the sequencer or give it a step with velocity 0.
-
-### Grains
-
-From version 1.14b on, `lop` has a third setting: `grn`. Now `stream` doesn't play the file from left to right, but many short pieces from around `sta`, up to 12 at once. A chord becomes a pad that never ends, a voice stands still on one vowel, a beat falls apart. The settings are on the FM page:
-
-- `siz`: how long a grain is. Short ones buzz, long ones flow.
-- `den`: how many sound at once. Far left there are gaps.
-- `spr`: how far they scatter around `sta`. A little of it makes a frozen sound alive.
-- `spd`: how fast they walk through the file. At 0 they stay, to the left they go backwards. The pitch stays the same.
-- `pit`: random pitch. The left half only detunes, the right half throws in octaves and fifths.
-- `wid`: how wide they spread between left and right.
-- `tai`: the tail. At 0 every hit cuts the grains of the last one. Further right they ring on under the new ones, up to 5 seconds. It works while `sta` stays in the same area of the file.
-
-To begin with, take a file with a long tone or chord, one step, `spd` at 0, and turn `sta` while it sounds. Then let a slow LFO do that. `coa` tunes it.
-
-The grains are a bit rougher than the file, they have 8 bit. A kit can have either grains or the engine `particle`. If `lop` has no `grn`, a voice has `particle`.
 
 ## Playing in a scale
 

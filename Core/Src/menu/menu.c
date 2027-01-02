@@ -387,13 +387,6 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_FX_SATURATION, CAT_FX, LONG_FX_SATURATION},/*TEXT_FX_SATURATION*/
 		{SHORT_SPREAD, CAT_FX, LONG_SPREAD},/*TEXT_FX_SPREAD*/
 		{SHORT_FX_PRESET, CAT_FX, LONG_FX_PRESET},/*TEXT_FX_PRESET*/
-		{SHORT_GRAIN_SIZE, CAT_STREAM, LONG_GRAIN_SIZE},/*TEXT_GRAIN_SIZE*/
-		{SHORT_DENSITY, CAT_STREAM, LONG_DENSITY},/*TEXT_GRAIN_DENSITY*/
-		{SHORT_SPREAD, CAT_STREAM, LONG_SPREAD},/*TEXT_GRAIN_SPREAD*/
-		{SHORT_GRAIN_SPEED, CAT_STREAM, LONG_GRAIN_SPEED},/*TEXT_GRAIN_SPEED*/
-		{SHORT_GRAIN_PITCH, CAT_STREAM, LONG_GRAIN_PITCH},/*TEXT_GRAIN_PITCH*/
-		{SHORT_GRAIN_WIDTH, CAT_STREAM, LONG_GRAIN_WIDTH},/*TEXT_GRAIN_WIDTH*/
-		{SHORT_GRAIN_TAIL, CAT_STREAM, LONG_GRAIN_TAIL},/*TEXT_GRAIN_TAIL*/
 
 
 };
@@ -875,12 +868,7 @@ const Page* menu_getPage(const uint8_t page, const uint8_t sub)
 	if(page == FX_MODE_PAGE && sub == FX_DELAY && menu_isDelaySynced())
 		return &menu_syncedDelayPage;
 	if(page <= VOICE7_PAGE && menu_voicePageBuilt[page])
-	{
-		const uint8_t slot = page < NUM_VOICE_SLOTS ? page : NUM_VOICE_SLOTS-1;
-		if(sub == STREAM_GRAIN_PAGE && kitEngines[slot] == ENGINE_STREAM && activeParameters[slot_rolePar[slot][SAMPLE_ROLE_LOOP]] != SAMPLE_LOOP_GRAINS)
-			return &emptyPage;
 		return &menu_voicePages[page][sub];
-	}
 	return &menuPages[page][sub];
 }
 
@@ -906,9 +894,6 @@ uint16_t menu_paramDtype(const uint16_t par)
 				kitEngines_info[engine].roleDtype[role];
 	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS)
 		return DTYPE_0B127;
-	const uint8_t grain = kitEngines_grainSetting(par);
-	if(grain < NUM_GRAIN_SETTINGS)
-		return grain == GRAIN_SPEED ? DTYPE_PM63 : DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
 	if(activeParameters[PAR_FX_TYPE] == FX_SPIRAL)
@@ -3750,8 +3735,6 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 		return !(activeParameters[PAR_FX_TYPE] == FX_SPIRAL) ? value == DELAY_SYNC : value < DELAY_SPIRAL || value >= NUM_DELAY_TYPES ? 0 : value - DELAY_SPIRAL;
 	if(menuId == MENU_USB_AUDIO)
 		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
-	if(menuId == MENU_SAMPLE_LOOP && kitEngines_particleVoice())	//(without "grn" in a kit with particle)
-		return value < SAMPLE_LOOP_GRAINS ? value : value == SAMPLE_LOOP_GRAINS ? SAMPLE_LOOP_ON : (uint8_t)(value - 1);
 	if(menuId == MENU_SAMPLE_SLICE)
 		return (uint8_t)((value & 127) * kitEngines_numSlices() / 128);
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
@@ -3771,8 +3754,6 @@ static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 		return Delay_timeOfNote(place);
 	if(menuId == MENU_USB_AUDIO)
 		return menu_usbAudioOrder[place < sizeof(menu_usbAudioOrder) ? place : sizeof(menu_usbAudioOrder) - 1];
-	if(menuId == MENU_SAMPLE_LOOP && kitEngines_particleVoice())
-		return place < SAMPLE_LOOP_GRAINS ? place : (uint8_t)(place + 1);
 	if(menuId == MENU_SAMPLE_SLICE && kitEngines_numSlices())
 		return (uint8_t)(place * (128 / kitEngines_numSlices()));
 	if(menuId != MENU_AUDIO_OUT)
@@ -3868,8 +3849,7 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 		return midiInputNames[0][0];
 
 	case MENU_SAMPLE_LOOP:
-		//without "grn" in a kit with particle
-		return (uint8_t)(sampleLoopNames[0][0] - (kitEngines_particleVoice() ? 1 : 0));
+		return sampleLoopNames[0][0];
 
 	case MENU_SAMPLE_SLICE:
 		return kitEngines_numSlices();

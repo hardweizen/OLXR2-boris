@@ -87,7 +87,7 @@ extern uint32_t sucessTimer;
 #define MENU_WAVETABLE_SHAPE	42
 #define MENU_WAVETABLE_NUMBER	43
 #define MENU_SAMPLE_LOOP	44
-#define MENU_SAMPLE_SLICE	45		//"sta" with "lop" on 8 or 16: 1 to 8 or 16, stored as 0-127
+#define MENU_SAMPLE_SLICE	45		//"sta" with slices: their number from 1 on, stored as 0-127
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -415,13 +415,6 @@ enum NamesEnum
 	TEXT_FX_SATURATION,
 	TEXT_FX_SPREAD,
 	TEXT_FX_PRESET,
-	TEXT_GRAIN_SIZE,
-	TEXT_GRAIN_DENSITY,
-	TEXT_GRAIN_SPREAD,
-	TEXT_GRAIN_SPEED,
-	TEXT_GRAIN_PITCH,
-	TEXT_GRAIN_WIDTH,
-	TEXT_GRAIN_TAIL,
 
 
 	NUM_NAMES
@@ -613,11 +606,6 @@ enum shortNamesEnum
 	SHORT_FX_FLUTTER,
 	SHORT_FX_SATURATION,
 	SHORT_FX_PRESET,
-	SHORT_GRAIN_SIZE,
-	SHORT_GRAIN_SPEED,
-	SHORT_GRAIN_PITCH,
-	SHORT_GRAIN_WIDTH,
-	SHORT_GRAIN_TAIL,
 
 	
 };
@@ -853,11 +841,6 @@ enum longNamesEnum
 	LONG_FX_FLUTTER,
 	LONG_FX_SATURATION,
 	LONG_FX_PRESET,
-	LONG_GRAIN_SIZE,
-	LONG_GRAIN_SPEED,
-	LONG_GRAIN_PITCH,
-	LONG_GRAIN_WIDTH,
-	LONG_GRAIN_TAIL,
 	
 };
 

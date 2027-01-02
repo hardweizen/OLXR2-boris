@@ -116,13 +116,13 @@ const char sampleLoopNames[][4] =
 	{5},		//number of entries
 	{"off"},
 	{"on"},
-	{"grn"},
 	{"8"},
 	{"16"},
+	{"32"},
 };
 const char sampleLoopLongNames[][10] =
 {
-	{"Off"}, {"On"}, {"Grains"}, {"8 parts"}, {"16 parts"},
+	{"Off"}, {"On"}, {"8 parts"}, {"16 parts"}, {"32 parts"},
 };
 //engine stream: what a step does while the sample plays (enum SampleTrigger)
 const char sampleTriggerNames[][4] =
@@ -817,11 +817,6 @@ const char shortNames[][4]  =
 	{"flu"},
 	{"sat"},
 	{"pre"},
-	{"siz"},
-	{"spd"},
-	{"pit"},
-	{"wid"},
-	{"tai"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -1057,11 +1052,6 @@ const char longNames[][16] =
 	{"Flutter"},
 	{"Satur."},
 	{"Preset"},
-	{"Size"},
-	{"Speed"},
-	{"Rnd.Ptch"},
-	{"Width"},
-	{"Tail"},
 };
 
 

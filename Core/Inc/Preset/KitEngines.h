@@ -122,15 +122,9 @@ uint8_t kitEngines_isHiddenParam(const uint16_t par);
 //what a parameter of a slot with the engine midi does (enum MidiVoiceSetting), otherwise MIDI_SETTING_NONE
 uint8_t kitEngines_midiSetting(const uint16_t par);
 //its name (TEXT_*)
-uint8_t kitEngines_midiText(const uint8_t setting);
-//which setting of the grains a parameter of a slot with the engine stream is (enum GrainSetting), otherwise NUM_GRAIN_SETTINGS
-uint8_t kitEngines_grainSetting(const uint16_t par);
-/** the voice with the engine stream: how many parts "lop" cuts the file into (8, 16), else 0 */
+/** the voice with the engine stream: how many slices "lop" cuts the file into, 0: none */
 uint8_t kitEngines_numSlices(void);
-uint8_t kitEngines_grainText(const uint8_t setting);
-//A kit has either grains (stream with "lop" = "grn") or the engine particle. The voice (1-6) that plays grains / has particle, 0: none
-uint8_t kitEngines_grainVoice(void);
-uint8_t kitEngines_particleVoice(void);
+uint8_t kitEngines_midiText(const uint8_t setting);
 //a parameter of an engine's template page (engines without stock slot): PAR_NONE if hidden;
 //for a role parameter *text becomes its name
 uint16_t kitEngines_templatePar(const uint8_t engine, const uint16_t par, uint8_t* text);
