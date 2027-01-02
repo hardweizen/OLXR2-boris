@@ -50,13 +50,17 @@ void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t val
 	switch(role)
 	{
 	case SAMPLE_ROLE_NUMBER:	s->number = value < NUM_SAMPLES ? value : NUM_SAMPLES-1;	break;
-	case SAMPLE_ROLE_LOOP:		s->loop = value != 0;		break;
+	case SAMPLE_ROLE_LOOP:		s->loop = value < NUM_SAMPLE_LOOPS ? value : NUM_SAMPLE_LOOPS-1;	break;
 	case SAMPLE_ROLE_FOLDER:	s->folder = value & 127;	break;
 	case SAMPLE_ROLE_TRIGGER:	s->run = value != 0;		break;
 	case SAMPLE_ROLE_START:		s->start = flt < 0.f ? 0.f : flt > 1.f ? 1.f : flt;		break;
 	case SAMPLE_ROLE_LENGTH:	s->length = value < NUM_SAMPLE_LENGTHS ? value : NUM_SAMPLE_LENGTHS-1;	break;
-	default:												break;
+	default:												break;	//(the size of the grains: sampleGrains_setParameter)
 	}
+}
+uint8_t sampleSource_isStereo(const SampleSource* s)
+{
+	return s->isGrains ? s->grain[GRAIN_WIDTH] > 0.f : sampleStream.channels == 2;
 }
 //------------------------------------------------------------------------------------
 uint32_t sampleSource_startFrame(const float start)
@@ -103,10 +107,26 @@ static void sampleSource_end(SampleSource* s)
 	sampleSource_aim(s, sampleSource_from(s, s->start));	//the main loop gets ready for the next hit
 	s->playing = 0;
 	s->stop = 0;
+	s->numGrains = 0;
+}
+//one block of the fade out is over
+static void sampleSource_nextStop(SampleSource* s)
+{
+	if(++s->stop <= SAMPLE_FADE_BLOCKS)
+		return;
+	sampleSource_end(s);
+	if(s->changing)
+	{
+		s->changing = 0;
+		s->wanted = s->number;
+		s->wantedStart = s->start;
+		s->waiting = SAMPLE_WAIT_BLOCKS;
+	}
 }
 //------------------------------------------------------------------------------------
 uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel)
 {
+	s->changing = 0;
 	if(vel == 0)
 	{
 		s->stop = 1;
@@ -124,6 +144,7 @@ uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel)
 void sampleSource_rest(SampleSource* s)
 {
 	s->waiting = 0;
+	s->changing = 0;
 	if(s->playing)
 		sampleSource_end(s);
 }
@@ -187,7 +208,7 @@ static uint32_t sampleSource_find(SampleSource* s, const uint8_t** data, uint8_t
 		if(first >= p->sector && p->repeats <= 1)
 			sampleStream.consumed = p->base + first - p->sector;
 	}
-	#define SECTOR_DATA(n)	((n) < p->sector ? &s->head[((n) - sampleStream.headSector) * SAMPLE_SECTOR] : &sampleStream_ring[(p->base + (n) - p->sector) % SAMPLE_RING_SECTORS * SAMPLE_SECTOR])
+	#define SECTOR_DATA(n)	((n) < p->sector ? &s->m.head[((n) - sampleStream.headSector) * SAMPLE_SECTOR] : &sampleStream_ring[(p->base + (n) - p->sector) % SAMPLE_RING_SECTORS * SAMPLE_SECTOR])
 	if(first == last)
 	{
 		*data = SECTOR_DATA(first) + pos % SAMPLE_SECTOR;
@@ -309,18 +330,29 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 
 	float step = speed * sampleStream.rate * (1.f / REAL_FS);
 	if(!(step < SAMPLE_MAX_STEP)) step = SAMPLE_MAX_STEP;
-	sampleSource_measure(s, step);
+	//(the grains walk through the part at the speed of the file, at any pitch)
+	sampleSource_measure(s, s->isGrains ? sampleStream.rate * (1.f / REAL_FS) : step);
+	s->blocks++;
+	const uint8_t isReady = s->isGrains == (s->loop == SAMPLE_LOOP_GRAINS);		//else the main loop has to change it first
+	if(!isReady && s->playing && !s->stop && !strike)
+	{
+		//"lop" was turned: fade out, then it goes on the other way
+		s->stop = 1;
+		s->changing = 1;
+	}
+	uint8_t starts = 0;
 	if(strike)
 		s->waiting = SAMPLE_WAIT_BLOCKS;
 	if(s->waiting)
 	{
 		const uint8_t listed = s->folder == sampleStream.folder;	//else the numbers still mean other files
-		if(s->stop || (listed && s->failed == s->wanted))
+		if((s->stop && !s->changing) || (listed && s->failed == s->wanted))
 			s->waiting = 0;
-		else if(listed && s->loaded == s->wanted)
+		else if(listed && s->loaded == s->wanted && isReady)
 		{
 			s->waiting = 0;
 			sampleSource_start(s);
+			starts = 1;
 		}
 		else
 		{
@@ -343,6 +375,22 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 	{
 		gain = 1.f - (s->stop - 1) * (1.f / SAMPLE_FADE_BLOCKS);
 		gainStep = -1.f / (SAMPLE_FADE_BLOCKS * SAMPLE_BLOCK);
+	}
+	if(s->isGrains)
+	{
+		sampleGrains_render(s, starts, step, left, right);
+		if(s->stop)
+		{
+			for(uint32_t i=0;i<SAMPLE_BLOCK;i++)
+			{
+				gain += gainStep;
+				left[i] *= gain;
+				if(right)
+					right[i] *= gain;
+			}
+			sampleSource_nextStop(s);
+		}
+		return s->playing || s->waiting;
 	}
 	uint8_t inTime;
 	if(sampleStream.sampleBytes == 2)
@@ -368,9 +416,11 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 			sampleStream_stats.lowest = filled;
 	}
 
-	if((s->stop && ++s->stop > SAMPLE_FADE_BLOCKS) || (!s->loop && s->frame >= sampleStream.pass.to + 3))
+	if(s->stop)
+		sampleSource_nextStop(s);
+	else if(!s->loop && s->frame >= sampleStream.pass.to + 3)
 		sampleSource_end(s);
-	return s->playing;
+	return s->playing || s->waiting;
 }
 //------------------------------------------------------------------------------------
 void sampleSource_stopTrack(const uint8_t track)
@@ -384,6 +434,7 @@ void sampleSource_stopTrack(const uint8_t track)
 	if(voiceSlots[slot].engine != ENGINE_STREAM)
 		return;
 	SampleSource* s = &voiceSlots[slot].u.shard.e.sample;
+	s->changing = 0;
 	if(!s->stop)
 		s->stop = 1;
 }

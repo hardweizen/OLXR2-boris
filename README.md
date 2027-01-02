@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.13b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.14b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -223,6 +223,10 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 - **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.
 - **As on any voice:** filter, amp envelope, drive, LFO, velocity, sends, performance effects. `coa` 0 is the original speed; tuning and step notes
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
+
+**Grains:** with `lop` = `grn` the engine plays up to 12 short pieces of the file at once, from around `sta`: frozen tones, clouds, slow motion. Then the FM page has the settings `siz` length
+of a grain, `den` how many, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen, left = backwards), `pit` random pitch and `wid` stereo width. Pitch and speed are
+independent of each other. The grains are mono with 8 bit. While they play, `particle` on another voice has no diffuse room.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 

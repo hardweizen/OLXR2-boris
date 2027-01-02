@@ -387,6 +387,12 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_FX_SATURATION, CAT_FX, LONG_FX_SATURATION},/*TEXT_FX_SATURATION*/
 		{SHORT_SPREAD, CAT_FX, LONG_SPREAD},/*TEXT_FX_SPREAD*/
 		{SHORT_FX_PRESET, CAT_FX, LONG_FX_PRESET},/*TEXT_FX_PRESET*/
+		{SHORT_GRAIN_SIZE, CAT_STREAM, LONG_GRAIN_SIZE},/*TEXT_GRAIN_SIZE*/
+		{SHORT_DENSITY, CAT_STREAM, LONG_DENSITY},/*TEXT_GRAIN_DENSITY*/
+		{SHORT_SPREAD, CAT_STREAM, LONG_SPREAD},/*TEXT_GRAIN_SPREAD*/
+		{SHORT_GRAIN_SPEED, CAT_STREAM, LONG_GRAIN_SPEED},/*TEXT_GRAIN_SPEED*/
+		{SHORT_GRAIN_PITCH, CAT_STREAM, LONG_GRAIN_PITCH},/*TEXT_GRAIN_PITCH*/
+		{SHORT_GRAIN_WIDTH, CAT_STREAM, LONG_GRAIN_WIDTH},/*TEXT_GRAIN_WIDTH*/
 
 
 };
@@ -868,7 +874,12 @@ const Page* menu_getPage(const uint8_t page, const uint8_t sub)
 	if(page == FX_MODE_PAGE && sub == FX_DELAY && menu_isDelaySynced())
 		return &menu_syncedDelayPage;
 	if(page <= VOICE7_PAGE && menu_voicePageBuilt[page])
+	{
+		const uint8_t slot = page < NUM_VOICE_SLOTS ? page : NUM_VOICE_SLOTS-1;
+		if(sub == STREAM_GRAIN_PAGE && kitEngines[slot] == ENGINE_STREAM && activeParameters[slot_rolePar[slot][SAMPLE_ROLE_LOOP]] != SAMPLE_LOOP_GRAINS)
+			return &emptyPage;
 		return &menu_voicePages[page][sub];
+	}
 	return &menuPages[page][sub];
 }
 
@@ -893,6 +904,9 @@ uint16_t menu_paramDtype(const uint16_t par)
 		return kitEngines_info[engine].roleDtype[role];
 	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS)
 		return DTYPE_0B127;
+	const uint8_t grain = kitEngines_grainSetting(par);
+	if(grain < NUM_GRAIN_SETTINGS)
+		return grain == GRAIN_SPEED ? DTYPE_PM63 : DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
 	if(activeParameters[PAR_FX_TYPE] == FX_SPIRAL)
@@ -3843,6 +3857,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_MIDI_INPUT:
 		return midiInputNames[0][0];
 
+	case MENU_SAMPLE_LOOP:
+		return sampleLoopNames[0][0];
+
 	case MENU_SAMPLE_TRIGGER:
 		return sampleTriggerNames[0][0];
 
@@ -4004,6 +4021,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(midiInputNames);
 		break;
 
+	case MENU_SAMPLE_LOOP:
+		p = MENU_ITEM(sampleLoopNames);
+		break;
+
 	case MENU_SAMPLE_TRIGGER:
 		p = MENU_ITEM(sampleTriggerNames);
 		break;
@@ -4061,6 +4082,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_FILTER:			return LONG_ITEM(filterTypes, filterLongNames);
 	case MENU_TRANS:			return LONG_ITEM(transientNames, transientLongNames);
 	case MENU_MODAL_EXCITER:	return LONG_ITEM(modalExciterNames, modalExciterLongNames);
+	case MENU_SAMPLE_LOOP:		return LONG_ITEM(sampleLoopNames, sampleLoopLongNames);
 	case MENU_SAMPLE_TRIGGER:	return LONG_ITEM(sampleTriggerNames, sampleTriggerLongNames);
 	case MENU_SAMPLE_LENGTH:		return LONG_ITEM(sampleLengthNames, sampleLengthLongNames);
 	case MENU_WAVETABLE_LENGTH:	return LONG_ITEM(wavetableLengthNames, wavetableLengthLongNames);

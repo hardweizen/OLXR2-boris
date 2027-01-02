@@ -71,7 +71,7 @@ starts with a grain.
 | 3 | `den` density | grains per second |
 
 There is memory for one diffuser: if several particle voices with diffusion sound at once, the first one
-gets it and the others are dry meanwhile.
+gets it and the others are dry meanwhile. The grains of the engine stream need its memory: as long as a voice has stream with `lop` = `grn`, particle is dry.
 
 SHARD-02's kits can't be exchanged with OpenElixir-02's: its engines have other numbers.
 
@@ -141,7 +141,7 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 | 1 | `smp` sample | number of the file in its folder, 0-127; a click opens the list |
 | 6 | - | the folder, set by the list |
 | 3 | `trg` trigger | `new`: every step starts it. `run`: steps are ignored while it plays |
-| 2 | `lop` loop | `off`, `on`: the part again and again |
+| 2 | `lop` loop | `off`, `on`: the part again and again, `grn`: grains, see below |
 | 4 | `sta` start | 0-127 of the file; a click shows the time |
 | 5 | `len` length | `all`: to the end of the file, or 1 to 64 steps (16th notes) at the current tempo |
 
@@ -177,6 +177,29 @@ loop the next part is already loaded, so it follows `sta` up to 0.1 s later.
 **Card.** The buffer holds 92 ms of a mono or 46 ms of a stereo file (44.1 kHz, 16 bit); an octave up, half of it. If the card takes longer, there is a gap and the sample goes on
 where it was. Loading and saving take turns with the stream. The autosave waits until the sample is over. A file in more than 32 pieces can't be played
 (`fragments`): copy it onto the card again.
+
+**Grains.** With `lop` = `grn` up to 12 short pieces of the file sound at once. The FM page, empty otherwise, has their settings. All of them can be changed by LFO, velocity and steps.
+
+| Parameter | Name | Setting |
+|---|---|---|
+| role 0 | `siz` size | 5 to 500 ms, 5 ms * 100^x |
+| `pwm` | `den` density | 0.5 to 12 grains at once, 0.5 * 24^x; below 1 with gaps |
+| `wav` | `spr` spread | random place, up to 0.18 s before and behind; also makes the distances irregular, by up to 60 % |
+| click `wav` | `spd` speed | of the place through the file: -98 to 100 % of the recorded speed, 0: it stays |
+| click `vol` | `pit` random pitch | up to the middle up to a semitone; above it that share of the grains plays an octave up or down or a fifth up |
+| click `frq` | `wid` width | random panning; 0 is mono |
+
+The left column is the parameter of the other engines that the setting uses, also by MIDI and in the kit.
+
+- **The place** starts at `sta` and walks with `spd` through the part that `len` gives, again and again. It follows `sta` while the grains sound. Pitch doesn't change the speed.
+- **Memory.** The grains come from a window of 22,264 frames (0.5 s at 44.1 kHz) around the place, mono with 8 bit (mu-law), which the card keeps filled. It shares its RAM with the buffer of the normal
+  playback and the diffuser of particle. If the place jumps out of it, the grains fade out in 1.5 ms and start anew when the card has the first frames; the whole window takes about 35 ms, with a stereo file 70 ms.
+- **Limits.** A grain has to fit into the window: a long one that plays fast is shortened. The pitch of a grain goes up to two octaves up.
+- **The first grain** of a hit starts at the place itself, without fade in, so that a drum keeps its attack.
+- **Level.** The more grains, the quieter each of them. The sum is about as loud as the file.
+- **Turning `lop`** while it plays: it fades out and goes on in the other way.
+- **Older versions** play a kit with `grn` as `on`. Kits from before 1.14b get the standard settings of the grains, which don't sound until `lop` is `grn`.
+- **CPU:** 12 grains in stereo need about 30,000 instructions per block of 64 samples, 4 to 5 grains 10,000. Particle with diffusion needs 24,000.
 
 ## Wavetable
 
@@ -386,7 +409,7 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 5 | CC 84 | CC 86 | CC 88 | CC 28 | CC 30 | CC 34 |
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
-With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop, 3 the trigger, 4 the start, 5 the
+With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 0 is the size of the grains, 1 the sample, 2 the loop, 3 the trigger, 4 the start, 5 the
 length and 6 the folder. With wavetable, role 1 is the file, 2 the level of the sub octave, 3 the position,
 4 the wave of the sub octave and 5 the length of the window.
 

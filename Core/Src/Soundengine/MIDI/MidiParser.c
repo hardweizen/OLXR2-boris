@@ -195,6 +195,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 		}
 
 		midiVoice_setParameter(paramNr, value.flt);
+		sampleGrains_setParameter(paramNr, value.flt);
 		//engine specific parameters: handled by the engine the slot runs
 		if(slot_setRoleParameter(paramNr, value.itg, value.flt, isFloatModulator))
 		{
@@ -712,6 +713,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 		}
 
 		midiVoice_setParameter(paramNr, value.flt);
+		sampleGrains_setParameter(paramNr, value.flt);
 		//engine specific parameters: handled by the engine the slot runs
 		if(slot_setRoleParameter(paramNr, value.itg, value.flt, isFloatModulator))
 		{

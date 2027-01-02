@@ -2,7 +2,7 @@
 
 I hate preparing things in advance, and my goldfish brain can't remember too many button combinations. So this manual is for people like me: enough to get a beat going right away, and the rest to look up when you need it.
 
-It covers the LXR-02 (version 1.13b), the FM-1 (1.13b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
+It covers the LXR-02 (version 1.14b), the FM-1 (1.13b) and the browser. It is the same firmware on all three, so there is one manual. Where something differs, it says so.
 
 You don't need a device to follow along: [open the synth in your browser](https://hardweizen.github.io/olxr2-boris-fm1/synth/) and choose a panel.
 
@@ -208,7 +208,7 @@ An engine is what makes the sound. Select a voice, press SHIFT + KIT, turn to an
 | Engine | Good for |
 |---|---|
 | drum, snare, cymbal, hi-hat | the LXR's own drums. The drum engine also makes basses |
-| stream | long samples from the SD card, made for the LXR-02 |
+| stream | long samples from the SD card and grains of them, made for the LXR-02 |
 | VA | analog basses, acid, reese |
 | sine | round kicks, toms, sub |
 | fm | bells, metal, hard basses |
@@ -249,6 +249,21 @@ The engine `stream` plays WAV and AIFF files straight from the SD card, as long 
 The FM-1 has no SD card, so `stream` stays silent there. In the browser it plays the samples of an SD card that you open with "The whole SD card", as long as all files together are smaller than 12 MB.
 
 To stop a long sample, mute the track, stop the sequencer or give it a step with velocity 0.
+
+### Grains
+
+From version 1.14b on, `lop` has a third setting: `grn`. Now `stream` doesn't play the file from left to right, but many short pieces from around `sta`, up to 12 at once. A chord becomes a pad that never ends, a voice stands still on one vowel, a beat falls apart. The settings are on the FM page:
+
+- `siz`: how long a grain is. Short ones buzz, long ones flow.
+- `den`: how many sound at once. Far left there are gaps.
+- `spr`: how far they scatter around `sta`. A little of it makes a frozen sound alive.
+- `spd`: how fast they walk through the file. At 0 they stay, to the left they go backwards. The pitch stays the same.
+- `pit`: random pitch. The left half only detunes, the right half throws in octaves and fifths.
+- `wid`: how wide they spread between left and right.
+
+To begin with, take a file with a long tone or chord, one step, `spd` at 0, and turn `sta` while it sounds. Then let a slow LFO do that. `coa` tunes it.
+
+The grains are a bit rougher than the file, they have 8 bit. While `stream` plays grains, `particle` on another voice loses its small room.
 
 ## Playing in a scale
 

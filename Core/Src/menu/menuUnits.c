@@ -359,6 +359,33 @@ static float units_filterF(const uint8_t v)
 }
 //------------------------------------------------------------------------------------
 //engine specific parameter (role) of a slot
+//the grains of the engine stream
+static uint8_t units_grain(const uint8_t setting, const uint8_t v, char* buf)
+{
+	const float x = units_x(v);
+	switch(setting)
+	{
+	case GRAIN_SIZE:
+		return units_print(buf, lroundf(sampleGrains_length(x)), "ms");
+	case GRAIN_DENSITY:
+	{
+		const long num10 = lroundf(10.f * sampleGrains_overlap(x));
+		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld x", num10 / 10, num10 % 10);
+		return 1;
+	}
+	case GRAIN_SPREAD:		//to both sides
+		return units_print(buf, sampleStream.rate > 0.f ? lroundf(x*x * SAMPLE_WINDOW_BEFORE * 1000.f / sampleStream.rate) : 0, "ms");
+	case GRAIN_SPEED:		//of the file's own
+		return units_printSigned(buf, lroundf((v - 63) * (100.f / 64.f)), "%");
+	case GRAIN_PITCH:		//up to a semitone, then how many of them jump
+		if(x <= 0.5f)
+			return units_print(buf, lroundf(1200.f * log2f(1.f + x * 0.1189f)), "ct");
+		return units_print(buf, lroundf((2.f*x - 1.f) * 100.f), "% jump");
+	default:
+		return units_print(buf, lroundf(100.f * x), "%");
+	}
+}
+//------------------------------------------------------------------------------------
 static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t v, char* buf)
 {
 	const float x = units_x(v);
@@ -425,6 +452,8 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 			snprintf(buf, MENU_UNITS_LEN, "%u:%02u min", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
 			return 1;
 		}
+		if(role == SAMPLE_ROLE_SIZE)
+			return units_grain(GRAIN_SIZE, v, buf);
 		if(role != SAMPLE_ROLE_NUMBER)
 			return 0;
 		sampleStream_name(v, buf);
@@ -553,6 +582,9 @@ uint8_t menuUnits_text(const uint16_t par, const uint8_t v, char* buf)
 			snprintf(buf, MENU_UNITS_LEN, "%lu.%02lu st", (unsigned long)(steps100 / 100), (unsigned long)(steps100 % 100));
 		return 1;
 	}
+	const uint8_t grain = kitEngines_grainSetting(par);
+	if(grain < NUM_GRAIN_SETTINGS)
+		return units_grain(grain, v, buf);
 	for(uint8_t role=0;role<NUM_SLOT_ROLES;role++)
 	{
 		if(slot_rolePar[slot][role] == par)

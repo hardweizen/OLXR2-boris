@@ -110,6 +110,18 @@ const char midiInputNames[][4] =
 	{"off"},
 	{"usb"},
 };
+//engine stream: enum SampleLoop
+const char sampleLoopNames[][4] =
+{
+	{3},		//number of entries
+	{"off"},
+	{"on"},
+	{"grn"},
+};
+const char sampleLoopLongNames[][7] =
+{
+	{"Off"}, {"On"}, {"Grains"},
+};
 //engine stream: what a step does while the sample plays (enum SampleTrigger)
 const char sampleTriggerNames[][4] =
 {
@@ -803,6 +815,10 @@ const char shortNames[][4]  =
 	{"flu"},
 	{"sat"},
 	{"pre"},
+	{"siz"},
+	{"spd"},
+	{"pit"},
+	{"wid"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -1038,6 +1054,10 @@ const char longNames[][16] =
 	{"Flutter"},
 	{"Satur."},
 	{"Preset"},
+	{"Size"},
+	{"Speed"},
+	{"Rnd.Ptch"},
+	{"Width"},
 };
 
 

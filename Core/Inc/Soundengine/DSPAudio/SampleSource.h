@@ -15,10 +15,13 @@
 
 #include <stdint.h>
 #include "Soundengine/SampleStream.h"
+#include "Soundengine/DSPAudio/SampleGrains.h"
 
+enum SampleLoop { SAMPLE_LOOP_OFF, SAMPLE_LOOP_ON, SAMPLE_LOOP_GRAINS, NUM_SAMPLE_LOOPS };
 enum SampleTrigger { SAMPLE_TRIGGER_NEW, SAMPLE_TRIGGER_RUN, NUM_SAMPLE_TRIGGERS };
 
 //role parameters (slot_rolePar): part of the kit format
+#define SAMPLE_ROLE_SIZE	0		//of the grains, see enum GrainSetting for the others
 #define SAMPLE_ROLE_NUMBER	1
 #define SAMPLE_ROLE_LOOP	2
 #define SAMPLE_ROLE_TRIGGER	3
@@ -30,13 +33,14 @@ enum SampleTrigger { SAMPLE_TRIGGER_NEW, SAMPLE_TRIGGER_RUN, NUM_SAMPLE_TRIGGERS
 
 #define SAMPLE_NONE			0xff
 
-typedef struct
+typedef struct SampleSourceStruct
 {
 	volatile uint8_t number;	//settings
 	volatile uint8_t folder;
 	volatile uint8_t run;		//enum SampleTrigger
-	volatile uint8_t loop;
+	volatile uint8_t loop;		//enum SampleLoop
 	volatile uint8_t length;
+	volatile __fp16 grain[NUM_GRAIN_SETTINGS];	//0..1
 	volatile float start;		//0..1 of the file
 	volatile float wantedStart;	//of the last hit
 	volatile uint8_t wanted;	//the file of the last hit
@@ -45,6 +49,10 @@ typedef struct
 	volatile uint8_t playing;
 	volatile uint8_t waiting;	//hit, but the file isn't there yet: blocks until it is given up
 	volatile uint8_t stop;		//fade out
+	volatile uint8_t changing;	//... and go on, "lop" has become grn or something else than grn
+	volatile uint8_t isGrains;	//what m and the memory of the stream are in use for: changed by the main loop while nothing plays
+	volatile uint8_t numGrains;	//that play on in the next block
+	volatile uint8_t blocks;	//counts
 	uint8_t starved;			//no data in the last block
 	uint8_t opening;			//no data yet since the hit
 	uint32_t frame;				//the next one to read
@@ -54,8 +62,12 @@ typedef struct
 	float filter[4];			//s1, s2, a, b
 	float declick, lastOut;
 	int16_t heldRight;			//sample rate reduction: its last sample
-	//the first sectors of a part (sampleStream.headFrame), for a hit that starts there
-	uint8_t head[SAMPLE_HEAD_SECTORS * SAMPLE_SECTOR] __attribute__((aligned(4)));
+	union
+	{
+		//the first sectors of a part (sampleStream.headFrame), for a hit that starts there
+		uint8_t head[SAMPLE_HEAD_SECTORS * SAMPLE_SECTOR] __attribute__((aligned(4)));
+		SampleGrains grains;
+	} m;
 } SampleSource;
 
 void sampleSource_init(SampleSource* s);
@@ -68,6 +80,8 @@ uint32_t sampleSource_startFrame(const float start);
 /** the first and the last frame + 1 of the part: it moves towards the beginning if its length doesn't fit */
 uint32_t sampleSource_from(const SampleSource* s, const float start);
 uint32_t sampleSource_to(const uint32_t from);
+/** the right channel is a different one */
+uint8_t sampleSource_isStereo(const SampleSource* s);
 /** gets the stream ready for a hit that starts at this frame */
 void sampleSource_aim(SampleSource* s, const uint32_t from);
 /** a hit: returns 0 if it doesn't start the sample (velocity 0 stops it, "run" lets it go on) */

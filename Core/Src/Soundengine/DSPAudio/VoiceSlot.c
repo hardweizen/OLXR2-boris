@@ -319,7 +319,7 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 				break;
 			case ENGINE_STREAM:
 				sampleSource_setRole(&s->u.shard.e.sample, role, !isFloatModulator ? itg :
-						(uint8_t)(flt * (role == SAMPLE_ROLE_LENGTH ? NUM_SAMPLE_LENGTHS : 127.f)), flt);
+						(uint8_t)(flt * (role == SAMPLE_ROLE_LENGTH ? NUM_SAMPLE_LENGTHS : role == SAMPLE_ROLE_LOOP ? NUM_SAMPLE_LOOPS : 127)), flt);
 				break;
 			case ENGINE_WAVETABLE:
 			{

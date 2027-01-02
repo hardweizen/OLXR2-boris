@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.13b
+# Cheat sheet: OLXR2+boris 1.14b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -26,6 +26,7 @@ Click the encoder on any setting to see its full name and unit.
 | choose a file from a list, with folders | click on `smp`, turn, click on a folder or file: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
+| turn a sample into a cloud or a frozen sound | engine `stream`: `lop` = `grn`, then the FM page: [grains](#grains-lop--grn) |
 | play your own wavetables | folder `wavetable` on the card, switch the LXR on, then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | reach the SD card from the computer without taking it out | connect USB, SHIFT + CONFIG, press again until `SD card to USB?` appears, click: [SD card on the computer](#sd-card-on-the-computer) |
@@ -273,7 +274,7 @@ also works as a bass with a long decay. New are:
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
-| Stream | WAV and AIFF files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
+| Stream | WAV and AIFF files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream); [grains](#grains-lop--grn) on the FM page |
 | Wavetable | your own wavetables or any WAV or AIFF file as one, on any voice | `pos` `sub` `swv` `wav` `len`, see [wavetables](#wavetables-engine-wavetable) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
@@ -292,7 +293,7 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 |---|---|
 | `smp` | number of the file in its folder; click for the list. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
 | `trg` | `new`: every step starts the sample. `run`: steps are ignored while it plays, for samples longer than the pattern |
-| `lop` | `on`: repeats what it plays |
+| `lop` | `on`: repeats what it plays. `grn`: plays [grains](#grains-lop--grn) of it |
 | `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file |
 | `len` | how much of it is played: `all` = to the end, or `1` `2` `4` ... `64` steps at the current tempo. Near the end of the file the start moves back so that the length fits |
 | `coa` `fin` | speed and pitch together: 0 = original, up to two octaves up |
@@ -307,6 +308,26 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 - Instead of the name: `---` no file with this number, `16/24 bit?` another format, `fragments` copy the file onto the card again.
 - After `sta` has moved, the next hit is some milliseconds late (the card). A running loop follows it with up to 0.1 s of delay.
 - While a sample plays, the autosave waits until it is over. Saving by hand works.
+
+### Grains (`lop` = `grn`)
+
+Up to 12 short pieces of the file at once, taken from around `sta`. They play until the amp envelope closes or the sample is stopped. `sta` can move while they sound: by hand, LFO, velocity or steps.
+
+| Setting (FM page) | What it does |
+|---|---|
+| `siz` | length of a grain, 5 to 500 ms |
+| `den` | how many at once: below 27 with gaps between them, up to 12 |
+| `spr` | how far they scatter around the place, up to 0.18 s to both sides, and how irregular they come |
+| `spd` | how fast the place walks through the file: 0 = it stays (frozen), 64 = as recorded, left = backwards |
+| `pit` | random pitch of each grain: left half up to a semitone, right half more and more octaves and fifths |
+| `wid` | random panning. 0 = mono, saves CPU |
+
+- `sta` is the place, `len` the part they walk through again and again (with `spd`); `coa` `fin` change only the pitch, not the speed.
+- The FM page is empty while `lop` is `off` or `on`.
+- The grains are mono with 8 bit, also from a stereo file.
+- After a big jump of `sta` they start anew within some milliseconds.
+- While they play, `particle` on another voice has no diffuse room (left half of `res`).
+- Older versions play such a kit with `lop` = `on`.
 
 ## Wavetables (engine `wavetable`)
 

@@ -414,7 +414,7 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 		break;
 	}
 	//(a mono file needs no second channel)
-	if(v->type != SHARD_STREAM || sampleStream.channels != 2)
+	if(v->type != SHARD_STREAM || !sampleSource_isStereo(&v->e.sample))
 		right = NULL;
 	if(v->type == SHARD_STREAM)
 		Shard_samplePan(v, right != NULL);

@@ -29,6 +29,9 @@ uint8_t kitEngines[NUM_VOICE_SLOTS] = { ENGINE_DRUM, ENGINE_DRUM, ENGINE_DRUM, E
 uint8_t kitEngines_ram[NUM_KIT_SLOTS][NUM_VOICE_SLOTS];
 uint8_t kitMasterFx_ram[NUM_KIT_SLOTS][NUM_MASTER_FX];
 
+#define NUM_PER_SLOT_GROUPS	21
+#define NUM_SLOT_PARAMS		(6 + NUM_PER_SLOT_GROUPS + NUM_SLOT_ROLES)
+static void kitEngines_slotParams(const uint8_t slot, uint8_t* list);
 static const char kitEngines_signature[4] = { 'O', 'E', '0', '2' };
 //---------------------------------------------------
 void kitEngines_setStock(uint8_t* engines)
@@ -118,6 +121,24 @@ static void kitEngines_convertTrxBd(uint8_t* params, const uint8_t slot)
 		params[PAR_VELOD6_OPEN] = decay;
 }
 //---------------------------------------------------
+//a stream from before 1.14b: the settings of the grains have no meaning there. They get their defaults, for the moment "lop" is turned to "grn"
+static uint8_t kitEngines_slotInitValue(const KitEngineInfo* info, const uint8_t* stockList, const uint8_t i);
+static void kitEngines_convertStream(uint8_t* params, const uint8_t slot)
+{
+	if(params[slot_rolePar[slot][SAMPLE_ROLE_SIZE]] != 0 || params[slot_rolePar[slot][SAMPLE_ROLE_LOOP]] == SAMPLE_LOOP_GRAINS)
+		return;
+	const KitEngineInfo* info = &kitEngines_info[ENGINE_STREAM];
+	uint8_t list[NUM_SLOT_PARAMS], stockList[NUM_SLOT_PARAMS];
+	kitEngines_slotParams(slot, list);
+	kitEngines_slotParams(info->templateSlot, stockList);
+	for(uint8_t i=0;i<NUM_SLOT_PARAMS;i++)
+	{
+		uint8_t of;
+		if(sampleGrains_setting(list[i], &of) < NUM_GRAIN_SETTINGS)
+			params[list[i]] = kitEngines_slotInitValue(info, stockList, i);
+	}
+}
+//---------------------------------------------------
 void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* engines, uint8_t* params)
 {
 	kitEngines_decode(block, size, engines);
@@ -129,6 +150,8 @@ void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* en
 		{
 			if(block[5+slot] == ENGINE_REMOVED)
 				kitEngines_convertTrxBd(params, slot);
+			else if(block[5+slot] == ENGINE_STREAM)
+				kitEngines_convertStream(params, slot);
 		}
 	}
 	const uint8_t numPerf = modTargetVoiceOffsets[LFO_VOICE_PERF-1].end - MOD_TARGET_PERF_START + 1;
@@ -306,7 +329,9 @@ static const uint8_t kitEngines_particleInit[][2] = { SYNTH_INIT(72, 127) };
 static const uint8_t kitEngines_vaInit[][2] = { SYNTH_INIT(36, 75) };
 static const uint8_t kitEngines_wavetableInit[][2] = { SYNTH_INIT(60, 127) };
 //a file as it was recorded, to its end: no filter, no drive
-static const uint8_t kitEngines_streamInit[][2] = { FULL_INIT(SHARD_SAMPLE_NOTE, 127, 46, FILTER_OFF, 127, 0, LFO_SYNC_16, LFO_WAVE_RND, 0) };
+static const uint8_t kitEngines_streamInit[][2] = { FULL_INIT(SHARD_SAMPLE_NOTE, 127, 46, FILTER_OFF, 127, 0, LFO_SYNC_16, LFO_WAVE_RND, 0),
+		//the grains (sampleGrains_setting): density, spread, speed (they stay), width. Random pitch is PAR_TRANS1_VOL
+		{ PAR_PWM_1, 76 }, { PAR_OSC_WAVE_DRUM1, 38 }, { PAR_TRANS1_WAVE, 63 }, { PAR_TRANS1_FREQ, 100 } };
 static const uint8_t kitEngines_sineInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 14 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
@@ -401,10 +426,10 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 	},
 	{
 		.name = "stream", .shortName = "stm", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
-		//-, file, loop, trigger, start, length, folder (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
-		.roleText = { TEXT_EMPTY, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_SAMPLE_START, TEXT_SAMPLE_LENGTH, TEXT_EMPTY },
-		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_ON_OFF, DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LENGTH<<8), DTYPE_0B127 },
-		.roleInit = { 0, 1, 0, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
+		//size of the grains, file, loop, trigger, start, length, folder (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
+		.roleText = { TEXT_GRAIN_SIZE, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_SAMPLE_START, TEXT_SAMPLE_LENGTH, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LOOP<<8), DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LENGTH<<8), DTYPE_0B127 },
+		.roleInit = { 76, 1, SAMPLE_LOOP_OFF, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
 		.numHidden = sizeof(kitEngines_noClickHidden), .hidden = kitEngines_noClickHidden,
 		.lfoTarget = PAR_FMAMNT1,	//start
 		ENGINE_INIT(kitEngines_streamInit),
@@ -457,8 +482,6 @@ static void kitEngines_sendPar(const uint8_t par)
 		frontPanel_sendData(CC_2, (uint8_t)(par-128), activeParameters[par]);
 }
 //---------------------------------------------------
-#define NUM_PER_SLOT_GROUPS	21
-#define NUM_SLOT_PARAMS		(6 + NUM_PER_SLOT_GROUPS + NUM_SLOT_ROLES)
 //The sound parameters of a slot, in the same order for every slot (entry i has
 //the same function in all slots). Slot 6 additionally has decay B.
 static void kitEngines_slotParams(const uint8_t slot, uint8_t* list)
@@ -578,7 +601,7 @@ __attribute__((noinline, optimize("Os"))) uint16_t kitEngines_paramOfAllVoices(c
 		if(place >= FIRST_ROLE)		//means something else with each engine
 			key |= (uint16_t)((kitEngines[own] + 1) << 8);
 	}
-	if(kitEngines[own] == ENGINE_MIDI)
+	if(kitEngines[own] == ENGINE_MIDI || kitEngines_grainSetting(par) < NUM_GRAIN_SETTINGS)
 		return 0;
 
 	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
@@ -644,7 +667,7 @@ uint8_t kitEngines_isHiddenParam(const uint16_t par)
 	if(slot >= NUM_VOICE_SLOTS || kitEngines[slot] >= NUM_ENGINES)
 		return 0;
 	const KitEngineInfo* info = &kitEngines_info[kitEngines[slot]];
-	if(info->stockSlot != ENGINE_NO_STOCK_SLOT)
+	if(info->stockSlot != ENGINE_NO_STOCK_SLOT || kitEngines_grainSetting(par) < NUM_GRAIN_SETTINGS)
 		return 0;
 	return kitEngines_inHidden(info, kitEngines_mapParam(par, slot, info->templateSlot));
 }
@@ -664,10 +687,28 @@ uint8_t kitEngines_midiText(const uint8_t setting)
 	return text[setting];
 }
 //---------------------------------------------------
+uint8_t kitEngines_grainSetting(const uint16_t par)
+{
+	uint8_t slot = 0;
+	const uint8_t setting = sampleGrains_setting(par, &slot);
+	return setting < NUM_GRAIN_SETTINGS && kitEngines[slot] == ENGINE_STREAM ? setting : NUM_GRAIN_SETTINGS;
+}
+//---------------------------------------------------
+uint8_t kitEngines_grainText(const uint8_t setting)
+{
+	static const uint8_t text[NUM_GRAIN_SETTINGS] = { TEXT_GRAIN_SIZE, TEXT_GRAIN_DENSITY, TEXT_GRAIN_SPREAD, TEXT_GRAIN_SPEED, TEXT_GRAIN_PITCH, TEXT_GRAIN_WIDTH };
+	return text[setting];
+}
+//---------------------------------------------------
 uint16_t kitEngines_templatePar(const uint8_t engine, const uint16_t par, uint8_t* text)
 {
 	const KitEngineInfo* info = &kitEngines_info[engine];
 	if(info->stockSlot != ENGINE_NO_STOCK_SLOT)
+		return par;
+	//(the same parameters are on the page of the transient, which stays empty)
+	uint8_t slot;
+	const uint8_t grain = engine == ENGINE_STREAM ? sampleGrains_setting(par, &slot) : NUM_GRAIN_SETTINGS;
+	if(grain < NUM_GRAIN_SETTINGS && *text == kitEngines_grainText(grain))
 		return par;
 	if(kitEngines_inHidden(info, par))
 	{

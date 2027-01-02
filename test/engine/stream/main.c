@@ -81,7 +81,7 @@ uint32_t HAL_GetTick(void) { advance(2); return (uint32_t)(nowUs / 1000); }
 HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef* h, uint8_t* to, uint32_t from, uint32_t num)
 {
 	if(dmaRunning || h->State != HAL_SD_STATE_READY) { CHECK(0, "read during a read"); exit(1); }
-	if(from + num > CARD_SECTORS || to < sampleStream_ring || to + num * 512 > sampleStream_ring + sizeof(sampleStream_ring)) { CHECK(0, "read out of range"); exit(1); }
+	if(from + num > CARD_SECTORS || to < sampleStream_ring || (to == sampleStream_memory.grains.landing && num > SAMPLE_RING_SECTORS) || to + num * 512 > sampleStream_ring + sizeof(sampleStream_ring)) { CHECK(0, "read out of range"); exit(1); }
 	advance(30);
 	h->State = HAL_SD_STATE_BUSY;
 	h->ErrorCode = HAL_SD_ERROR_NONE;
@@ -387,6 +387,188 @@ static void aiffTest(void)
 	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_FOLDER], 0); selectFile(0);
 	for(int k = 0; k < 500; k++) advance(200), sampleStream_task();
 }
+//---------------------------------------------------------------- grains
+//the window against the file: 8 bit, so within 1/32 of the value
+static int windowWrong(int f, int channels)
+{
+	const uint32_t from = sampleStream.window.from, to = sampleStream.window.to;
+	if(to < from || to - from > SAMPLE_WINDOW_FRAMES || to > sampleStream.numFrames) return 1;
+	for(uint32_t n = 0; n < 400 && from < to; n++)
+	{
+		const uint32_t k = n < 20 ? from + n : n < 40 ? to - 1 - (n - 20) : from + HAL_RNG_GetRandomNumber(NULL) % (to - from);
+		if(k < from || k >= to) continue;
+		const int x = content(f, k, 0) >> 8, want = channels == 2 ? (x + (content(f, k, 1) >> 8)) / 2 : x;
+		const uint32_t i = k % SAMPLE_WINDOW_FRAMES;
+		if(i < SAMPLE_WINDOW_MIRROR && sampleStream_window[i] != sampleStream_window[SAMPLE_WINDOW_FRAMES + i]) return 2;
+		const int u = ~sampleStream_window[i] & 255, size = (((u & 15) * 8 + 132) << (u >> 4 & 7)) - 132, is = u & 128 ? -size : size;
+		if(abs(is - want) > abs(want) / 30 + 8 && abs(want) < 32000) return 3;
+	}
+	return 0;
+}
+static uint16_t grainPar(int setting)
+{
+	for(uint16_t par = 1; par < NUM_PARAMS; par++)
+	{
+		uint8_t slot;
+		if(sampleGrains_setting(par, &slot) == setting && slot == SLOT) return par;
+	}
+	return 0;
+}
+static void setGrains(int size, int density, int spread, int speed, int pitch, int width)
+{
+	const int v[6] = { size, density, spread, speed, pitch, width };
+	for(int i = 0; i < 6; i++) setPar(grainPar(i), v[i]);
+}
+static int grainWrong, grainMost;
+static double playGrains(int blocks, int f, int channels)
+{
+	sumL = sumR = sumDiff = 0; maxStep = 0;
+	for(int b = 0; b < blocks; b++)
+	{
+		block();
+		if(SRC.numGrains > grainMost) grainMost = SRC.numGrains;
+		for(int i = 0; i < 7; i++)
+		{
+			advance(207), sampleStream_task();
+			if(!grainWrong && SRC.isGrains) grainWrong = windowWrong(f, channels);
+		}
+	}
+	return sqrt((sumL + sumR) / (blocks * 2.0 * OUTPUT_DMA_SIZE));
+}
+static void grainTest(void)
+{
+	printf("--- grains\n");
+	const uint16_t loop = slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], start = slot_rolePar[SLOT][SAMPLE_ROLE_START], length = slot_rolePar[SLOT][SAMPLE_ROLE_LENGTH];
+	int all = 1;
+	for(int i = 0; i < NUM_GRAIN_SETTINGS; i++) all &= grainPar(i) != 0;
+	CHECK(all, "every setting has a parameter");
+	const struct { const char* name; int nr, f; uint32_t frames; int ch; } files[] = { { "mono 16 bit", 0, 0, 300001, 1 }, { "stereo 16 bit", 1, 1, 300007, 2 },
+		{ "mono 24 bit", 2, 2, 200003, 1 }, { "stereo 24 bit", 3, 3, 200001, 2 }, { "short", 4, 4, 700, 2 }, { "shorter than the window", 5, 5, 3001, 1 }, { "20 fragments", 6, 9, 150000, 2 } };
+	setPar(loop, 2); setPar(start, 64);
+	for(int i = 0; i < 7; i++)
+	{
+		//settled, then forwards, backwards and with jumps
+		selectFile(files[i].nr); grainWrong = grainMost = 0;
+		setGrains(76, 76, 38, 63, 0, 100);
+		for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
+		const int playable = SRC.loaded == files[i].nr;
+		if(!playable) { printf("  (%s: too many fragments)\n", files[i].name); continue; }
+		uint32_t from, to, partFrom = sampleSource_from(&SRC, SRC.start);
+		sampleStream_windowAround(partFrom, partFrom, sampleSource_to(partFrom), &from, &to);
+		const int half = SAMPLE_LANDING * 512 / (files[i].ch * sampleStream.sampleBytes) / 2;
+		const int settled = SRC.isGrains && sampleStream.window.from <= from + half && sampleStream.window.to + half >= to;
+		sampleStream_resetStats();
+		voiceControl_noteOn(SLOT, 60, 127);
+		const double still = playGrains(200, files[i].f, files[i].ch);
+		const uint32_t reads = numReads; playGrains(100, files[i].f, files[i].ch);
+		const int quiet = numReads == reads;
+		setGrains(76, 76, 38, 127, 0, 100); const double forward = playGrains(600, files[i].f, files[i].ch);
+		setGrains(76, 76, 100, 0, 127, 100); const double backward = playGrains(600, files[i].f, files[i].ch);
+		const int gaps = sampleStream_stats.gaps;
+		for(int k = 0; k < 150; k++) setPar(start, HAL_RNG_GetRandomNumber(NULL) >> 25), setPar(length, k % 3 ? 0 : k % 7), playGrains(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40, files[i].f, files[i].ch);
+		setPar(start, 64); setPar(length, 0); const double after = playGrains(200, files[i].f, files[i].ch);
+		CHECK(settled && quiet && !grainWrong && !gaps && still > 300 && forward > 300 && backward > 300 && after > 300 && SRC.playing, "%s: window %d, reads at rest %d, content %d, %d gaps, %d grains, level %.0f %.0f %.0f %.0f",
+				files[i].name, settled, !quiet, grainWrong, gaps, grainMost, still, forward, backward, after);
+		voiceControl_noteOn(SLOT, 60, 0); play(20);
+		CHECK(!SRC.playing && play(20) == 0, "velocity 0 stops them");
+	}
+	//the first grain of a hit is the file itself
+	selectFile(0); setPar(start, 64); setGrains(127, 0, 0, 63, 0, 0);
+	for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
+	{
+		uint32_t at = sampleSource_from(&SRC, SRC.start);
+		double worst = 0, gain = 0;
+		sampleSource_trigger(&SRC, 100);
+		for(int b = 0; b < 80; b++)
+		{
+			sampleSource_render(&SRC, b == 0, 1, blockL, NULL);
+			for(int i = 0; i < 64; i++, at++)
+			{
+				if(b < 10) continue;
+				const double x = content(0, at, 0) / 8388608.;
+				if(!gain && fabs(x) > 0.4) gain = blockL[i] / x;
+				if(gain && fabs(blockL[i] - gain * x) > worst) worst = fabs(blockL[i] - gain * x);
+			}
+			advance(1450), sampleStream_task();
+		}
+		CHECK(gain > 0.5 && worst < 0.07, "the first grain: the file from the start on, gain %.2f, largest error %.3f", gain, worst);
+		sampleSource_rest(&SRC);
+	}
+	//levels
+	for(int k = 0; k < 2; k++)
+		for(int d = 0; d <= 127; d += 42)
+		{
+			setGrains(60, d > 126 ? 127 : d, k ? 127 : 0, k ? 63 : 95, 0, 127); grainMost = 0;
+			voiceControl_noteOn(SLOT, 60, 127); play(30); const double stereo = playGrains(800, 0, 1), diff = sqrt(sumDiff / (800 * 64));
+			setPar(grainPar(GRAIN_WIDTH), 0); play(30); const double mono = playGrains(800, 0, 1);
+			printf("  spr %d den %d: level wide %.0f (difference %.0f), mono %.0f (difference %.0f), %d grains, loudest step %d\n", k ? 127 : 0, d, stereo, diff, mono, sqrt(sumDiff / (800 * 64)), grainMost, maxStep);
+			CHECK(stereo > 0.6 * mono && stereo < 1.6 * mono && sqrt(sumDiff / (800 * 64)) < 0.02 * mono && diff > 0, "width doesn't change the level");
+		}
+	//lop turned while it plays
+	setGrains(76, 76, 38, 63, 0, 100);
+	voiceControl_noteOn(SLOT, 60, 127); play(50);
+	int ok = 1;
+	for(int i = 0; i < 300; i++)
+	{
+		setPar(loop, HAL_RNG_GetRandomNumber(NULL) % 2 + 1);
+		play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 30);
+		if(i % 10 == 9) ok &= play(40) > 300 && SRC.isGrains == (SRC.loop == 2);
+	}
+	CHECK(ok && SRC.playing, "300 changes between on and grn while it plays");
+	setPar(loop, 0); play(30); setPar(loop, 2); play(30); voiceControl_noteOn(SLOT, 60, 127);
+	for(int i = 0; i < 400; i++)
+	{
+		selectFile(HAL_RNG_GetRandomNumber(NULL) / 65536 % 13); setPar(loop, HAL_RNG_GetRandomNumber(NULL) / 65536 % 3); setPar(start, HAL_RNG_GetRandomNumber(NULL) >> 25);
+		for(int k = 0; k < 6; k++) setPar(grainPar(k), HAL_RNG_GetRandomNumber(NULL) >> 25);
+		setPar(PAR_COARSE2, 36 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 60);
+		if(i % 3) voiceControl_noteOn(SLOT, 60, i % 7 ? 127 : 0);
+		play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
+	}
+	setPar(PAR_COARSE2, 60); setPar(start, 0); setPar(length, 0); setGrains(76, 76, 38, 63, 0, 100);
+	//saving, lending, no card
+	setPar(loop, 2); selectFile(1); voiceControl_noteOn(SLOT, 60, 127); play(200);
+	sampleStream_resetStats(); grainWrong = 0;
+	uint8_t* w = calloc(1, 60000);
+	liveAccess = 1; renderedUs = nowUs; writeFile("/saved.bin", w, 60000); liveAccess = 0; free(w);
+	CHECK(SRC.playing && !sampleStream_stats.gaps && playGrains(50, 1, 2) > 300 && !grainWrong, "saving while the grains play");
+	failReads = 3; setPar(start, 100); CHECK(playGrains(300, 1, 2) > 300 && sampleStream_stats.errors == 3 && !grainWrong, "failed reads are repeated");
+	sampleStream_lend(); memset(sampleStream_ring, 0x5a, sizeof(sampleStream_ring)); sampleStream_scan();
+	voiceControl_noteOn(SLOT, 60, 127); play(40); CHECK(playGrains(100, 1, 2) > 300 && !grainWrong, "back from the computer");
+	cardPresent = 0; play(70); CHECK(!SRC.playing && play(20) == 0, "card pulled out: silent");
+	cardPresent = 1; MX_FATFS_ReInit(); f_mount(0, SDPath, 0); memset(&SDFatFS, 0, sizeof(FATFS)); f_mount(&SDFatFS, SDPath, 1); sampleStream_scan();
+	voiceControl_noteOn(SLOT, 60, 127); play(40); CHECK(playGrains(100, 1, 2) > 300, "card back: plays");
+	//a kit from before the grains: they get their defaults, one that has them keeps them
+	{
+		uint8_t engines[NUM_VOICE_SLOTS] = { 0 }, block[256], kit[512] = { 0 }, now[512];
+		engines[SLOT] = ENGINE_STREAM;
+		const uint8_t n = kitEngines_encodeKit(engines, kit, &activeParameters[PAR_RVB_SEND], block);
+		const int want[6] = { 76, 76, 38, 63, 0, 100 };
+		int right = 1;
+		memcpy(now, kit, sizeof(now)); kitEngines_decodeKit(block, n, engines, now);
+		for(int i = 0; i < 6; i++) right &= now[grainPar(i)] == want[i];
+		kit[loop] = 2; kit[grainPar(GRAIN_WIDTH)] = 5;
+		memcpy(now, kit, sizeof(now)); kitEngines_decodeKit(block, n, engines, now);
+		for(int i = 0; i < 6; i++) right &= now[grainPar(i)] == (i == GRAIN_WIDTH ? 5 : 0);
+		CHECK(right, "the settings of an old kit");
+	}
+	//particle beside them
+	setPar(PAR_VOL1, 100);
+	kitEngines_assign(0, ENGINE_PARTICLE);
+	for(int i = 0; i < 7; i++) setPar(slot_rolePar[0][i], 110);
+	for(int i = 0; i < 20; i++) voiceControl_noteOn(0, 60, 127), playGrains(20, 1, 2);
+	CHECK(!grainWrong && sampleStream.usesDiffuser, "particle leaves the window alone");
+	setPar(loop, 1); play(60);
+	CHECK(!sampleStream.usesDiffuser && SRC.playing, "and gets its diffuser back");
+	for(int i = 0; i < 20; i++) voiceControl_noteOn(0, 60, 127), play(20);
+	kitEngines_assign(0, ENGINE_DRUM); setPar(PAR_VOL1, 0);
+	setPar(loop, 2); play(100);
+	kitEngines_assign(SLOT, ENGINE_DRUM); play(20);
+	CHECK(!sampleStream.usesDiffuser, "another engine: the RAM is free again");
+	kitEngines_assign(SLOT, ENGINE_STREAM);
+	setPar(loop, 0); setPar(start, 0); selectFile(1); play(200);
+	sampleSource_rest(&SRC);
+	checkSource("every frame after the grains", 1, 300007, 2, 2, 1, 0, 100000, 1);
+}
 int main(void)
 {
 	setvbuf(stdout, NULL, _IOLBF, 0);
@@ -653,6 +835,7 @@ int main(void)
 		checkSource("every frame after it", 1, 300007, 2, 2, one, 0, 100000, 1);
 	}
 	aiffTest();
+	grainTest();
 	//another voice takes over
 	setPar(PAR_VOL1, 0);
 	kitEngines_assign(3, ENGINE_STREAM);

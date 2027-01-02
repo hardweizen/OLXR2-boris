@@ -66,6 +66,7 @@ after a simulated time. Every frame of mono, stereo, 16 and 24 bit files, short,
 pauses and failures of the card, saving meanwhile, stopping, `run` and `new`, random hits, tuning up to two octaves and a card that is pulled out.
 
 Parts of a file (start and length) are checked frame by frame, also while the start moves in a loop. The folders and their list in the menu (`streamBrowser.c`) are gone through as well.
+The grains (`lop` = `grn`): their window in RAM is compared with the file while the place stays, walks and jumps, with random settings, changes of `lop`, errors of the card and particle beside them.
 
 AIFF files in all variants are compared in the same way.
 
