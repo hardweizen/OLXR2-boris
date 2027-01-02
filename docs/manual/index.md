@@ -97,8 +97,8 @@ Use the mouse, the computer keyboard or a MIDI device. Turn knobs with the mouse
 | V, P, L | VOICE, PERF, LOAD |
 | . and + | SAVE, COPY |
 | Shift + O, A, M, G, F, L, X | OSC, AEG, MOD, FM, FILTER, LFO, MIX |
-| arrows left and right | through the settings |
-| arrows up and down | change the value |
+| arrows, LXR-02 panel | left and right go through the settings, up and down change the value |
+| arrows, FM-1 panel | up and down go through the settings, left and right change the value |
 | Enter | click the encoder |
 
 The rest is under "Mouse and keyboard" below the synth.
@@ -249,7 +249,9 @@ From version 1.15b on, `lop` can also be `8`, `16` or `32`. The file is cut into
 3. If the hits aren't exactly in time, or the loop isn't cut to whole bars, take `t8`, `t16` or `t32`. The cuts are then at the strongest attacks. The LXR looks for them after loading, which takes about a second. Files over 30 seconds keep equal slices.
 4. For surprises, let a random LFO turn `sta`. With `len` you make the slices shorter.
 
-The FM-1 has no SD card, so `stream` stays silent there. In the browser it plays the samples of an SD card that you open with "The whole SD card", as long as all files together are smaller than 12 MB.
+The FM-1 has no SD card, so `stream` stays silent there. In the browser, click **Add samples ...** below the synth and choose WAV or AIFF files, 16 or 24 bit. Your projects stay as they are. There is room for about 14 MB with everything else, which is under three minutes in mono.
+
+The page puts a number in front of each name, e.g. `003KICK`, so that your kits always find the same file. To take a project with samples to the LXR-02, copy the files into `streams` on its card under these names. A project ZIP doesn't contain them.
 
 To stop a long sample, mute the track, stop the sequencer or give it a step with velocity 0.
 
@@ -428,7 +430,7 @@ SHIFT + CONFIG, again for the next screen. These belong to the device, not to th
 | | LXR-02 | FM-1 | Browser |
 |---|---|---|---|
 | Memory | SD card | built in, about ten projects | in your browser. Save a ZIP now and then |
-| Engine `stream` | yes | no | with a whole SD card, up to 12 MB |
+| Engine `stream` | yes | no | with **Add samples ...**, about 14 MB |
 | Outputs | two stereo | one stereo | one stereo |
 | Faders | yes | no, use `vol` | on the LXR-02's panel |
 | USB audio | switched on in CONFIG | always on | no |
