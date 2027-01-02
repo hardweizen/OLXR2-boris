@@ -29,7 +29,6 @@
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/SampleStream.h"
-#include "Soundengine/SampleMemory.h"
 #include "Soundengine/MIDI/valueShaper.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
@@ -432,11 +431,6 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		if(role != SAMPLE_ROLE_NUMBER)
 			return 0;
 		sampleStream_name(v, buf);
-		return 1;
-	case ENGINE_WAVETABLE:
-		if(role != WAVETABLE_ROLE_NUMBER)
-			return 0;
-		sampleMemory_name(v, buf);
 		return 1;
 	case ENGINE_PARTICLE:
 		switch(role)

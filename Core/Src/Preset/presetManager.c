@@ -1211,14 +1211,9 @@ static uint8_t preset_readGlobalData()
 	if(f_read((FIL*)&SDFile,data,numGlobals,&bytesRead) != FR_OK || bytesRead < numStockGlobals) return 0;
 	memcpy(&activeParameters[PAR_BEGINNING_OF_GLOBALS],data,bytesRead);
 	//older OpenElixir-02 versions end after the settings they knew
-	if(bytesRead <= PAR_MIXER_LIMITER - PAR_BEGINNING_OF_GLOBALS)
-	{
-		activeParameters[PAR_MIXER_LIMITER] = 1;
-	}
-	if(bytesRead <= PAR_WAVETABLE_OCTAVES - PAR_BEGINNING_OF_GLOBALS)
-	{
-		activeParameters[PAR_WAVETABLE_OCTAVES] = 0;
-	}
+	//no longer settings, always on: also for an older version that reads the file
+	activeParameters[PAR_MIXER_LIMITER] = 1;
+	activeParameters[PAR_WAVETABLE_OCTAVES] = 1;
 	if(bytesRead <= PAR_USB_AUDIO - PAR_BEGINNING_OF_GLOBALS)
 	{
 		activeParameters[PAR_USB_AUDIO] = 0;
@@ -1328,7 +1323,7 @@ void preset_loadDefaultGlobals()
 
 	activeParameters[PAR_MIXER_LIMITER] = 1; //on
 
-	activeParameters[PAR_WAVETABLE_OCTAVES] = 0; //stock
+	activeParameters[PAR_WAVETABLE_OCTAVES] = 1; //on
 
 	activeParameters[PAR_USB_AUDIO] = 0; //off
 	activeParameters[PAR_USB_12] = 0; //output 1

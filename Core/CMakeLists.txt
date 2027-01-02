@@ -101,7 +101,6 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/Scale.c
     Src/Soundengine/DSPAudio/ShardEngines.c
     Src/Soundengine/DSPAudio/SampleSource.c
-    Src/Soundengine/DSPAudio/WavetableSource.c
     Src/Soundengine/DSPAudio/ShardVoice.c
     Src/Soundengine/DSPAudio/SineFm.c
     Src/Soundengine/DSPAudio/SlopeEg2.c
@@ -137,7 +136,6 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/FIFO.c
     Src/Soundengine/FxBus.c
     Src/Soundengine/PerfFx.c
-    Src/Soundengine/SampleMemory.c
     Src/Soundengine/SampleStream.c
     Src/Soundengine/DSPAudio/SampleSlices.c
     Src/Soundengine/Soundengine.c
@@ -219,9 +217,9 @@ set(LXR_ITCM_SOURCES
 if(LXR_ITCM_OPT)
     set_source_files_properties(${LXR_ITCM_SOURCES} PROPERTIES COMPILE_OPTIONS "${LXR_ITCM_OPT}")
 endif()
-# Menu and presets wait for the user, not for the audio: small instead of fast. Saves 27 KB of the 480 KB.
+# Menu and presets wait for the user, not for the audio: small instead of fast. Saves 27 KB.
 file(GLOB LXR_SMALL_SOURCES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} Src/menu/*.c)
-list(APPEND LXR_SMALL_SOURCES Src/Preset/KitEngines.c Src/Soundengine/SampleMemory.c)
+list(APPEND LXR_SMALL_SOURCES Src/Preset/KitEngines.c)
 set_property(SOURCE ${LXR_SMALL_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Os)
 # The SVF filters switch on the filter type inside the per-sample loop. GCC 15
 # jump-threads the loop back edge through that switch and duplicates the whole

@@ -62,8 +62,8 @@ void engineMenu_apply(void)
 
 //the engines in the order of the menu. Kits and MIDI use their numbers (enum VoiceEngine)
 static const uint8_t engineMenu_order[] = { ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT, ENGINE_STREAM, ENGINE_VA, ENGINE_SINE,
-		ENGINE_FM, ENGINE_MODAL, ENGINE_STRING, ENGINE_PARTICLE, ENGINE_WAVETABLE, ENGINE_MIDI };
-_Static_assert(sizeof(engineMenu_order) == NUM_ENGINES - 2, "all engines but ENGINE_REMOVED and ENGINE_RESERVED");
+		ENGINE_FM, ENGINE_MODAL, ENGINE_STRING, ENGINE_PARTICLE, ENGINE_MIDI };
+_Static_assert(sizeof(engineMenu_order) == NUM_ENGINES - 3, "all engines but the two removed ones and ENGINE_RESERVED");
 //---------------------------------------------------
 void engineMenu_encoder(const int8_t inc)
 {

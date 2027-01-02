@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 13 engines, in the order of the engine menu: drum, snare, cymbal, hi-hat, stream (samples from the SD card),
-VA, sine, fm, modal, string, particle, wavetable (your own, from the flash) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
+Each of the 6 voice slots can run any of the 12 engines, in the order of the engine menu: drum, snare, cymbal, hi-hat, stream (samples from the SD card),
+VA, sine, fm, modal, string, particle or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -15,8 +15,8 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
 B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
-36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot), 72-77 (midi, 72 + slot), 78-83 (stream, 78 + slot) and 84-89 (wavetable, 84 + slot). 42-47 were the removed
-engine trx-bd, 66-71 are reserved; both do nothing. Only a received NRPN changes the
+36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot), 72-77 (midi, 72 + slot) and 78-83 (stream, 78 + slot). 42-47 and 84-89 were the removed
+engines trx-bd and wavetable, 66-71 are reserved; all of them do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
 When a slot changes its engine, its output and sends stay, and the envelope, filter and mix settings (volume, pan, sample rate, drive) that
@@ -112,6 +112,8 @@ take the place of its TUNE.
 | 0 | `ra2` ratio 2 | pitch of modulator 2 |
 | 6 | `de2` depth 2 | depth of modulator 2 |
 
+Kits with wavetable, an engine of the versions 0.21 to 1.15b, load with VA: a saw with the same sub octave; an LFO or velocity on the position moves the shape.
+
 Kits with trx-bd, an engine of undboris 0.3 and 0.4, load with the sine engine: sweep and click are taken over (the
 sweep up to 48 semitones), its decay becomes that of the amp envelope; drive and hold are left out. Step
 automation and modulation of its settings then change other settings.
@@ -191,47 +193,6 @@ slice sounds. The cuts are faded in 1 ms and out 3 ms. If a hit starts another s
 **Slices at the attacks.** `t8`, `t16` and `t32` put the cuts at the strongest attacks of the file, a few ms before each, so the slices differ in length. The first one always begins where the file begins. Of two
 attacks within 40 ms only the stronger one counts. If there are too few, the longest slices are cut in half until the number is right. The LXR reads the whole file for that once after loading, also while it
 plays: about a second for a loop of some seconds. Until then the slices are equal, and they stay equal in files over 30 s. The result isn't saved, each time the file is loaded it is searched again.
-
-## Wavetable
-
-Plays a file from the flash of the LXR as a wavetable. Every slot can have the engine. It starts with an open `LP2` filter, a short envelope and the usual drive. There is no transient.
-
-| Role | Name | Setting |
-|---|---|---|
-| 1 | `wav` file | 1-5 (0-4 in the kit), the knob and the LFO only reach the loaded ones; a click shows its name |
-| 2 | `sub` | level of the sub octave, 0 = off |
-| 3 | `pos` position | 0-127 from the first to the last cycle |
-| 4 | `swv` sub wave | `tri`, `sqr` or `wav` |
-| 5 | `len` window | 256, 512, 1024 or 2048 samples are one cycle. Without a function for ready-made wavetables |
-
-**Loading.** At power-on the LXR compares the first five files of the folder (name, size, date) with those it has loaded, and loads them if something is different. Without a card or without files it
-keeps the old ones. The config menu (SHIFT + CONFIG until `Load waves?` appears) shows what is loaded, for example `3/5 files 45%`; a click replaces it by the files in the folder `wavetable` of the card (the
-first folder whose name starts with `waveta`). Only the first five are taken: files with a number in front keep the order of their numbers, the others fill the gaps alphabetically, as with stream. They
-become 1 to 5. 16, 24 and 32 bit, float and up to 192 kHz are possible, stereo is mixed to mono, all is stored as 16 bit. Numbers are given to
-the loaded files only. One that doesn't fit any more is not loaded (`no space`), a smaller one behind it
-can still fit. The files that failed are shown with the reason, and how many there were beyond five. The sequencer stops, and while the flash is erased the whole LXR stands still for some seconds. Kits
-only store the number.
-
-**Ready-made wavetables.** A file whose length is a multiple of 2048 samples is taken as cycles of 2048 samples, as in Serum and other synths. They are stored with 512 points each, more is never
-played. The cycles are mixed as they are, without a change of phase.
-
-**Other files.** The file is divided into windows of `len` samples side by side, each is one cycle of the played note. An eighth of the window is blended with what follows it, so that the cycle closes.
-A file shorter than the window is taken as a whole: a single cycle file of any length up to 2048 samples is in tune.
-
-**Position.** Between two cycles it plays a mix of both; those of other files are turned in phase so that they fit each other. A jump glides in about 25 ms.
-
-**Sub octave.** One octave below the note and in phase with it, before the filter and the drive. `tri` is a slightly lopsided, softly clipped triangle, `sqr` the same triangle clipped into a soft square,
-`wav` the wavetable at half the speed, so it follows `pos`. While `sub` rises, the sum is turned down (at 127 to half), so it doesn't clip. Another wave starts with the next cycle of the sub octave.
-
-**Pitch.** It follows the notes, whatever the file. High notes use fewer points (they are averaged), which keeps aliasing low. The DC offset of each cycle is removed.
-
-**Memory.** The upper 512 KB of the flash (0x08080000, sectors 6 and 7): 260,600 samples, or 508 cycles of ready-made wavetables. The linker script keeps the firmware out of them. Whether the updater
-erases them isn't known; the files are then loaded again the same way.
-
-**Stopping.** The amp envelope, a step with velocity 0, mute and sequencer stop, within 6 ms.
-
-**CPU.** Counted instructions per block of 313,000 cycles with the filter off: 7,000 at rest, 10,000 while the position moves, up to 29,000 in single blocks then. The sub octave adds 2,900 (`tri`, `sqr`) or
-5,200 (`wav`). The filter adds 4,200.
 
 ## Midi
 
@@ -401,8 +362,7 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
 With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop, 3 the trigger, 4 the start, 5 the
-length and 6 the folder. With wavetable, role 1 is the file, 2 the level of the sub octave, 3 the position,
-4 the wave of the sub octave and 5 the length of the window.
+length and 6 the folder.
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
 sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.

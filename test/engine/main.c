@@ -978,6 +978,51 @@ static int trxBdKitTest(void)
 	printf("kits with trx-bd load as sine: %s\n", fail ? "FAILED" : "ok");
 	return fail;
 }
+#ifndef HAVE_ENGINE_WAVETABLE
+//kits with the removed engine wavetable get VA: a saw with the same sub octave, the LFO on the position moves the shape
+static int wavetableKitTest(void)
+{
+	int fail = 0;
+	paramToModTargetInit();
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		uint8_t block[64], engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS], before[END_OF_SOUND_PARAMETERS];
+		const uint8_t* par = slot_rolePar[slot];
+		const uint8_t other = (slot + 1) % NUM_VOICE_SLOTS;
+		loadKit(0);
+		kitEngines_setStock(engines);
+		engines[slot] = ENGINE_REMOVED_WAVETABLE;
+		memcpy(params, activeParameters, sizeof(params));
+		for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++) params[PAR_VOICE_LFO1 + i] = slot + 1, params[PAR_TARGET_LFO1 + i] = 0, params[PAR_VEL_DEST_1 + i] = 0;
+		const uint8_t old[NUM_SLOT_ROLES] = { 0, 2, 70, 62, 1, 3, 0 };
+		for(uint8_t role = 0; role < NUM_SLOT_ROLES; role++) params[par[role]] = old[role];
+		params[PAR_TARGET_LFO1 + slot] = paramToModTarget[par[3]];		//position
+		params[PAR_TARGET_LFO1 + other] = paramToModTarget[par[2]];		//sub, from another voice's LFO
+		params[PAR_VEL_DEST_1 + slot] = paramToModTarget[par[1]];		//file
+		memcpy(before, params, sizeof(params));
+		const uint8_t size = kitEngines_encodeKit(engines, params, masterFx_defaults, block);
+		uint8_t out[NUM_VOICE_SLOTS];
+		kitEngines_decodeKit(block, size, out, params);
+		int bad = out[slot] != ENGINE_VA || params[par[2]] != 0 || params[par[3]] != 0 || params[par[4]] != 64 || params[par[6]] != 70
+				|| !paramToModTarget[par[3]] || !paramToModTarget[par[4]]	//(voice 6 has no target for the sub)
+				|| params[PAR_TARGET_LFO1 + slot] != paramToModTarget[par[4]] || params[PAR_TARGET_LFO1 + other] != paramToModTarget[par[6]] || params[PAR_VEL_DEST_1 + slot];
+		for(uint16_t p = 1; p < END_OF_SOUND_PARAMETERS; p++)
+			if(kitEngines_slotOfParam(p) != slot && p != PAR_TARGET_LFO1 + other && params[p] != before[p]) bad = 1;
+		for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++)
+			if(i != slot && out[i] != engines[i]) bad = 1;
+		if(bad) printf("  slot %u: wrong: sub %u shape %u, targets %u %u %u, of pos %u shape %u sub %u\n", slot + 1, params[par[6]], params[par[4]], params[PAR_TARGET_LFO1 + slot], params[PAR_TARGET_LFO1 + other], params[PAR_VEL_DEST_1 + slot], paramToModTarget[par[3]], paramToModTarget[par[4]], paramToModTarget[par[6]]);
+		fail |= bad;
+	}
+	loadKit(0);
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	kitEngines_assign(0, ENGINE_REMOVED_WAVETABLE);
+	slot_setEngine(0, ENGINE_REMOVED_WAVETABLE);
+	fail |= kitEngines[0] != ENGINE_DRUM || voiceSlots[0].engine != ENGINE_DRUM;
+	printf("kits with wavetable load as VA: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+#endif
 //another engine starts from its defaults, but the voice keeps its output
 static int engineOutputTest(void)
 {
@@ -1034,7 +1079,11 @@ static int engineKeepTest(void)
 		//the envelope: as a whole. The mix page: one by one. The filter is still the engine's
 		P(PAR_VELOD1 + 2*slot) = 99; P(pan) = 20;
 		const uint8_t slope = P(PAR_VOL_SLOPE1 + slot), attack = P(PAR_VELOA1 + 2*slot);
-		static const uint8_t engines[] = { ENGINE_STREAM, ENGINE_WAVETABLE, ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT, ENGINE_MODAL, ENGINE_STRING, ENGINE_PARTICLE, ENGINE_SINE, ENGINE_FM, ENGINE_STREAM };
+		static const uint8_t engines[] = { ENGINE_STREAM,
+#ifdef HAVE_ENGINE_WAVETABLE
+				ENGINE_WAVETABLE,
+#endif
+				ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT, ENGINE_MODAL, ENGINE_STRING, ENGINE_PARTICLE, ENGINE_SINE, ENGINE_FM, ENGINE_STREAM };
 		for(unsigned e = 0; e < sizeof(engines); e++)
 		{
 			kitEngines_assign(slot, engines[e]);
@@ -1042,8 +1091,10 @@ static int engineKeepTest(void)
 			if(engines[e] == ENGINE_STREAM)
 				fail |= P(PAR_FILTER_TYPE_1 + slot) != FILTER_OFF - 1 || P(PAR_DRIVE1 + slot) != 0 || P(PAR_SYNC_LFO1 + slot) != 10 || P(PAR_WAVE_LFO1 + slot) != 5
 						|| P(PAR_QUANT1 + slot) || modTargets[P(PAR_TARGET_LFO1 + slot)].param != slot_rolePar[slot][4];
+#ifdef HAVE_ENGINE_WAVETABLE
 			if(engines[e] == ENGINE_WAVETABLE)
 				fail |= modTargets[P(PAR_TARGET_LFO1 + slot)].param != slot_rolePar[slot][3] || P(slot_rolePar[slot][3]) != 62;
+#endif
 		}
 		//the filter
 		P(PAR_RESO_1 + slot) = 77; P(PAR_FILTER_TYPE_1 + slot) = FILTER_BP - 1; P(PAR_FILTER_FREQ_1 + slot) = 50;
@@ -1594,6 +1645,9 @@ static int engineTest(void)
 #ifdef HAVE_ENGINE_SINEFM
 	fail |= shardTest();
 	fail |= trxBdKitTest();
+#ifndef HAVE_ENGINE_WAVETABLE
+	fail |= wavetableKitTest();
+#endif
 	fail |= engineOutputTest();
 	fail |= engineKeepTest();
 #ifdef MODAL_RAIN_MIN

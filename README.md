@@ -14,7 +14,7 @@ Obviously a lot of the added functionality are "inspired" by other devices (most
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, tape and spiral delay, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, MIDI tracks for external
 synths, different speed for each track, and loads of randomization options. 
 
 
@@ -68,10 +68,10 @@ More about it:
 
 ### SD card on the computer
 No more taking the card out: connect the LXR by USB, press SHIFT + CONFIG until `SD card to USB?` appears and click the encoder. The card then is a drive on the computer,
-for wavetables, samples, backups and firmware updates.
+for samples, backups and firmware updates.
 
 - The sequencer and all sound stop meanwhile, USB audio and MIDI too.
-- **Eject the drive on the computer** when you have finished. The LXR then reads the card, loads new wavetables and is back with the kit and pattern you were working on.
+- **Eject the drive on the computer** when you have finished. The LXR then reads the card and is back with the kit and pattern you were working on.
   Projects that you changed on the computer have to be loaded again.
 - **Firmware update:** copy the `.img` onto the card, eject, switch off, then switch on with the encoder held.
 - USB is slow here (full speed, below 1 MB/s): for many large samples a card reader is faster.
@@ -229,19 +229,6 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
-
-### Your own wavetables
-The engine `wavetable` (SHIFT + KIT) plays wavetables from the LXR's own memory, on as many voices as you like and without the card.
-
-- **Loading:** put WAV or AIFF files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono).
-  This happens when you switch the LXR on, and only if the files on the card are new or changed; then it takes some seconds. To load them by hand, press SHIFT + CONFIG until `Load waves?` appears and
-  click the encoder: the sound stops meanwhile.
-- **Files:** ready-made wavetables with 2048 samples per cycle (Serum and others), single cycles, or any other sound: then a small window of it becomes one cycle. One wavetable with 256 cycles
-  takes half of the memory.
-- **Playing:** `wav` chooses the file (as many as are loaded), `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
-  `sub` adds a sub octave, `swv` chooses its wave: a dirty triangle, a soft square or the wavetable itself.
-
-Details: [docs/ENGINES.md](docs/ENGINES.md#wavetable).
 
 ### MIDI tracks
 With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with
@@ -479,7 +466,7 @@ If you don't like it: `wrp` (menu wrap) in the config menu, `on` or `off`. Press
 setting is saved for the whole LXR, not with the kit.
 
 ### Output level
-`lvl` in the config menu, next to `wrp`: 0, -3, -6, -9 or -12 dB for both outputs, behind the limiter. For headphones that distort. What the computer
+`lvl` in the config menu, next to the USB settings: 0, -3, -6, -9 or -12 dB for both outputs, behind the limiter. For headphones that distort. What the computer
 records by USB stays at full level. Saved with the settings of the project; opening a project from before 1.15b leaves the level as it is.
 
 ### MIDI under load

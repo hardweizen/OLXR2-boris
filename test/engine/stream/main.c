@@ -27,7 +27,6 @@
 #include "frontPanelParser_ui.h"
 #include "menu/menu.h"
 
-int wavetableTest(uint8_t* card);		//sample.c
 static int failed;
 #define CHECK(ok, ...) do { const int o = (ok); printf("%s: ", o ? "ok" : "FAILED"); printf(__VA_ARGS__); printf("\n"); failed |= !o; } while(0)
 
@@ -779,7 +778,6 @@ int main(void)
 	voiceControl_noteOn(3, 60, 127); play(20);
 	CHECK(play(100) > 1000, "and plays itself");
 
-	failed |= wavetableTest(card);
 
 	printf("%s\n", failed ? "FAILED" : "all ok");
 	return failed;

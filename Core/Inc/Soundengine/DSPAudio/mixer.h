@@ -50,9 +50,6 @@ void  mixer_calcNextSampleBlock(int16_t* output,int16_t* output2);
  * without wrapping or clipping. A limiter per DAC then brings it back into
  * range before it is written to the DMA buffers. */
 
-/** 1 = 32-bit mix with an output limiter per DAC, 0 = the stock 16-bit saturating mix */
-extern uint8_t mixer_limiterOn;
-
 /** Level of both outputs behind the limiter: 0 = 0 dB, then steps of -3 dB. The recording by USB stays at full level */
 #define MIXER_NUM_OUTPUT_LEVELS	5
 void mixer_setOutputLevel(uint8_t level);

@@ -13,7 +13,8 @@ test/engine/compare.sh v0.1       # working tree vs. a tag/commit
 
 `render --no-limiter <file>` renders with the stock mix (config "lim" off); compared with a tree
 from before the 32-bit mix bus (bf9efc7 plus the ping-pong delay fix) it is bit-identical.
-`render --octave-tables <file>` renders with wavetable rows by octave (config "wtf" on). Both options
+`render --octave-tables <file>` renders with wavetable rows by octave (config "wtf" on). Since 1.16b both are
+always on and the options only change older trees. Both options
 can be combined.
 
 `render --engines` (built by `build.sh`, e.g. `build/engine-test/out-work/render --engines`)
@@ -25,7 +26,7 @@ the roles that engine doesn't have). The voice level checks render a copy of the
 so they don't depend on the mixer, FX or the other voices. It also checks the string, particle,
 sine, fm and VA voices (no click at a new hit, rest when silent, shared diffuser, extreme settings, VA's spectrum, glide
 and filter envelope), kits with the
-removed engine trx-bd, MIDI tracks (notes, gate time, CCs and the USB input in every slot), the kit's scale
+removed engines trx-bd and wavetable, MIDI tracks (notes, gate time, CCs and the USB input in every slot), the kit's scale
 (every scale and root, every engine) and the DJ filter's CC and NRPNs.
 
 `render --master-fx` checks the reverb (decay time, stability, tail after send 0), the spiral delay (sidebands, shift per echo, scale, spread, limits, conversion of older kits), the tape delay (flutter, saturation, limits), the master
@@ -68,9 +69,6 @@ pauses and failures of the card, saving meanwhile, stopping, `run` and `new`, ra
 Parts of a file (start and length) are checked frame by frame, also while the start moves in a loop. The folders and their list in the menu (`streamBrowser.c`) are gone through as well.
 
 AIFF files in all variants are compared in the same way.
-
-It then loads files into a simulated flash with `SampleMemory.c` for the engine wavetable (`stream/wavetable.c`) and checks every frame, the aliasing and moving windows, ready-made wavetables, how it
-stops, and a card or flash that fails while loading.
 
 ## The card as a USB drive
 

@@ -1,4 +1,4 @@
-<!-- title: fills, shorter knob ways, 32 patterns -->
+<!-- title: fills, 32 patterns, a tidier menu -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
@@ -13,6 +13,10 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 - **Shorter ways for the random settings:** `prb`, `vel`, `hum` and `not` (SHIFT + PERF twice) and `den` of Mikado go in steps of 5 %, a quarter turn of the knob for all.
 - **`not` is only the Game of Life now,** from 0 to 100 %. The random notes in its upper half are gone; patterns that used them play their own notes. For random notes there is `rng` of Mikado.
 - **32 patterns in a project instead of 64,** as on the FM-1. This frees 137 KB of the LXR's memory for new functions. Kits and songs stay 64.
+- **A shorter config menu:** `wrp` has moved up to the 3rd screen, `lvl` to the USB settings on the 4th. The limiter and the wavetable fix (`lim` and `wtf`) are always on and no longer settings.
+- **The engine `wavetable` is gone,** and with it `Load waves?`. This frees half of the LXR's flash for new functions.
+
+**What may sound different in older projects:** voices with the engine `wavetable` now play `VA`, a saw with the same sub octave; what moved `pos` moves `shp`. And if `wtf` was off, as it was from the start, low notes of the classic waveforms are brighter now.
 
 **Before you save an older project:** it opens with its first 32 patterns, and its songs leave out the others. Patterns 33 to 64 stay on the card until you save the project to the same place. If you need them, save to another place or copy the project's folder to a computer first.
 
@@ -38,7 +42,6 @@ Everything else is the same as in 1.15b.
   [SHARD-02](https://github.com/olloylv/shard-lxr02)), Sine and FM (from MONO2K) and VA
   (from Plaits), for any voice.
 - **Samples** of any length straight from the SD card, on one voice, also cut into slices.
-- **Your own wavetables** from the LXR's memory, on any voice.
 - **MIDI tracks** for VSTs and external synths, with their audio back in by USB.
 - **Scales:** one root note and scale for the kit, switched on per voice, so random knob turns stay in key.
 - **Track speed:** each track at its own speed, from a quarter to four times, with triplets.

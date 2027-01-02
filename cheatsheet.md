@@ -28,7 +28,6 @@ Click the encoder on any setting to see its full name and unit.
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
 | chop a loop | engine `stream`: `lop` = `8`, `16`, `32` (equal) or `t8`, `t16`, `t32` (at the attacks), `sta` is the slice: [samples](#samples-from-the-sd-card-engine-stream) |
-| play your own wavetables | folder `wavetable` on the card, switch the LXR on, then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | reach the SD card from the computer without taking it out | connect USB, SHIFT + CONFIG, press again until `SD card to USB?` appears, click: [SD card on the computer](#sd-card-on-the-computer) |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
@@ -46,7 +45,7 @@ Click the encoder on any setting to see its full name and unit.
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
 On the voice pages, PERF, SHIFT + PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
-The settings go round: after the last one comes the first again, also backwards. Voice pages: round the screens of the same button. Lists (engines, kits, patterns) stop at their ends. Switch it off with `wrp` in the config menu (SHIFT + CONFIG, 5th screen).
+The settings go round: after the last one comes the first again, also backwards. Voice pages: round the screens of the same button. Lists (engines, kits, patterns) stop at their ends. Switch it off with `wrp` in the config menu (SHIFT + CONFIG, 3rd screen).
 
 ## FX sends (MIX page of each voice, 3rd screen)
 
@@ -62,9 +61,9 @@ FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
 The MIX page has three screens, press MIX again for the next: `vol pan srt drv` · `out len ch note` · `fx rev`.
 
-Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter > output level.
+Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter > output level. The limiter is always on.
 
-`lvl` in the config menu (SHIFT + CONFIG, 5th screen, next to `wrp`) turns both outputs down by 3, 6, 9 or 12 dB, for example if headphones distort. The recording by USB (`2ch`, `6ch`) stays at full level.
+`lvl` in the config menu (SHIFT + CONFIG, 4th screen, next to the USB settings) turns both outputs down by 3, 6, 9 or 12 dB, for example if headphones distort. The recording by USB (`2ch`, `6ch`) stays at full level.
 
 ## Effect, reverb, master compressor and EQ (SHIFT + FX)
 
@@ -274,7 +273,7 @@ Saved with the **kit**.
 
 ## Voice engines (SHIFT + KIT)
 
-Order in the menu: drum, snare, cymbal, hi-hat, stream, VA, sine, fm, modal, string, particle, wavetable, midi.
+Order in the menu: drum, snare, cymbal, hi-hat, stream, VA, sine, fm, modal, string, particle, midi.
 
 Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. Overlapping notes of the drum engine don't click any more, so it
 also works as a bass with a long decay. New are:
@@ -288,7 +287,6 @@ also works as a bass with a long decay. New are:
 | Modal (in OpenElixir-02 too) | strings, wood, skins, bells | new: `rgo` ring on, `exc` = `rai` rain with `den`, see [Modal](#modal-ring-on-and-rain) |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
 | Stream | WAV and AIFF files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
-| Wavetable | your own wavetables or any WAV or AIFF file as one, on any voice | `pos` `sub` `swv` `wav` `len`, see [wavetables](#wavetables-engine-wavetable) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
 Changing the engine loads its [standard settings](docs/ENGINE_DEFAULTS.md). These stay:
@@ -296,7 +294,7 @@ Changing the engine loads its [standard settings](docs/ENGINE_DEFAULTS.md). Thes
 - envelope (AEG page), filter and main settings (`vol` `pan` `srt` `drv`) that you have changed; if they are still the standard of the old engine, the new one brings its own
 - always `out`, `fx`, `rev`, `len`, `ch` and `nte`
 
-Particle, VA, stream and wavetable have no click (CLICK page is empty).
+Particle, VA and stream have no click (CLICK page is empty).
 
 ### Modal: ring on and rain
 
@@ -332,30 +330,6 @@ Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24
 - Instead of the name: `---` no file with this number, `16/24 bit?` another format, `fragments` copy the file onto the card again.
 - After `sta` has moved, the next hit is some milliseconds late (the card). A running loop follows it with up to 0.1 s of delay.
 - While a sample plays, the autosave waits until it is over. Saving by hand works.
-
-## Wavetables (engine `wavetable`)
-
-**Loading:** put WAV or AIFF files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. The first five are loaded, in the order of their numbers or names, when the LXR is switched on: only if the files on the card are
-new or changed, that takes some seconds. By hand, for example after changing the card: SHIFT + CONFIG, press again until `Load waves?` appears, click the
-encoder. This stops the sequencer, mutes the sound for some seconds and replaces the files loaded before. They stay in the LXR without the card.
-Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.9 s in total at 44.1 kHz.
-
-| Setting (OSC page) | What it does |
-|---|---|
-| `pos` | position in the file: by knob, step automation, velocity or LFO; neighbouring cycles melt into each other |
-| `sub` | level of a sub octave, exactly one octave below the note. 0 = off; at 127 it is as loud as the wavetable, which gets quieter to make room |
-| `swv` | wave of the sub octave: `tri` dirty triangle, `sqr` soft square, `wav` the wavetable itself (follows `pos`) |
-| `wav` | the file, 1 to 5 or as many as are loaded, click for its name. Can be automated per step |
-| `len` | length of the window that becomes one cycle: `256` `512` `1k` `2k` samples. Not used by ready-made wavetables |
-| `coa` `fin` | pitch |
-| `qnt` | in the kit's scale |
-
-- **Ready-made wavetables** have 2048 samples per cycle (Serum and others): recognized by a length that is a multiple of 2048.
-- **Any other file** works too: a small window of it is one cycle of the played note. A file shorter than `len` is a single cycle.
-- **Any number of voices**, all with the same files.
-- **It sounds** until the envelope has closed (`dec` below the top), a step with velocity 0, mute or sequencer stop.
-- **Standard:** `pos` 62, filter `LP2` fully open, `dec` 41, LFO target `pos` (with `mod` 0).
-- Files that weren't loaded are shown after loading with the reason, later instead of the name: `no space` the memory was full, `bad format` compressed, 8 bit or more than two channels, `read error` card problem.
 
 ## MIDI track (engine `midi`)
 
@@ -431,7 +405,7 @@ Connect the LXR by USB, press SHIFT + CONFIG until `SD card to USB?` appears and
 | `Card on computer` `busy...` | the computer is reading or writing |
 | `Not ejected yet!` `push: end anyway` | after a click. Another click ends it, but files that the computer hasn't finished writing are damaged |
 
-- **Back:** eject the drive on the computer. The LXR then reads the card, loads new wavetables and plays on. USB audio and MIDI come back by themselves, a DAW may have to choose the LXR again.
+- **Back:** eject the drive on the computer. The LXR then reads the card and plays on. USB audio and MIDI come back by themselves, a DAW may have to choose the LXR again.
 - **Firmware update:** copy the `.img` onto the card, delete other `LXR*.img` files, eject, switch off, then switch on with the encoder held.
 - **Backup:** copy the whole card to the computer.
 - The kit and pattern you were working on stay as they were. Changed projects have to be loaded again.
@@ -475,7 +449,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `flm shf`, automation |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor, EQ |
-| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `wrp` (menus go round `on` `off`), `lvl` (level of the outputs), `Load waves?`, `SD card to USB?` |
+| SHIFT + CONFIG | global settings, again for the next screen: `wrp` (menus go round `on` `off`), `usb`, `lvl` (level of the outputs), `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
 | SHIFT + PERF | Euclid generator and [`mov`](#rotate-a-track-shift--perf-first-screen), again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |
@@ -509,7 +483,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, `lvl`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, `wrp`, `lvl`, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

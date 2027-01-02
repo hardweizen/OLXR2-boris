@@ -4,6 +4,8 @@
 #
 #   test/engine/compare.sh [base-ref]      (default: HEAD)
 #
+# (--octave-tables: what the base had as setting "wtf" is always on since 1.16b)
+#
 # Exit status 0 = bit-identical. Work files go to build/engine-test/.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -23,7 +25,7 @@ bash "$HERE/build.sh" "$WORK/src-$SHA" "$WORK/out-$SHA"
 echo "building working tree ..."
 bash "$HERE/build.sh" "$REPO" "$WORK/out-work"
 
-(cd "$WORK/out-$SHA" && ./render render.raw > hashes.txt)
+(cd "$WORK/out-$SHA" && ./render --octave-tables render.raw > hashes.txt)
 (cd "$WORK/out-work" && ./render render.raw > hashes.txt)
 
 if cmp -s "$WORK/out-$SHA/render.raw" "$WORK/out-work/render.raw"; then

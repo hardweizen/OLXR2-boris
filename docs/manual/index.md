@@ -216,7 +216,6 @@ An engine is what makes the sound. Select a voice, press SHIFT + KIT, turn to an
 | modal | things you hit: strings, wood, skins, bells |
 | string | plucked strings, from guitar to sitar |
 | particle | clouds of random grains |
-| wavetable | moving, digital sounds |
 | midi | no sound of its own: plays a VST or another synth |
 
 What to turn first:
@@ -229,14 +228,6 @@ What to turn first:
 - **particle:** `den` how many grains, `spr` how far their pitches scatter, `res` from a small room to ringing.
 
 All settings of all engines: [engines in detail](https://github.com/hardweizen/olxr2-boris/blob/main/docs/ENGINES.md).
-
-### Wavetables
-
-`pos` moves through the wavetable. Let an LFO or the velocity do it. `wav` chooses one of up to five wavetables, `sub` adds an octave below.
-
-On the LXR-02, put your own WAV or AIFF files into a folder `wavetable` on the SD card. The first five are loaded when you switch it on. Ready-made ones, for example for Serum, work as they are. Of any other file, short pieces become the waves: that can sound wonderfully broken.
-
-The FM-1 and the browser come with five: vowels, crackle, hard sync, glass and dirt.
 
 ### Long samples from the SD card
 
@@ -425,10 +416,8 @@ SHIFT + CONFIG, again for the next screen. These belong to the device, not to th
 | `flw` | the step buttons follow the bar that is playing |
 | `kcm` | `Aut`: a pattern loads its kit |
 | `cki` `cko` | pulses per quarter note of the clock input and output |
-| `lim` | limiter on the outputs |
-| `wtf` | `on` makes low notes of the classic waveforms brighter |
-| `usb` `u12` `u34` | [USB audio](#usb-audio) and the outputs for what the computer sends (LXR-02) |
 | `wrp` | menus start over after the last setting |
+| `usb` `u12` `u34` | [USB audio](#usb-audio) and the outputs for what the computer sends (LXR-02) |
 | `lvl` | level of the outputs, 0 to -12 dB. Turn it down if the headphones distort (from version 1.15b on) |
 | `dis` `led` | brightness of display and buttons (FM-1) |
 
@@ -438,7 +427,6 @@ SHIFT + CONFIG, again for the next screen. These belong to the device, not to th
 |---|---|---|---|
 | Memory | SD card | built in, about ten projects | in your browser. Save a ZIP now and then |
 | Engine `stream` | yes | no | with a whole SD card, up to 12 MB |
-| Wavetables | your own | the five that come with it | those five, or your own with a whole SD card |
 | Outputs | two stereo | one stereo | one stereo |
 | Faders | yes | no, use `vol` | on the LXR-02's panel |
 | USB audio | switched on in CONFIG | always on | no |

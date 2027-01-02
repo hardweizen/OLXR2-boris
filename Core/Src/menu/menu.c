@@ -10,6 +10,7 @@
 #include "Soundengine/DSPAudio/Scale.h"
 #include "Soundengine/USB/usb_audio.h"
 #include "Soundengine/USB/usb_card.h"
+#include "Soundengine/cs4344_cs5343.h"
 #include "menu/menu.h"
 #include "lcd.h"
 #include "encoder.h"
@@ -53,7 +54,6 @@
 #include "Soundengine/SampleStream.h"
 #include "menu/streamBrowser.h"
 #include "menu/tempChanges.h"
-#include "Soundengine/SampleMemory.h"
 
 
 uint8_t display_refresh_state = 0;
@@ -280,7 +280,6 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_P3, CAT_FX, LONG_P3},/*TEXT_FX_P3*/
 		{SHORT_P4, CAT_FX, LONG_P4},/*TEXT_FX_P4*/
 		{SHORT_KCM, CAT_GLOBAL, LONG_PATTERN_MODE},/*TEXT_AUTO_SWITCH_KIT*/
-		{SHORT_LIMITER, CAT_GLOBAL, LONG_LIMITER},/*TEXT_MIXER_LIMITER*/
 		{SHORT_DJ_FILTER, CAT_DJ_FILTER, LONG_DJ_FILTER},/*TEXT_DJ_FILTER*/
 		{SHORT_FIL_RESO, CAT_DJ_FILTER, LONG_DJ_RESO},/*TEXT_DJ_RESO*/
 		{SHORT_SR, CAT_PERF, LONG_SAMPLE_RATE},/*TEXT_PERF_SRT*/
@@ -295,7 +294,6 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MODAL_PARTIALS, CAT_MODAL, LONG_MODAL_PARTIALS},/*TEXT_MODAL_PARTIALS*/
 		{SHORT_MODAL_RING, CAT_MODAL, LONG_MODAL_RING},/*TEXT_MODAL_RING*/
 		{SHORT_DENSITY, CAT_MODAL, LONG_DENSITY},/*TEXT_MODAL_DENSITY*/
-		{SHORT_WAVETABLE_OCTAVES, CAT_GLOBAL, LONG_WAVETABLE_OCTAVES},/*TEXT_WAVETABLE_OCTAVES*/
 		{SHORT_USB_AUDIO, CAT_GLOBAL, LONG_USB_AUDIO},/*TEXT_USB_AUDIO*/
 		{SHORT_FX_TO_RVB, CAT_FX, LONG_FX_TO_RVB},/*TEXT_RVB_SEND*/
 		{SHORT_DECAY, CAT_FX, LONG_RVB_DECAY},/*TEXT_RVB_DECAY*/
@@ -375,12 +373,6 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_TRIGGER, CAT_STREAM, LONG_TRIGGER},/*TEXT_SAMPLE_TRIGGER*/
 		{SHORT_START, CAT_STREAM, LONG_START},/*TEXT_SAMPLE_START*/
 		{SHORT_LENGTH, CAT_STREAM, LONG_LENGTH},/*TEXT_SAMPLE_LENGTH*/
-		{SHORT_WAVE, CAT_WAVETABLE, LONG_WAVE},/*TEXT_WAVETABLE_NUMBER*/
-		{SHORT_POSITION, CAT_WAVETABLE, LONG_POSITION},/*TEXT_WAVETABLE_POSITION*/
-		{SHORT_LENGTH, CAT_WAVETABLE, LONG_WINDOW},/*TEXT_WAVETABLE_LENGTH*/
-		{SHORT_SUB, CAT_WAVETABLE, LONG_SUB},/*TEXT_WAVETABLE_SUB*/
-		{SHORT_SUB_WAVE, CAT_WAVETABLE, LONG_SUB_WAVE},/*TEXT_WAVETABLE_SHAPE*/
-		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
 		{SHORT_MENU_WRAP, CAT_GLOBAL, LONG_MENU_WRAP},/*TEXT_MENU_WRAP*/
 		{SHORT_OUTPUT_LEVEL, CAT_GLOBAL, LONG_OUTPUT_LEVEL},/*TEXT_OUTPUT_LEVEL*/
@@ -795,8 +787,8 @@ void menu_updateVoicePages()
 		for(uint8_t sub=0;sub<NUM_SUB_PAGES;sub++)
 		{
 			Page* dst = &menu_voicePages[page][sub];
-			*dst = engine == ENGINE_MIDI ? midiPages[sub] : engine == ENGINE_WAVETABLE && sub == 0 ? wavetableOscPage :
-					(engine == ENGINE_STREAM || engine == ENGINE_WAVETABLE) && sub < NUM_STREAM_PAGES ? streamPages[sub] :
+			*dst = engine == ENGINE_MIDI ? midiPages[sub] :
+					engine == ENGINE_STREAM && sub < NUM_STREAM_PAGES ? streamPages[sub] :
 					menuPages[VOICE1_PAGE + stockSlot][sub];
 			uint16_t* par = &dst->bot1;
 			uint8_t* text = &dst->top1;
@@ -2416,20 +2408,6 @@ static uint16_t menu_activeParameterNumber(void)
 	return (&menu_getPage(menu_activePage, (menuIndex & MASK_PAGE) >> PAGE_SHIFT)->bot1)[menuIndex & MASK_PARAMETER];
 }
 //-----------------------------------------------------------------
-//what is in the flash: "3 files 45% full"
-static void menu_repaintLoadWaves(void)
-{
-	SampleMemoryInfo info;
-	sampleMemory_info(&info);
-	char text[24];
-	memset(editDisplayBuffer[0], ' ', 16);
-	memset(editDisplayBuffer[1], ' ', 16);
-	memcpy(editDisplayBuffer[0], "Load waves?", 11);
-	editDisplayBuffer[0][15] = '*';
-	snprintf(text, sizeof(text), "%u/5 files %u%%", info.loaded, info.percent);
-	memcpy(editDisplayBuffer[1], text, strlen(text) < 16 ? strlen(text) : 16);
-}
-//-----------------------------------------------------------------
 void menu_repaintGeneric()
 {
 	menu_fetchTrackPlay();
@@ -2438,11 +2416,6 @@ void menu_repaintGeneric()
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT; // this is the active sub page
 	uint8_t curParmVal;
 
-	if(menu_activePage == MENU_MIDI_PAGE && activePage == LOAD_WAVES_SUB_PAGE)
-	{
-		menu_repaintLoadWaves();
-		return;
-	}
 	if(menu_activePage == MENU_MIDI_PAGE && activePage == CARD_SUB_PAGE)
 	{
 		memcpy(editDisplayBuffer[0], "SD card to USB?<", 16);
@@ -2991,54 +2964,6 @@ static void menu_showLines(const char* line1, const char* line2)
 	lcd_setcursor(0,2);
 	lcd_string(line2);
 }
-static void menu_showLoadProgress(const char* name)
-{
-	menu_showLines("Loading waves", name ? name : "please wait...");
-}
-//config menu: from the card into the flash
-static void menu_loadWaves(void)
-{
-	static const char* const errors[][2] = { { "", "" }, { "SD Card error:", "No Card!" }, { "No files in", "folder wavetable" }, { "Flash write", "Error!" } };
-	const uint8_t result = sampleMemory_load(menu_showLoadProgress);
-	SampleMemoryInfo info;
-	sampleMemory_info(&info);
-	const uint8_t bg = soundengine_backgroundAudioBegin();
-	if(result != SAMPLE_LOAD_OK)
-	{
-		menu_showLines(errors[result][0], errors[result][1]);
-		HAL_Delay(2000);
-	}
-	else if(info.loaded < info.files)
-	{
-		//which ones and why
-		for(uint8_t i=0;i<NUM_WAVETABLES;i++)
-		{
-			char name[17], reason[12];
-			if(!sampleMemory_failed(i, name, reason))
-				continue;
-			strcat(name, " failed");
-			menu_showLines(name, reason);
-			HAL_Delay(2000);
-		}
-		if(info.files > NUM_WAVETABLES)
-		{
-			char text[17];
-			snprintf(text, sizeof(text), "%u left out", (uint8_t)(info.files - NUM_WAVETABLES));
-			menu_showLines("Only 5 files:", text);
-			HAL_Delay(2000);
-		}
-	}
-	soundengine_backgroundAudioEnd(bg);
-	lcd_process_display_interrupt = 1;
-}
-//-----------------------------------------------------------------
-void menu_loadChangedWaves(void)
-{
-	if(!sampleMemory_hasChanged())
-		return;
-	menu_loadWaves();
-	menu_repaintAll();
-}
 //-----------------------------------------------------------------
 //Config menu: the SD card as a drive of the computer. Nothing else runs meanwhile. It ends when the computer has ejected
 //the drive or with a click
@@ -3062,7 +2987,9 @@ static void menu_cardToUsb(void)
 	seq_setRunning(0);
 	preset_saveChanges();
 	sampleStream_lend();
-	sampleMemory_mute();
+	//the outputs repeat the last block while nothing is rendered: silence
+	memset(dma_buffer, 0, sizeof(dma_buffer));
+	memset(dma_buffer2, 0, sizeof(dma_buffer2));
 	usbCard_start(sampleStream_ring, sizeof(sampleStream_ring));
 	usbAudio_setCard(1);
 
@@ -3123,8 +3050,6 @@ static void menu_cardToUsb(void)
 		const FRESULT res = preset_mountCard(usbCard_wasRemoved());
 		if(res != FR_OK)
 			menu_showSdError(res);
-		else
-			menu_loadChangedWaves();
 	}
 	lcd_process_display_interrupt = 1;
 }
@@ -3871,16 +3796,6 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_SAMPLE_LENGTH:
 		return sampleLengthNames[0][0];
 
-	case MENU_WAVETABLE_LENGTH:
-		return wavetableLengthNames[0][0];
-
-	case MENU_WAVETABLE_SHAPE:
-		return wavetableShapeNames[0][0];
-
-	case MENU_WAVETABLE_NUMBER:
-		//as many as are loaded
-		return sampleMemory_numLoaded() ? sampleMemory_numLoaded() : 1;
-
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
 
@@ -4045,18 +3960,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(sampleLengthNames);
 		break;
 
-	case MENU_WAVETABLE_LENGTH:
-		p = MENU_ITEM(wavetableLengthNames);
-		break;
-
-	case MENU_WAVETABLE_SHAPE:
-		p = MENU_ITEM(wavetableShapeNames);
-		break;
-
-	case MENU_WAVETABLE_NUMBER:
-		p = MENU_ITEM(wavetableNumberNames);
-		break;
-
 	case MENU_USB_AUDIO:
 		p = MENU_ITEM(usbAudioNames);
 		break;
@@ -4101,8 +4004,6 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_SAMPLE_LOOP:		return LONG_ITEM(sampleLoopNames, sampleLoopLongNames);
 	case MENU_SAMPLE_TRIGGER:	return LONG_ITEM(sampleTriggerNames, sampleTriggerLongNames);
 	case MENU_SAMPLE_LENGTH:		return LONG_ITEM(sampleLengthNames, sampleLengthLongNames);
-	case MENU_WAVETABLE_LENGTH:	return LONG_ITEM(wavetableLengthNames, wavetableLengthLongNames);
-	case MENU_WAVETABLE_SHAPE:	return LONG_ITEM(wavetableShapeNames, wavetableShapeLongNames);
 	case MENU_AUDIO_OUT:		return LONG_ITEM(outputNames, outputLongNames);
 	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputFxLongNames);
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
@@ -4190,10 +4091,6 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 			{
 				//execute
 				copyClear_executeClear();
-			}
-			else if(menu_activePage == MENU_MIDI_PAGE && menu_getSubPage() == LOAD_WAVES_SUB_PAGE && !screensaver_Active)
-			{
-				menu_loadWaves();
 			}
 			else if(menu_activePage == MENU_MIDI_PAGE && menu_getSubPage() == CARD_SUB_PAGE && !screensaver_Active)
 			{
@@ -5571,10 +5468,6 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 		break;
 
-	case PAR_MIXER_LIMITER:
-		mixer_limiterOn = value != 0;
-		break;
-
 	case PAR_OUTPUT_LEVEL:
 		mixer_setOutputLevel(value);
 		break;
@@ -5589,10 +5482,6 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 	case PAR_USB_34:
 		mixer_usbInput[1] = value;
-		break;
-
-	case PAR_WAVETABLE_OCTAVES:
-		osc_wavetableOctaves = value != 0;
 		break;
 
 	case PAR_BPM:
