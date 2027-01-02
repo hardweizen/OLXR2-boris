@@ -19,6 +19,9 @@
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
+#include "Soundengine/DSPAudio/FX/TapeDelay.h"
+#include "Soundengine/DSPAudio/MasterFx.h"
+#include <math.h>
 #include "Soundengine/Sequencer/sequencer.h"
 #include <string.h>
 #include <stdlib.h>
@@ -89,6 +92,64 @@ static float fxBus_dubFilter[2][2];	//state of the high-pass
 #define DUB_FADE_BLOCKS	690		//1 s
 #define DUB_FADE_FEEDBACK	0.5f
 
+//Stereo width of the delay: the right side is a second tap, up to half the delay time later. It fades to another time, as the delay does
+#define SPREAD_FADE		(1.f / 1024.f)
+static struct
+{
+	float time, newTime;	//samples
+	float fade;				//0: at time ... 1: at newTime
+	float tone;
+	uint8_t on;
+} fxBus_spread;
+static inline float FxBus_readBack(const uint32_t pos, const float time)
+{
+	const uint32_t whole = (uint32_t)time;
+	const float a = (float)FX_BUFFER[(pos - whole) & FX_BUFFER_SIZE], b = (float)FX_BUFFER[(pos - whole - 1) & FX_BUFFER_SIZE];
+	return a + (b - a) * (time - whole);
+}
+//after the left side: size samples are written already
+static __attribute__((noinline)) void FxBus_delayRight(const Delay* d, int32_t* out, const uint32_t size, const float spread)
+{
+	const uint8_t fades = d->interpValue > 0.f;
+	float time = (float)((d->write - (fades ? d->newRead : d->oldRead)) & FX_BUFFER_SIZE) - (fades ? d->fracReadNew : d->fracReadOld);
+	time *= 1.f + 0.5f * spread;
+	if(time > FX_BUFFER_SIZE - OUTPUT_DMA_SIZE - 2.f) time = FX_BUFFER_SIZE - OUTPUT_DMA_SIZE - 2.f;
+	if(!fxBus_spread.on)
+	{
+		fxBus_spread.on = 1;
+		fxBus_spread.time = time;
+		fxBus_spread.fade = 0.f;
+		fxBus_spread.tone = d->tone.b;
+	}
+	float fade = fxBus_spread.fade;
+	if(fade == 0.f && fabsf(time - fxBus_spread.time) > 0.01f)
+	{
+		fxBus_spread.newTime = time;
+		fade = SPREAD_FADE;
+	}
+	float tone = fxBus_spread.tone;
+	uint32_t pos = d->write - size;
+	for(uint32_t i=0;i<size;i++)
+	{
+		float x = FxBus_readBack(pos, fxBus_spread.time);
+		if(fade != 0.f)
+		{
+			x += (FxBus_readBack(pos, fxBus_spread.newTime) - x) * fade;
+			fade += SPREAD_FADE;
+			if(fade >= 1.f)
+			{
+				fxBus_spread.time = fxBus_spread.newTime;
+				fade = 0.f;
+			}
+		}
+		pos++;
+		tone += (x * 32767.f - tone) * d->tone.r;
+		out[1] += (int32_t)tone;
+		out += 2;
+	}
+	fxBus_spread.fade = fade;
+	fxBus_spread.tone = tone;
+}
 static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_t* out2, uint32_t size, uint8_t channels)
 {
 	const float feedback = d->feedback;
@@ -98,18 +159,41 @@ static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_
 	const float highPass = perfFx_dubHighPass();
 	const uint32_t from = d->write;
 	const float limit = perfFx_dubFeedbackLimit();
-	if(feedback > limit)
+	static uint8_t tapeOn;
+	const uint8_t isTape = d->delayType == DELAY_TAPE;
+	if(isTape)
+		d->feedback *= TAPE_MAX_FEEDBACK;
+	if(limit < 1.f && d->feedback > limit)
 		d->feedback = limit;
 	if(dub != 0.f)
 	{
-		d->feedback += (1.f - d->feedback) * dub;
+		if(d->feedback < 1.f)
+			d->feedback += (1.f - d->feedback) * dub;
 		if(tone < PERF_DUB_TONE) d->tone.r += (PERF_DUB_TONE - tone) * dub;
 		if(tone2 < PERF_DUB_TONE) d->tone2.r += (PERF_DUB_TONE - tone2) * dub;
 	}
-	if(d->delayType == DELAY_NORMAL || d->delayType == DELAY_SYNC)
-		Delay_process(d, fxBuffer, out, out2, size, channels, WET_ONLY);
+	if(isTape)
+	{
+		//(the noise of "dub" would not get through the saturation)
+		TapeDelay_set(Spiral_timeOf(fxBus.parameter[0]), fxBus.parameter[1], fxBus.parameter[2] * (1.f - dub), !tapeOn);
+		TapeDelay_process(fxBuffer, out, size, channels, d->write, d->feedback, masterFx_value[MFX_FX_SPREAD] * (1.f / 127.f));
+		//the other types go on from here
+		d->write = (d->write + size) & FX_BUFFER_SIZE;
+		d->oldRead = (d->oldRead + size) & FX_BUFFER_SIZE;
+		d->newRead = (d->newRead + size) & FX_BUFFER_SIZE;
+	}
+	else if(d->delayType != DELAY_PINGPONG)
+	{
+		const uint8_t spread = channels == 2 && d == &fxBus.delay ? masterFx_value[MFX_FX_SPREAD] : 0;
+		Delay_process(d, fxBuffer, out, out2, size, spread ? 1 : channels, WET_ONLY);
+		if(spread)
+			FxBus_delayRight(d, out, size, spread * (1.f / 127.f));
+		else if(d == &fxBus.delay)
+			fxBus_spread.on = 0;
+	}
 	else
 		Delay_processPingPong(d, fxBuffer, out, out2, size, channels, WET_ONLY);
+	if(d == &fxBus.delay) tapeOn = isTape;
 	d->feedback = feedback;
 	if(dub != 0.f)
 	{
@@ -159,8 +243,7 @@ static uint32_t FxBus_syncedSamples(void)
 static __attribute__((noinline)) void FxBus_processSpiral(const int16_t *fxBuffer, int32_t* out, uint32_t size, uint8_t channels, uint8_t start)
 {
 	Spiral* const d = &fxBus.spiral;
-	if(fxBus.delay.delayType == DELAY_SYNC)
-		Spiral_setTime(d, FxBus_syncedSamples());
+	d->spreadSet = masterFx_value[MFX_FX_SPREAD] * (1.f / 127.f);
 	if(start)
 		Spiral_start(d);
 	//"dub" as with the delay
@@ -370,9 +453,10 @@ IN_ITCM_RAM void FxBus_updateParameter()
 		break;
 
 	case FX_DELAY:
-		if(fxBus.delay.delayType != DELAY_SYNC)	//(FxBus_updateSyncedDelay)
-		{
+		if(fxBus.delay.delayType != DELAY_SYNC)
 			fxBus.delay.syncedSamples = 0;
+		if(fxBus.delay.delayType == DELAY_NORMAL || fxBus.delay.delayType == DELAY_PINGPONG)	//(the others: FxBus_processDelay)
+		{
 			Delay_setRange(&fxBus.delay, fxBus.parameter[1]);
 			Delay_setDelayTime(&fxBus.delay, fxBus.parameter[0]);
 		}

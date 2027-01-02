@@ -28,7 +28,7 @@ and filter envelope), kits with the
 removed engine trx-bd, MIDI tracks (notes, gate time, CCs and the USB input in every slot), the kit's scale
 (every scale and root, every engine) and the DJ filter's CC and NRPNs.
 
-`render --master-fx` checks the reverb (decay time, stability, tail after send 0), the spiral delay (sidebands, shift per echo, note lengths, limits), the master
+`render --master-fx` checks the reverb (decay time, stability, tail after send 0), the spiral delay (sidebands, shift per echo, scale, spread, limits, conversion of older kits), the tape delay (flutter, saturation, limits), the master
 compressor (gain reduction, voice 1 and the gain for the USB input), the FX sends of every voice (level, both effects apart,
 ducking behind them, NRPNs, conversion of older kits), USB audio (the channels of the voices, the main output with 2 channels, the two returns, their reverb send,
 with a stub in place of the USB stack) and their bytes in the kit block.

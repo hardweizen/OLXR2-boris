@@ -14,8 +14,9 @@
 
 #include <stdint.h>
 
-//settings 0 - 1
-#define SPIRAL_MAX_SHIFT	2000.f	//Hz
+//settings 0 - 1 (the value / 127)
+#define SPIRAL_MAX_SHIFT	99		//largest value of the shift
+#define SPIRAL_FIRST_NOTE	29		//from this value on the shift is a note, the first one is C1
 #define SPIRAL_MAX_FEEDBACK	1.1f
 
 typedef struct
@@ -27,6 +28,7 @@ typedef struct
 	float time, timeSet;	//samples
 	float side, sideSet;	//-1 down, 0 both, 1 up
 	float feedback;
+	float spread, spreadSet;	//of the right output, 0 - 1
 	float lp, hp;
 	uint32_t write;
 } Spiral;
@@ -35,8 +37,11 @@ void Spiral_init(Spiral* d);
 /** empties the echoes (FX_BUFFER, shared with the delay) and starts at the set time */
 void Spiral_start(Spiral* d);
 /** the values of the settings */
-float Spiral_shiftOf(float x);		//Hz
+float Spiral_shiftOf(float x);		//Hz. 0: none
 float Spiral_timeOf(float x);		//samples
+/** and back: the nearest value */
+uint8_t Spiral_valueOfShift(float hz);
+uint8_t Spiral_valueOfTime(float samples);
 void Spiral_set(Spiral* d, float time, float shift, float side, float feedback);
 /** time in samples, instead of the setting */
 void Spiral_setTime(Spiral* d, float samples);

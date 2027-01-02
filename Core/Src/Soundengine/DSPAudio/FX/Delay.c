@@ -496,7 +496,7 @@ void Delay_highPass(const Delay* d, uint32_t from, uint32_t size, float g, float
 	const float a2 = g * a1;
 	const float a3 = g * a2;
 	const float gain = drive * (1.f / DRIVE_CEILING);
-	const uint8_t lines = d->delayType == DELAY_NORMAL || d->delayType == DELAY_SYNC ? 1 : 2;
+	const uint8_t lines = d->delayType == DELAY_PINGPONG ? 2 : 1;
 	const uint32_t mask = lines == 2 ? FX_BUFFER_SIZE>>1 : FX_BUFFER_SIZE;
 	for(uint8_t line=0;line<lines;line++)
 	{
@@ -536,6 +536,8 @@ void Delay_setRange(Delay* d, float r)
 }
 void Delay_setFilter(Delay* d, float f)
 {
+	//(an LFO can leave the range: from 1.41 on the filter would be unstable)
+	f = f < 0.f ? 0.f : f > 1.f ? 1.f : f;
 	setOnePoleCoef(&d->tone, f*f);
 	setOnePoleCoef(&d->tone2, f*f);
 }

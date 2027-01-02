@@ -412,6 +412,7 @@ enum ParamEnums
 	PAR_EQ_MID,
 	PAR_EQ_HIGH,
 	PAR_EQ_FREQ,
+	PAR_FX_SPREAD,						// stereo width of the delays
 	PAR_TRACK_HUMANIZE,					// like PAR_TRACK_PROB (here: the numbers above are NRPNs)
 	PAR_TRACK_NOTE_RANDOM,
 	PAR_STEP_CONDITION,					// of the active step

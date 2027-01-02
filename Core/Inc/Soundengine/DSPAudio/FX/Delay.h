@@ -42,7 +42,15 @@ enum DelayTypesEnum
 {
 	DELAY_NORMAL,
 	DELAY_PINGPONG,
-	DELAY_SYNC			//a note length at the tempo: the time setting chooses one of the DELAY_NUM_NOTES
+	DELAY_SYNC,			//a note length at the tempo: the time setting chooses one of the DELAY_NUM_NOTES
+	DELAY_TAPE,			//TapeDelay.c
+	//the spiral delay (the effect FX_SPIRAL): which settings it started with
+	DELAY_SPIRAL,
+	DELAY_CHORUS,
+	DELAY_PHASER,
+	DELAY_RESONATOR,
+	DELAY_WOBBLE,
+	NUM_DELAY_TYPES
 };
 
 /** note lengths of the synced delay: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4 */

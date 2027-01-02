@@ -17,7 +17,10 @@
 #include <math.h>
 #include <string.h>
 
+//the shift: 1 - 28 in even steps (each a quarter more) from 0.05 to 30 Hz, from 29 (C1) on the notes up to A#6
 #define MIN_SHIFT	0.05f			//Hz
+#define SLOW_OCTAVES	9.22881869f	//log2(30 / 0.05)
+#define NOTE_A4		(SPIRAL_FIRST_NOTE + 45.f)
 #define MIN_TIME	(REAL_FS * 0.001f)
 #define MAX_TIME	(FX_BUFFER_SIZE - 4.f)
 //the time moves like a tape head, at most this far per sample
@@ -53,7 +56,33 @@ NOINLINE void Spiral_start(Spiral* d)
 //----------------------------------------------------------------------
 NOINLINE float Spiral_shiftOf(const float x)
 {
-	return x <= 0.f ? 0.f : MIN_SHIFT * powf(SPIRAL_MAX_SHIFT / MIN_SHIFT, x);
+	const float last = SPIRAL_FIRST_NOTE - 1.f;
+	float v = x * 127.f;
+	if(v > SPIRAL_MAX_SHIFT) v = SPIRAL_MAX_SHIFT;
+	if(v <= 1.f)
+		return v > 0.f ? MIN_SHIFT * v : 0.f;
+	const float slow = MIN_SHIFT * powf(2.f, (v < last ? v - 1.f : last - 1.f) * (SLOW_OCTAVES / (last - 1.f)));
+	if(v <= last)
+		return slow;
+	if(v >= SPIRAL_FIRST_NOTE)
+		return 440.f * powf(2.f, (v - NOTE_A4) * (1.f/12.f));
+	//(only an LFO gets between them)
+	return slow + (440.f * powf(2.f, -45.f/12.f) - slow) * (v - last);
+}
+//----------------------------------------------------------------------
+NOINLINE uint8_t Spiral_valueOfShift(const float hz)
+{
+	uint8_t v = 0;
+	//the middle between two values: of the notes the geometric one, which is as good for the others
+	while(v < SPIRAL_MAX_SHIFT && hz * hz > Spiral_shiftOf(v / 127.f) * Spiral_shiftOf((v + 1) / 127.f))
+		v++;
+	return v;
+}
+//----------------------------------------------------------------------
+NOINLINE uint8_t Spiral_valueOfTime(const float samples)
+{
+	const float v = 127.f * logf(samples / MIN_TIME) / logf(MAX_TIME / MIN_TIME);
+	return v <= 0.f ? 0 : v >= 127.f ? 127 : (uint8_t)(v + 0.5f);
 }
 //----------------------------------------------------------------------
 NOINLINE float Spiral_timeOf(const float x)
@@ -100,6 +129,12 @@ static inline float spiral_limit(float x)
 NOINLINE void Spiral_process(Spiral* restrict d, const int16_t* restrict in, int32_t* restrict out, const uint32_t size, const uint8_t channels)
 {
 	d->hz += (d->hzSet - d->hz) * 0.1f;
+	//the right side: the oscillator is up to a quarter of a turn ahead. The echoes have the same pitch there, but a slow
+	//shift gets to the same point at another time
+	d->spread += (d->spreadSet - d->spread) * 0.1f;
+	if(d->spreadSet == 0.f && d->spread < 0.001f) d->spread = 0.f;
+	const uint8_t wide = channels == 2 && d->spread != 0.f;
+	const float cr = wide ? cosf(d->spread * (TWO_PI / 4.f)) : 1.f, sr = wide ? sinf(d->spread * (TWO_PI / 4.f)) : 0.f;
 	const float w = d->hz * (TWO_PI / REAL_FS);
 	const float cw = cosf(w), sw = sinf(w);
 	float c = d->cosine, s = d->sine;
@@ -134,6 +169,7 @@ NOINLINE void Spiral_process(Spiral* restrict d, const int16_t* restrict in, int
 		c = next;
 		side += sideStep;
 		x = a*c - side*q*s;
+		const float right = wide ? a*(c*cr - s*sr) - side*q*(s*cr + c*sr) : x;
 
 		FX_BUFFER[write] = (__fp16)spiral_limit((in[0] + in[1]) * (1.f/32768.f) + x * feedback);
 		in += 2;
@@ -141,7 +177,7 @@ NOINLINE void Spiral_process(Spiral* restrict d, const int16_t* restrict in, int
 
 		const int32_t wet = (int32_t)(spiral_limit(x) * 32767.f);
 		out[0] += wet;
-		if(channels == 2) out[1] += wet;
+		if(channels == 2) out[1] += wide ? (int32_t)(spiral_limit(right) * 32767.f) : wet;
 		out += 2;
 	}
 	//the oscillator stays at length 1

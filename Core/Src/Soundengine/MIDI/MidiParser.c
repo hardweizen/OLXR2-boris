@@ -1239,10 +1239,10 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 
 			case CC2_FX_DELAY_TYPE:
 				{
-					const uint8_t wasSynced = fxBus.delay.delayType == DELAY_SYNC;
+					const uint8_t oldType = fxBus.delay.delayType;
 					fxBus.delay.delayType = value.itg;
-					//back to the time and range settings
-					if(wasSynced && value.itg != DELAY_SYNC)
+					//the time and range settings mean something else for each type
+					if(value.itg != oldType && value.itg != DELAY_SYNC)
 						FxBus_updateParameter();
 				}
 			break;

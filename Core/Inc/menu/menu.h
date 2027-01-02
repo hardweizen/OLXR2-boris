@@ -86,7 +86,6 @@ extern uint32_t sucessTimer;
 #define MENU_WAVETABLE_LENGTH	41
 #define MENU_WAVETABLE_SHAPE	42
 #define MENU_WAVETABLE_NUMBER	43
-#define MENU_SPIRAL_TYPE	44		//the delay types without ping-pong
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -410,6 +409,9 @@ enum NamesEnum
 	TEXT_MENU_WRAP,
 	TEXT_TRACK_MOVE,
 	TEXT_FX_SIDEBAND,
+	TEXT_FX_FLUTTER,
+	TEXT_FX_SATURATION,
+	TEXT_FX_SPREAD,
 
 
 	NUM_NAMES
@@ -598,6 +600,8 @@ enum shortNamesEnum
 	SHORT_MENU_WRAP,
 	SHORT_MOVE,
 	SHORT_SIDEBAND,
+	SHORT_FX_FLUTTER,
+	SHORT_FX_SATURATION,
 
 	
 };
@@ -830,6 +834,8 @@ enum longNamesEnum
 	LONG_MENU_WRAP,
 	LONG_MOVE,
 	LONG_SIDEBAND,
+	LONG_FX_FLUTTER,
+	LONG_FX_SATURATION,
 	
 };
 
@@ -934,6 +940,7 @@ enum Datatypes
 	DTYPE_0B15,		//0-15
 	DTYPE_1B64,		//1-64
 	DTYPE_0B100,	// 0-100
+	DTYPE_SPIRAL_SHIFT,	// 0-99, with a dot in front of the root and the fifth of the kit's scale
 	//mööp - only 8 bit available, the others are used for menu :-/
 	//DTYPE_BPM,		// 0=EXT then 1 to 255
 
