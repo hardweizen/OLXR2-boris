@@ -80,6 +80,8 @@ uint32_t sampleSource_startFrame(const float start);
 /** the first and the last frame + 1 of the part: it moves towards the beginning if its length doesn't fit */
 uint32_t sampleSource_from(const SampleSource* s, const float start);
 uint32_t sampleSource_to(const uint32_t from);
+/** "lop" is on "grn" and no voice has the engine particle: a kit has either grains or particle. Else it plays as "on" */
+uint8_t sampleSource_wantsGrains(const SampleSource* s);
 /** the right channel is a different one */
 uint8_t sampleSource_isStereo(const SampleSource* s);
 /** gets the stream ready for a hit that starts at this frame */

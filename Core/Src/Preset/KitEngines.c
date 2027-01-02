@@ -121,6 +121,22 @@ static void kitEngines_convertTrxBd(uint8_t* params, const uint8_t slot)
 		params[PAR_VELOD6_OPEN] = decay;
 }
 //---------------------------------------------------
+//particle and grains in one kit: particle stays, "lop" becomes "on". Returns the slot that was changed, or NUM_VOICE_SLOTS
+static uint8_t kitEngines_separateGrains(const uint8_t* engines, uint8_t* params)
+{
+	if(!memchr(engines, ENGINE_PARTICLE, NUM_VOICE_SLOTS))
+		return NUM_VOICE_SLOTS;
+	uint8_t changed = NUM_VOICE_SLOTS;
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		uint8_t* const loop = &params[slot_rolePar[slot][SAMPLE_ROLE_LOOP]];
+		if(engines[slot] != ENGINE_STREAM || *loop != SAMPLE_LOOP_GRAINS)
+			continue;
+		*loop = SAMPLE_LOOP_ON;
+		changed = slot;
+	}
+	return changed;
+}
 //a stream from before 1.14b: the settings of the grains have no meaning there. They get their defaults, for the moment "lop" is turned to "grn"
 static uint8_t kitEngines_slotInitValue(const KitEngineInfo* info, const uint8_t* stockList, const uint8_t i);
 static void kitEngines_convertStream(uint8_t* params, const uint8_t slot)
@@ -153,6 +169,7 @@ void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* en
 			else if(block[5+slot] == ENGINE_STREAM)
 				kitEngines_convertStream(params, slot);
 		}
+		kitEngines_separateGrains(engines, params);
 	}
 	const uint8_t numPerf = modTargetVoiceOffsets[LFO_VOICE_PERF-1].end - MOD_TARGET_PERF_START + 1;
 	for(uint8_t lfo=0;lfo<NUM_VOICE_SLOTS;lfo++)
@@ -694,6 +711,21 @@ uint8_t kitEngines_grainSetting(const uint16_t par)
 	return setting < NUM_GRAIN_SETTINGS && kitEngines[slot] == ENGINE_STREAM ? setting : NUM_GRAIN_SETTINGS;
 }
 //---------------------------------------------------
+uint8_t kitEngines_grainVoice(void)
+{
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		if(kitEngines[slot] == ENGINE_STREAM && activeParameters[slot_rolePar[slot][SAMPLE_ROLE_LOOP]] == SAMPLE_LOOP_GRAINS)
+			return (uint8_t)(slot+1);
+	}
+	return 0;
+}
+uint8_t kitEngines_particleVoice(void)
+{
+	const uint8_t* const first = memchr(kitEngines, ENGINE_PARTICLE, NUM_VOICE_SLOTS);
+	return first ? (uint8_t)(first - kitEngines + 1) : 0;
+}
+//---------------------------------------------------
 uint8_t kitEngines_grainText(const uint8_t setting)
 {
 	static const uint8_t text[NUM_GRAIN_SETTINGS] = { TEXT_GRAIN_SIZE, TEXT_GRAIN_DENSITY, TEXT_GRAIN_SPREAD, TEXT_GRAIN_SPEED, TEXT_GRAIN_PITCH, TEXT_GRAIN_WIDTH };
@@ -808,6 +840,9 @@ static void kitEngines_sendSlot(const uint8_t slot, const uint8_t* list)
 	{
 		kitEngines_sendPar(PAR_VELOD6_OPEN);
 	}
+	const uint8_t changed = kitEngines_separateGrains(kitEngines, activeParameters);
+	if(changed < NUM_VOICE_SLOTS)
+		kitEngines_sendPar(slot_rolePar[changed][SAMPLE_ROLE_LOOP]);
 	menu_repaint();
 }
 //---------------------------------------------------

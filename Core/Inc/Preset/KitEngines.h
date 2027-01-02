@@ -126,6 +126,9 @@ uint8_t kitEngines_midiText(const uint8_t setting);
 //which setting of the grains a parameter of a slot with the engine stream is (enum GrainSetting), otherwise NUM_GRAIN_SETTINGS
 uint8_t kitEngines_grainSetting(const uint16_t par);
 uint8_t kitEngines_grainText(const uint8_t setting);
+//A kit has either grains (stream with "lop" = "grn") or the engine particle. The voice (1-6) that plays grains / has particle, 0: none
+uint8_t kitEngines_grainVoice(void);
+uint8_t kitEngines_particleVoice(void);
 //a parameter of an engine's template page (engines without stock slot): PAR_NONE if hidden;
 //for a role parameter *text becomes its name
 uint16_t kitEngines_templatePar(const uint8_t engine, const uint16_t par, uint8_t* text);

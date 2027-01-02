@@ -550,18 +550,22 @@ static void grainTest(void)
 		memcpy(now, kit, sizeof(now)); kitEngines_decodeKit(block, n, engines, now);
 		for(int i = 0; i < 6; i++) right &= now[grainPar(i)] == (i == GRAIN_WIDTH ? 5 : 0);
 		CHECK(right, "the settings of an old kit");
+		engines[0] = ENGINE_PARTICLE;
+		const uint8_t n2 = kitEngines_encodeKit(engines, kit, &activeParameters[PAR_RVB_SEND], block);
+		memcpy(now, kit, sizeof(now)); kitEngines_decodeKit(block, n2, engines, now);
+		CHECK(now[loop] == 1 && now[grainPar(GRAIN_WIDTH)] == 5, "a kit with grains and particle: lop is on");
 	}
 	//particle beside them
 	setPar(PAR_VOL1, 100);
-	kitEngines_assign(0, ENGINE_PARTICLE);
+	CHECK(kitEngines_grainVoice() == SLOT + 1 && !kitEngines_particleVoice() && SRC.playing && SRC.isGrains, "the grains play");
+	kitEngines_assign(0, ENGINE_PARTICLE); play(60);
+	CHECK(activeParameters[loop] == 1 && !kitEngines_grainVoice() && SRC.playing && !SRC.isGrains && !sampleStream.usesDiffuser, "particle comes: the grains become a loop");
+	setPar(loop, 2);		//(steps and MIDI still can)
 	for(int i = 0; i < 7; i++) setPar(slot_rolePar[0][i], 110);
 	for(int i = 0; i < 20; i++) voiceControl_noteOn(0, 60, 127), playGrains(20, 1, 2);
-	CHECK(!grainWrong && sampleStream.usesDiffuser, "particle leaves the window alone");
-	setPar(loop, 1); play(60);
-	CHECK(!sampleStream.usesDiffuser && SRC.playing, "and gets its diffuser back");
-	for(int i = 0; i < 20; i++) voiceControl_noteOn(0, 60, 127), play(20);
-	kitEngines_assign(0, ENGINE_DRUM); setPar(PAR_VOL1, 0);
-	setPar(loop, 2); play(100);
+	CHECK(!SRC.isGrains && !sampleStream.usesDiffuser && SRC.playing, "no grains beside it");
+	kitEngines_assign(0, ENGINE_DRUM); setPar(PAR_VOL1, 0); play(100);
+	CHECK(SRC.isGrains && sampleStream.usesDiffuser && SRC.playing, "particle gone: they can come");
 	kitEngines_assign(SLOT, ENGINE_DRUM); play(20);
 	CHECK(!sampleStream.usesDiffuser, "another engine: the RAM is free again");
 	kitEngines_assign(SLOT, ENGINE_STREAM);

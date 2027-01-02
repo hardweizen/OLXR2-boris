@@ -35,9 +35,15 @@ void engineMenu_open(void)
 	led_setBlinkLed(LED_STEP8, 1);	//the KIT button blinks while the menu is open
 }
 //---------------------------------------------------
-//The number (1-6) of another voice that has the chosen engine, if only one at a time can: stream. 0: free
+//The number (1-6) of another voice that has the chosen engine, if only one at a time can: stream.
+//For particle: the voice that plays grains. 0: free
 static uint8_t engineMenu_otherVoice(void)
 {
+	if(engineMenu_choice == ENGINE_PARTICLE)
+	{
+		const uint8_t voice = kitEngines_grainVoice();
+		return voice == engineMenu_slot+1 ? 0 : voice;	//(it loses them)
+	}
 	for(uint8_t slot=0;engineMenu_choice == ENGINE_STREAM && slot<NUM_VOICE_SLOTS;slot++)
 	{
 		if(slot != engineMenu_slot && kitEngines[slot] == ENGINE_STREAM)
@@ -92,7 +98,7 @@ void engineMenu_repaint(char lines[2][17])
 	const uint8_t otherVoice = engineMenu_otherVoice();
 	if(otherVoice)
 	{
-		snprintf(lines[1], 17, "[%s] on v%u", kitEngines_info[engineMenu_choice].name, otherVoice);
+		snprintf(lines[1], 17, engineMenu_choice == ENGINE_PARTICLE ? "[%s]grn v%u" : "[%s] on v%u", kitEngines_info[engineMenu_choice].name, otherVoice);
 		return;
 	}
 	//"?" while the choice differs from the current engine

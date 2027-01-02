@@ -326,7 +326,7 @@ Up to 12 short pieces of the file at once, taken from around `sta`. They play un
 - The FM page is empty while `lop` is `off` or `on`.
 - The grains are mono with 8 bit, also from a stereo file.
 - After a big jump of `sta` they start anew within some milliseconds.
-- While they play, `particle` on another voice has no diffuse room (left half of `res`).
+- A kit has either grains or `particle`: with `particle` on a voice, `lop` stops at `on`. While a voice plays grains, the engine menu shows `[particle]grn v2` for the others, and a click does nothing.
 - Older versions play such a kit with `lop` = `on`.
 
 ## Wavetables (engine `wavetable`)

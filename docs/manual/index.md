@@ -263,7 +263,7 @@ From version 1.14b on, `lop` has a third setting: `grn`. Now `stream` doesn't pl
 
 To begin with, take a file with a long tone or chord, one step, `spd` at 0, and turn `sta` while it sounds. Then let a slow LFO do that. `coa` tunes it.
 
-The grains are a bit rougher than the file, they have 8 bit. While `stream` plays grains, `particle` on another voice loses its small room.
+The grains are a bit rougher than the file, they have 8 bit. A kit can have either grains or the engine `particle`. If `lop` has no `grn`, a voice has `particle`.
 
 ## Playing in a scale
 

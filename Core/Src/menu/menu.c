@@ -3858,7 +3858,8 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 		return midiInputNames[0][0];
 
 	case MENU_SAMPLE_LOOP:
-		return sampleLoopNames[0][0];
+		//without "grn" in a kit with particle
+		return kitEngines_particleVoice() ? SAMPLE_LOOP_GRAINS : sampleLoopNames[0][0];
 
 	case MENU_SAMPLE_TRIGGER:
 		return sampleTriggerNames[0][0];

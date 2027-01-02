@@ -13,7 +13,7 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 - **Six settings on the FM page:** `siz` length of a grain, `den` how many at once, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen,
   left = backwards), `pit` random pitch, `wid` stereo width. LFO, velocity and steps can change all of them, and `sta`, while they sound.
 - Pitch and speed are independent of each other.
-- The grains are mono with 8 bit. While they play, `particle` on another voice has no diffuse room.
+- The grains are mono with 8 bit. A kit can have either grains or the engine `particle`, not both.
 - Older kits sound the same. Older versions play a kit with `grn` as a normal loop.
 
 Everything else is the same as in 1.13b.

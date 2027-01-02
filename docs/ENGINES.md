@@ -71,7 +71,7 @@ starts with a grain.
 | 3 | `den` density | grains per second |
 
 There is memory for one diffuser: if several particle voices with diffusion sound at once, the first one
-gets it and the others are dry meanwhile. The grains of the engine stream need its memory: as long as a voice has stream with `lop` = `grn`, particle is dry.
+gets it and the others are dry meanwhile. A kit can't have particle and the grains of the engine stream at the same time: they share this memory.
 
 SHARD-02's kits can't be exchanged with OpenElixir-02's: its engines have other numbers.
 
@@ -197,6 +197,8 @@ The left column is the parameter of the other engines that the setting uses, als
 - **Limits.** A grain has to fit into the window: a long one that plays fast is shortened. The pitch of a grain goes up to two octaves up.
 - **The first grain** of a hit starts at the place itself, without fade in, so that a drum keeps its attack.
 - **Level.** The more grains, the quieter each of them. The sum is about as loud as the file.
+- **Either grains or particle.** With particle on any voice, `lop` has no `grn`. While a voice plays grains, the engine menu shows `[particle]grn v2` for the other voices and a click does nothing.
+  If both come together anyway, particle stays and `lop` becomes `on`: when a kit or a voice is loaded, or when NRPN 98 sets the engine. `grn` from a step, an LFO or MIDI plays as `on` beside particle.
 - **Turning `lop`** while it plays: it fades out and goes on in the other way.
 - **Older versions** play a kit with `grn` as `on`. Kits from before 1.14b get the standard settings of the grains, which don't sound until `lop` is `grn`.
 - **CPU:** 12 grains in stereo need about 30,000 instructions per block of 64 samples, 4 to 5 grains 10,000. Particle with diffusion needs 24,000.

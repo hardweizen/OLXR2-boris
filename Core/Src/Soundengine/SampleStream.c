@@ -675,7 +675,7 @@ void sampleStream_task(void)
 	if(!s || stream_reading)
 		return;
 
-	const uint8_t toGrains = s->loop == SAMPLE_LOOP_GRAINS;
+	const uint8_t toGrains = sampleSource_wantsGrains(s);
 	if(s->isGrains != toGrains && !s->playing)
 		stream_changeUse(s, toGrains);
 	const uint8_t waiting = s->waiting;

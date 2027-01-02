@@ -58,6 +58,17 @@ void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t val
 	default:												break;	//(the size of the grains: sampleGrains_setParameter)
 	}
 }
+uint8_t sampleSource_wantsGrains(const SampleSource* s)
+{
+	if(s->loop != SAMPLE_LOOP_GRAINS)
+		return 0;
+	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
+	{
+		if(voiceSlots[i].engine == ENGINE_PARTICLE)
+			return 0;
+	}
+	return 1;
+}
 uint8_t sampleSource_isStereo(const SampleSource* s)
 {
 	return s->isGrains ? s->grain[GRAIN_WIDTH] > 0.f : sampleStream.channels == 2;
@@ -333,7 +344,7 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 	//(the grains walk through the part at the speed of the file, at any pitch)
 	sampleSource_measure(s, s->isGrains ? sampleStream.rate * (1.f / REAL_FS) : step);
 	s->blocks++;
-	const uint8_t isReady = s->isGrains == (s->loop == SAMPLE_LOOP_GRAINS);		//else the main loop has to change it first
+	const uint8_t isReady = s->isGrains == sampleSource_wantsGrains(s);		//else the main loop has to change it first
 	if(!isReady && s->playing && !s->stop && !strike)
 	{
 		//"lop" was turned: fade out, then it goes on the other way

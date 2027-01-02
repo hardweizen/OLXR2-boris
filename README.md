@@ -226,7 +226,8 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 
 **Grains:** with `lop` = `grn` the engine plays up to 12 short pieces of the file at once, from around `sta`: frozen tones, clouds, slow motion. Then the FM page has the settings `siz` length
 of a grain, `den` how many, `spr` how far they scatter, `spd` how fast they walk through the file (0 = frozen, left = backwards), `pit` random pitch and `wid` stereo width. Pitch and speed are
-independent of each other. The grains are mono with 8 bit. While they play, `particle` on another voice has no diffuse room.
+independent of each other. The grains are mono with 8 bit. A kit can have either grains or the engine `particle`: with one of them
+in use, the other can't be chosen.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 
