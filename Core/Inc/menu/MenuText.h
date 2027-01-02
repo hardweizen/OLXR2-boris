@@ -101,7 +101,7 @@ const char scaleNames[][4] =
 const char stepConditionNames[][4] =
 {
 	{STEP_NUM_CONDITIONS},		//number of entries
-	{"off"}, {"1:2"}, {"2:2"}, {"1:3"}, {"2:3"}, {"3:3"}, {"1:4"}, {"2:4"}, {"3:4"}, {"4:4"},
+	{"off"}, {"1:2"}, {"2:2"}, {"1:3"}, {"2:3"}, {"3:3"}, {"1:4"}, {"2:4"}, {"3:4"}, {"4:4"}, {"FIL"}, {"XFI"},
 };
 //engine midi: audio input (enum MidiVoiceInput)
 const char midiInputNames[][4] =
@@ -154,41 +154,6 @@ const char sampleLengthNames[][4] =
 const char sampleLengthLongNames[][9] =
 {
 	{"To end"}, {"1 step"}, {"2 steps"}, {"4 steps"}, {"8 steps"}, {"16 steps"}, {"32 steps"}, {"64 steps"},
-};
-//engine wavetable: length of the window
-const char wavetableLengthNames[][4] =
-{
-	{4},		//number of entries
-	{"256"},
-	{"512"},
-	{" 1k"},
-	{" 2k"},
-};
-const char wavetableLengthLongNames[][14] =
-{
-	{"256 samples"}, {"512 samples"}, {"1024 samples"}, {"2048 samples"},
-};
-//its file: NUM_WAVETABLES places
-const char wavetableNumberNames[][4] =
-{
-	{5},		//number of entries
-	{"  1"},
-	{"  2"},
-	{"  3"},
-	{"  4"},
-	{"  5"},
-};
-//its sub octave (enum WavetableShape)
-const char wavetableShapeNames[][4] =
-{
-	{3},		//number of entries
-	{"tri"},
-	{"sqr"},
-	{"wav"},
-};
-const char wavetableShapeLongNames[][10] =
-{
-	{"Triangle"}, {"Square"}, {"Wavetable"},
 };
 //config menu: USB audio (enum UsbAudioLayout). The menu shows them in the order of menu_usbAudioOrder (menu.c)
 const char usbAudioNames[][4] =
@@ -754,7 +719,6 @@ const char shortNames[][4]  =
 	{"kcm"},
 	{"flm"},
 	{"shf"},
-	{"lim"},
 	{"dj"},
 	{"exc"},
 	{"dmp"},
@@ -764,7 +728,6 @@ const char shortNames[][4]  =
 	{"hrd"},
 	{"prt"},
 	{"rgo"},
-	{"wtf"},
 	{"usb"},
 	{"rev"},
 	{"duc"},
@@ -829,7 +792,6 @@ const char shortNames[][4]  =
 	{"sta"},
 	{"pos"},
 	{"Loa"},
-	{"swv"},
 	{"wrp"},
 	{"lvl"},
 	{"mov"},
@@ -883,7 +845,6 @@ const char catNames[][16] =
 	{"VA"},
 	{"Mikado"},
 	{"Stream"},
-	{"Wave"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -978,7 +939,6 @@ const char longNames[][16] =
 	{"KitChMde"},
 	{"Flam"},
 	{"Shift"},
-	{"Limiter"},
 	{" Cutoff"},	//after the 8 characters of the category: "DJ Filt. Cutoff"
 	{" Reso"},
 	{"DJ Cut"},
@@ -991,7 +951,6 @@ const char longNames[][16] =
 	{"Hardness"},
 	{"Partials"},
 	{"Ring on"},
-	{"Wavetable Fix"},
 	{"USB Audio"},
 	{"Reverb Send"},
 	{"Reverb Decay"},
@@ -1022,7 +981,7 @@ const char longNames[][16] =
 	{"Tone"},
 	{"Vel Rand"},
 	{"Humanize"},
-	{"NoteRand"},
+	{"GameLife"},
 	{"Conditn"},
 	{"Detune"},
 	{"Flt Decy"},
@@ -1063,9 +1022,6 @@ const char longNames[][16] =
 	{"Trigger"},
 	{"Start"},
 	{"Position"},
-	{"Window"},
-	{"Load waves"},
-	{"Sub wave"},
 	{"SD card to USB"},
 	{"Menu wrap"},
 	{"Output level"},

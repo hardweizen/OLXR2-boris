@@ -29,7 +29,6 @@
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/SampleStream.h"
-#include "Soundengine/SampleMemory.h"
 #include "Soundengine/MIDI/valueShaper.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
@@ -313,7 +312,7 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	case PAR_TRACK_NOTE_RANDOM:
 		if(v == 0)
 			return units_print(buf, 0, "%");
-		snprintf(buf, MENU_UNITS_LEN, v <= TRACK_NOTE_LIFE ? "Life %d%%" : "Rnd %d%%", 2 * (v <= TRACK_NOTE_LIFE ? v : v - TRACK_NOTE_LIFE));
+		snprintf(buf, MENU_UNITS_LEN, "Life %d%%", v);
 		return 1;
 	case PAR_COMP_ATTACK:
 	case PAR_COMP_RELEASE:
@@ -432,11 +431,6 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		if(role != SAMPLE_ROLE_NUMBER)
 			return 0;
 		sampleStream_name(v, buf);
-		return 1;
-	case ENGINE_WAVETABLE:
-		if(role != WAVETABLE_ROLE_NUMBER)
-			return 0;
-		sampleMemory_name(v, buf);
 		return 1;
 	case ENGINE_PARTICLE:
 		switch(role)

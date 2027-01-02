@@ -521,19 +521,6 @@ IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float p
 
 INDTCM float mixer_limiterGain[2] = {1.f, 1.f};
 
-//1 = the limiter above, 0 = the stock mix (config menu "lim")
-INDTCM uint8_t mixer_limiterOn = 1;
-
-//the stock mix added every voice and the FX return with 16-bit saturation;
-//saturating the 32-bit sums after each of them gives exactly the same result
-IN_ITCM_RAM static void mixer_saturateMix(int32_t* mix)
-{
-	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++)
-	{
-		mix[i] = __SSAT(mix[i], 16);
-	}
-}
-
 //level of the outputs, moves to a new setting within a block
 static float mixer_outputGain = 1.f;
 static float mixer_outputGainSet = 1.f;
@@ -618,8 +605,7 @@ IN_ITCM_RAM static inline void mixer_calcVoiceAsync(VoiceSlot* s)
 	case ENGINE_SINE:
 	case ENGINE_FM:
 	case ENGINE_VA:
-	case ENGINE_STREAM:
-	case ENGINE_WAVETABLE:	Shard_calcAsync(&s->u.shard);		break;
+	case ENGINE_STREAM:	Shard_calcAsync(&s->u.shard);		break;
 	case ENGINE_MIDI:	break;
 	default:			calcDrumVoiceAsync(&s->u.drum);	break;
 	}
@@ -636,8 +622,7 @@ IN_ITCM_RAM static inline void mixer_calcVoiceSyncBlock(VoiceSlot* s, int16_t* b
 	case ENGINE_PARTICLE:
 	case ENGINE_SINE:
 	case ENGINE_FM:
-	case ENGINE_VA:
-	case ENGINE_WAVETABLE:	Shard_calcSyncBlock(&s->u.shard, buf, NULL, OUTPUT_DMA_SIZE);	break;
+	case ENGINE_VA:		Shard_calcSyncBlock(&s->u.shard, buf, NULL, OUTPUT_DMA_SIZE);	break;
 	default:			calcDrumVoiceSyncBlock(&s->u.drum, buf, OUTPUT_DMA_SIZE);		break;
 	}
 }
@@ -897,11 +882,6 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 addVoice:
 		mixer_addDataToOutput(mixer_audioRouting[v], panL, panR, data,&voiceMix[pos],&voiceMix[pos+1],&voiceMix2[pos],&voiceMix2[pos+1],
 				isKey ? keyBus->fx : fxBusData);
-		if(!mixer_limiterOn)
-		{
-			mixer_saturateMix(mix);
-			mixer_saturateMix(mix2);
-		}
 		if(isKey && data == sampleData) masterComp_key(sampleData);
 
 		//sends. A voice routed to the FX bus is in the effect already; without an effect there is
@@ -976,24 +956,12 @@ addVoice:
 	if(keyBus && !keyOnFxBus)
 		masterComp_duck(mix, mix2);
 	masterEq_process(mix, mix2);
-	if(!mixer_limiterOn)
-	{
-		mixer_saturateMix(mix);
-		mixer_saturateMix(mix2);
-		//the sums are within 16 bit now: the limiter passes them unchanged
-		mixer_limiterGain[0] = mixer_limiterGain[1] = 1.f;
-	}
 #if CPU_METER
 	cpuMeter_section(CPU_SECTION_FX, meterStart);
 #endif
 
 	//global DJ filter on the final mix of all outputs (performance page); off: unchanged
-	if(djFilter_process(mix, mix2) && !mixer_limiterOn)
-	{
-		//its resonance can exceed full scale: clip like the stock mix
-		mixer_saturateMix(mix);
-		mixer_saturateMix(mix2);
-	}
+	djFilter_process(mix, mix2);
 
 	//bring the sums back into the 16-bit range of the DACs
 	if(mixer_limiterGain[0] == 1.f && mixer_isSilent(mix))

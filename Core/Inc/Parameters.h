@@ -469,8 +469,8 @@ enum ParamEnums
 
 		PAR_PATTERN_MODE,
 
-	PAR_MIXER_LIMITER,					// OpenElixir-02: 1 = 32-bit mix with output limiter, 0 = stock mix (clipping)
-	PAR_WAVETABLE_OCTAVES,				// OpenElixir-02: 1 = wavetable row by octave also below 440 Hz, 0 = stock rows
+	PAR_MIXER_LIMITER,					// always 1 since 1.16b (was: output limiter)
+	PAR_WAVETABLE_OCTAVES,				// always 1 since 1.16b (was: wavetable rows by octave also below 440 Hz)
 
 	PAR_USB_AUDIO,						// class compliant USB audio + MIDI: enum UsbAudioLayout, 0 = USB MIDI only
 	PAR_USB_12,							// where USB channels 1+2 play without a track (mixer_usbInput)

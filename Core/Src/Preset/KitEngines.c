@@ -69,6 +69,8 @@ void kitEngines_decode(const uint8_t* block, const uint16_t size, uint8_t* engin
 			engines[slot] = block[5+slot];
 		else if(block[5+slot] == ENGINE_REMOVED)
 			engines[slot] = ENGINE_SINE;	//its settings: kitEngines_convertTrxBd
+		else if(block[5+slot] == ENGINE_REMOVED_WAVETABLE)
+			engines[slot] = ENGINE_VA;		//kitEngines_convertWavetable
 	}
 }
 //---------------------------------------------------
@@ -118,6 +120,30 @@ static void kitEngines_convertTrxBd(uint8_t* params, const uint8_t slot)
 		params[PAR_VELOD6_OPEN] = decay;
 }
 //---------------------------------------------------
+//the settings of the removed engine wavetable (-, file, sub, position, wave of the sub, window) as those of VA
+//(detune, filter envelope decay, its amount, glide, shape, width, sub): a saw with the same sub octave. What has
+//moved the position moves the shape
+static void kitEngines_convertWavetable(uint8_t* params, const uint8_t slot)
+{
+	const uint8_t* const par = slot_rolePar[slot];
+	const uint8_t sub = params[par[2]] & 0x7f;
+	const uint8_t values[NUM_SLOT_ROLES] = { 0, 63, 0, 0, 64, 0, sub };
+	for(uint8_t role=0;role<NUM_SLOT_ROLES;role++)
+		params[par[role]] = values[role];
+
+	for(uint8_t i=0;i<2*NUM_VOICE_SLOTS;i++)
+	{
+		uint8_t* const target = &params[i < NUM_VOICE_SLOTS ? PAR_VEL_DEST_1+i : PAR_TARGET_LFO1+i-NUM_VOICE_SLOTS];
+		for(uint8_t role=0;role<NUM_SLOT_ROLES;role++)
+		{
+			if(*target == 0 || *target != paramToModTarget[par[role]])
+				continue;
+			*target = role == 3 ? paramToModTarget[par[4]] : role == 2 ? paramToModTarget[par[6]] : 0;
+			break;
+		}
+	}
+}
+//---------------------------------------------------
 void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* engines, uint8_t* params)
 {
 	kitEngines_decode(block, size, engines);
@@ -129,6 +155,8 @@ void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* en
 		{
 			if(block[5+slot] == ENGINE_REMOVED)
 				kitEngines_convertTrxBd(params, slot);
+			else if(block[5+slot] == ENGINE_REMOVED_WAVETABLE)
+				kitEngines_convertWavetable(params, slot);
 		}
 	}
 	const uint8_t numPerf = modTargetVoiceOffsets[LFO_VOICE_PERF-1].end - MOD_TARGET_PERF_START + 1;
@@ -283,13 +311,13 @@ void kitEngines_stockLfoTargets(uint8_t* params)
 static const uint8_t kitEngines_modalHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1 };
 //(Modal itself uses them: kitEngines_modalText) every hit starts from rest, 35 hits per second
 static const uint8_t kitEngines_modalInit[][2] = { { PAR_OSC_WAVE_DRUM1, 0 }, { PAR_PWM_1, 64 } };
-//particle, VA, stream and wavetable: also without the transient (Shard_hasTransient)
+//particle, VA and stream: also without the transient (Shard_hasTransient)
 static const uint8_t kitEngines_noClickHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1, PAR_TRANS1_WAVE, PAR_TRANS1_VOL, PAR_TRANS1_FREQ };
 //filter open. The string has its own envelope: amp envelope open. The others run until the amp
 //envelope closes
 static const uint8_t kitEngines_stringInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
-//particle, VA, stream and wavetable: all common parameters. The lists are in docs/ENGINE_DEFAULTS.md
+//particle, VA and stream: all common parameters. The lists are in docs/ENGINE_DEFAULTS.md
 #define FULL_INIT(coarse, decay, slope, filterType, filterFreq, lfoFreq, lfoSync, lfoWave, drive) \
 		{ PAR_COARSE1, coarse }, { PAR_FINE1, 63 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, decay }, { PAR_VOL_SLOPE1, slope }, \
 		{ PAR_VELO_MOD_AMT_1, 0 }, { PAR_VOLUME_MOD_ON_OFF1, 1 }, { PAR_TRANS1_VOL, 0 }, \
@@ -306,7 +334,6 @@ static const uint8_t kitEngines_stringInit[][2] = { { PAR_COARSE1, 48 }, { PAR_V
 static const uint8_t kitEngines_particleInit[][2] = { SYNTH_INIT(72, 127) };
 //half closed: its filter envelope opens it
 static const uint8_t kitEngines_vaInit[][2] = { SYNTH_INIT(36, 75) };
-static const uint8_t kitEngines_wavetableInit[][2] = { SYNTH_INIT(60, 127) };
 //a file as it was recorded, to its end: no filter, no drive
 static const uint8_t kitEngines_streamInit[][2] = { FULL_INIT(SHARD_SAMPLE_NOTE, 127, 46, FILTER_OFF, 127, 0, LFO_SYNC_16, LFO_WAVE_RND, 0) };
 static const uint8_t kitEngines_sineInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 14 },
@@ -412,16 +439,7 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.lfoTarget = PAR_FMAMNT1,	//start
 		ENGINE_INIT(kitEngines_streamInit),
 	},
-	{
-		.name = "wavetable", .shortName = "wtb", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
-		//-, file, sub octave, position, wave of the sub octave, length of the window (WAVETABLE_ROLE_...); its pages: wavetableOscPage, streamPages (menuPages.h)
-		.roleText = { TEXT_EMPTY, TEXT_WAVETABLE_NUMBER, TEXT_WAVETABLE_SUB, TEXT_WAVETABLE_POSITION, TEXT_WAVETABLE_SHAPE, TEXT_WAVETABLE_LENGTH, TEXT_EMPTY },
-		.roleDtype = { DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_NUMBER<<8), DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_SHAPE<<8), DTYPE_MENU | (MENU_WAVETABLE_LENGTH<<8), DTYPE_0B127 },
-		.roleInit = { 0, 0, 0, 62, 0, 3, 0 },	//window: 2048 samples
-		.numHidden = sizeof(kitEngines_noClickHidden), .hidden = kitEngines_noClickHidden,
-		.quantize = 1, .lfoTarget = PAR_PITCH_SLOPE1,	//position
-		ENGINE_INIT(kitEngines_wavetableInit),
-	},
+	{ .name = "", .shortName = "", .stockSlot = 0 },	//ENGINE_REMOVED_WAVETABLE, never used
 };
 //---------------------------------------------------
 uint8_t kitEngines_pageSlot(const uint8_t engine)

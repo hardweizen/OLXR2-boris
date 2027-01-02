@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.15b**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.16b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -14,7 +14,7 @@ Obviously a lot of the added functionality are "inspired" by other devices (most
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, tape and spiral delay, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, MIDI tracks for external
 synths, different speed for each track, and loads of randomization options. 
 
 
@@ -68,10 +68,10 @@ More about it:
 
 ### SD card on the computer
 No more taking the card out: connect the LXR by USB, press SHIFT + CONFIG until `SD card to USB?` appears and click the encoder. The card then is a drive on the computer,
-for wavetables, samples, backups and firmware updates.
+for samples, backups and firmware updates.
 
 - The sequencer and all sound stop meanwhile, USB audio and MIDI too.
-- **Eject the drive on the computer** when you have finished. The LXR then reads the card, loads new wavetables and is back with the kit and pattern you were working on.
+- **Eject the drive on the computer** when you have finished. The LXR then reads the card and is back with the kit and pattern you were working on.
   Projects that you changed on the computer have to be loaded again.
 - **Firmware update:** copy the `.img` onto the card, eject, switch off, then switch on with the encoder held.
 - USB is slow here (full speed, below 1 MB/s): for many large samples a card reader is faster.
@@ -230,19 +230,6 @@ tracks. One voice of a kit can have it; on the others the engine menu shows whic
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 
-### Your own wavetables
-The engine `wavetable` (SHIFT + KIT) plays wavetables from the LXR's own memory, on as many voices as you like and without the card.
-
-- **Loading:** put WAV or AIFF files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono).
-  This happens when you switch the LXR on, and only if the files on the card are new or changed; then it takes some seconds. To load them by hand, press SHIFT + CONFIG until `Load waves?` appears and
-  click the encoder: the sound stops meanwhile.
-- **Files:** ready-made wavetables with 2048 samples per cycle (Serum and others), single cycles, or any other sound: then a small window of it becomes one cycle. One wavetable with 256 cycles
-  takes half of the memory.
-- **Playing:** `wav` chooses the file (as many as are loaded), `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
-  `sub` adds a sub octave, `swv` chooses its wave: a dirty triangle, a soft square or the wavetable itself.
-
-Details: [docs/ENGINES.md](docs/ENGINES.md#wavetable).
-
 ### MIDI tracks
 With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with
 everything it can do sends notes, and the knobs send MIDI CCs, on the voice's MIDI channel (`ch`), by USB and the MIDI jack.
@@ -305,7 +292,7 @@ Like the sticks of the game: two knobs throw a new pattern for the selected trac
 
 | Setting | What it does |
 |---|---|
-| `den` | density, the rhythm: how many of the track's steps play, 1 to 100 % |
+| `den` | density, the rhythm: how many of the track's steps play, 5 to 100 % in steps of 5 |
 | `rng` | range, the notes: how far they go up and down from the root, +-1 to +-24 semitones |
 
 - **Throwing:** a turn throws once, and you hear it right away. While you keep turning, the same throw gets denser or wider. After a pause of a second
@@ -320,48 +307,56 @@ Like the sticks of the game: two knobs throw a new pattern for the selected trac
 - The result are normal steps in the pattern, within the length of the track: edit and save them like any others. Velocity, probability, conditions and
   the rest of the steps stay. For the thrown pattern as it is, `not` should be 0.
 
-### Probability, random velocity, humanizer and random notes
+### Probability, random velocity, humanizer and Game of Life
 Four settings for all steps of the selected track, on the second screen of SHIFT + PERF (press it twice, or turn the
-encoder past the Euclid generator). Up to 0.18 they were in the step menu:
+encoder past the Euclid generator). They go in steps of 5 %, a quarter turn of a knob for all:
 
 | Setting | What it does |
 |---|---|
 | `prb` | probability of the whole track. It multiplies that of each step: a step with 50 % on a track with 50 % plays a quarter of the time |
 | `vel` | random velocity: every hit is up to this much softer than the velocity of its step, 0 = off. With 30 %, a step with 120 plays at 84 - 120 (called `rnd` up to 0.12) |
 | `hum` | humanizer: hits come slightly early or late. At 100 % mostly within 7 ms, never more than 20 ms |
-| `not` | 1 - 50 Conway's Game of Life: steps switch on and off and change their notes. 51 - 100 random notes of the scale instead of the step's own. In both halves, a higher value changes more steps |
+| `not` | Conway's Game of Life: steps switch on and off and change their notes. A higher value changes more steps |
 
 - **`hum`** drifts like a player instead of scattering at random: the timing wanders slowly around the beat, as measured in
   [human rhythms](https://doi.org/10.1371/journal.pone.0026457). Each track drifts on its own. The first step of a pattern is never early.
   When tracks 6 and 7 (closed and open hi-hat) play in the same step, 6 moves with 7, so that it never cuts it off.
-- **`not` 1 - 50, Game of Life:** the track lives on by itself, rhythm and melody, like in
+- **`not`, Game of Life:** the track lives on by itself, rhythm and melody, like in
   [Xynthesizr](https://phonolyth.com/products/xynthesizr). Behind it lies a grid of its steps by up to 16 notes of the scale, about an octave up and
   down from the average note of the track. The first pass plays the pattern as programmed; each step brings a small group of living cells around its
   note, a single one would die at once. Whenever the track starts over, [Conway's rules](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life)
   make the next generation: a cell with 2 or 3 living neighbours lives on, one with exactly 3 is born, all others die.
   - A step with a living cell plays, also one you didn't program; a step without is silent. Of several cells it plays a newborn one,
     each track has one voice.
-  - The value sets how many steps follow the cells, always the same ones: 25 is half of them, 50 all. The others play as programmed.
+  - The value sets how many steps follow the cells, always the same ones: 50 % is half of them, 100 % all. The others play as programmed.
   - It doesn't return to the programmed pattern by itself: when the cells stand still or die out, and after 24 generations at the latest, a few new
     ones drop into the grid as it is. Start, a pattern change and changed steps begin again from the pattern.
   - The pattern itself stays as it is, also on the step LEDs. New steps are as loud as the programmed one before them.
-- **`not` 51 - 100, random:** at 51, 2 % of the steps play a note 1 away, at 75 half of them up to an octave, at 100 all of them up to two
-  octaves. Every distance in the range is equally likely, so high values also play near notes.
-- The screen shows which half it is: `Life 40%`, `Rnd 40%`. Both halves use the root and scale of the [kit](#scales), also for a voice with
-  `qnt` off. All hits of a flam share one note. Works on MIDI tracks too.
+- It uses the root and scale of the [kit](#scales), also for a voice with `qnt` off. All hits of a flam share one note. Works on MIDI tracks too.
 
 The steps keep their own values: back at 100 % and three times 0 %, all is as before. All four are saved with the pattern; older
 patterns load with 100 % and 0 %, and versions before 0.13 ignore `hum` and `not`.
+Up to 1.15b the upper half of `not` was random notes: patterns with them now play their own notes.
 
 ### Conditions: steps that don't play every time
 `cnd` on the first screen of the step menu (SHIFT + VOICE) sets in which passes of its track a step plays, like the A:B conditions of
 Elektron devices: `1:2` the first of every two, `2:2` the second, then `1:3` to `3:3` and `1:4` to `4:4`; `off` is always.
 
+- **For fills:** a step with `FIL` plays only while you hold the [performance effect](#performance-effects) `Fill` (PERF, step button 12). One with `XFI`
+  is left out as long as you hold it. So a pattern can have its fill built in: put the extra hits on `FIL` and what would be in their way on `XFI`.
 - Every track counts its own passes, so tracks of different length drift apart. Start and pattern change begin with pass 1; in a song a
   repeated pattern goes on counting.
 - The probability of the step and the track still applies: `1:2` with 50 % plays a quarter of the time.
 - A held loop effect keeps repeating what played when it was pressed.
-- Saved with the pattern. Older patterns load without conditions, and versions before 0.13 ignore them.
+- Saved with the pattern. Older patterns load without conditions, versions before 0.13 ignore them, and versions before 1.16b play steps with `FIL` and `XFI` always.
+
+### 32 patterns
+From 1.16b on a project has 32 patterns instead of 64, as on the FM-1, in two banks (PAGE buttons on the pattern page). Kits and songs stay 64. That makes room
+in the LXR's memory for new functions.
+
+- **A project with 64 patterns** opens with its first 32. Songs leave out entries with the others, also a `REP` right behind them.
+- **The card keeps patterns 33 to 64 until you save** the project to the same place. To keep them for good, save to another place, or copy the project's folder
+  `projNN` to a computer first. Version 1.15b opens it as before.
 
 ### Sound settings per step
 On a voice page, hold a step button for half a second until it blinks, turn a knob and let go: this step plays with the new value, the others
@@ -394,7 +389,7 @@ in the kit or the pattern.
 | 9 | `Loop 4` | repeats a 1/4 (4 steps) |
 | 10 | `Loop 8` | repeats a 1/8 (2 steps) |
 | 11 | `Loop 16` | repeats a step |
-| 12 | `Loop 32` | repeats a step twice as fast |
+| 12 | `Fill` | plays the steps with the [condition](#conditions-steps-that-dont-play-every-time) `FIL` and leaves out those with `XFI` |
 | 13 | `Low-pass` | closes over two bars |
 | 14 | `High-pass` | opens over two bars |
 | 15 | `Dub` | all voices into the delay and the reverb; the echoes grow into a wall of noise within about two bars, while the voices themselves fade out. In the end you only hear the echoes, about as loud as the beat was. A high-pass keeps the bass out of both and rises from 200 to 800 Hz over one bar |
@@ -404,6 +399,7 @@ in the kit or the pattern.
   Tracks 2 to 7 get the rhythm of another track: its steps with velocity, probability, condition, flam, length and speed. Each sound keeps its own
   notes and plays the one of its last own step, so a bass line follows its melody in another rhythm. Empty and muted tracks stay out. Track 1
   always counts as the kick: it pauses, and so does its ducking, but its roll on step 1 still works. Step automation keeps controlling the setting it was made for.
+- **Fill** does nothing in a pattern without these conditions. It counts from the next step on, so press a little early.
 - **Loops** repeat the steps of the 1/4, 1/8 or 1/16 in which you press, always on the beat. If there is no hit in it, the last one with a hit is
   repeated. They work on MIDI tracks too. The pattern goes on silently underneath: let go and it is where it would have been.
   Hold several and the last one pressed plays.
@@ -412,7 +408,7 @@ in the kit or the pattern.
   over the first bar. The voices are back at once. It uses the kit's `del`, `tap` or `spi`. With another effect or none, a synced delay (`8D`) takes its place while you hold the button; its
   echoes then fade out within a second. The dry sound keeps its bass.
 - **Short** leaves delay and reverb ringing. MIDI tracks send their note offs earlier; audio coming in by USB is not cut.
-- Effects can be combined, e.g. `Loop 32` with `Short` or `Loop 4` with `Swap`.
+- Effects can be combined, e.g. `Fill` with `Loop 16`, `Loop 16` with `Short` or `Loop 4` with `Swap`.
 
 ### Selected breaks
 Press SHIFT + PERF, let go of SHIFT and hold one or more step buttons: all tracks play only these steps, one on every 1/16, in a loop. Like the step jump
@@ -470,7 +466,7 @@ If you don't like it: `wrp` (menu wrap) in the config menu, `on` or `off`. Press
 setting is saved for the whole LXR, not with the kit.
 
 ### Output level
-`lvl` in the config menu, next to `wrp`: 0, -3, -6, -9 or -12 dB for both outputs, behind the limiter. For headphones that distort. What the computer
+`lvl` in the config menu, next to the USB settings: 0, -3, -6, -9 or -12 dB for both outputs, behind the limiter. For headphones that distort. What the computer
 records by USB stays at full level. Saved with the settings of the project; opening a project from before 1.15b leaves the level as it is.
 
 ### MIDI under load

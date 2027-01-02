@@ -40,14 +40,15 @@ static inline uint16_t seq_automationTarget(const uint8_t stored)
   * 1 hiHat
   * track 7 is the open hh... it triggers the hihat voice but with longer decay. it chokes the closed hihat*/
 #define NUM_TRACKS 7
-#define NUM_PATTERN 16*4 //8
+#define NUM_PATTERN 32		//a multiple of 16 (banks)
 #define NUM_STEPS 64
 #define NUM_BARS 4	//since we access main steps as 64 bit union, other values than 4 will break the union approach
-#define MAX_PATTERN 64
+#define MAX_PATTERN NUM_PATTERN
 
 #define MAX_SONG_LENGTH 64
-#define SONG_END MAX_PATTERN
-#define SONG_LOOP SONG_END+1
+//the marks in a song as they are in the files, from the time of 64 patterns. Nothing is between the last pattern and the end
+#define SONG_END 64
+#define SONG_LOOP (SONG_END+1)
 //OpenElixir-02: REP x01..x32 plays the pattern before it 1..32 more times, then the song
 //continues (REP x03: 4 times in total). The stock firmware ends the song there.
 #define SONG_REP_FIRST	(SONG_LOOP+1)
@@ -117,7 +118,7 @@ typedef struct TrackPlayStruct
 	uint8_t prob;			//0-100 %: multiplies the probability of each step
 	uint8_t velRandom;		//0-100 %: each hit is up to this much softer than the velocity of its step
 	uint8_t humanize;		//0-100 %: hits come early or late, up to SEQ_HUMANIZE_MAX
-	uint8_t noteRandom;		//1-50: Game of Life, 51-100: random notes, see TRACK_NOTE_LIFE
+	uint8_t life;			//0-100 %: how many steps follow the Game of Life
 	uint8_t speed;			//TRACK_SPEED_...: how long a step is. Belongs to the length: a reset of the steps keeps it
 }TrackPlay;
 enum
@@ -135,9 +136,7 @@ enum
 #define TRACK_PROB_DEFAULT			100
 #define TRACK_VEL_RANDOM_DEFAULT	0
 #define TRACK_HUMANIZE_DEFAULT		0
-#define TRACK_NOTE_RANDOM_DEFAULT	0
-//highest noteRandom of the Game of Life. In both halves 2-100 %: how many steps follow it, how often another note plays
-#define TRACK_NOTE_LIFE				50
+#define TRACK_LIFE_DEFAULT			0
 
 typedef struct PatternSetStruct
 {
@@ -148,7 +147,7 @@ typedef struct PatternSetStruct
 	uint8_t length[NUM_PATTERN][NUM_TRACKS];	//only used in euklid generator?
 	uint8_t shuffle[NUM_PATTERN];
 	uint8_t kitNr[NUM_PATTERN];
-	uint8_t condition[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];			//see StepCondition.h
+	uint8_t condition[NUM_PATTERN][NUM_TRACKS][NUM_STEPS/2];			//see StepCondition.h
 	TrackPlay trackPlay[NUM_PATTERN][NUM_TRACKS];
 }PatternSet;
 
@@ -161,7 +160,7 @@ typedef struct PatternBackupBufferStruct
 	uint8_t length[NUM_TRACKS];	//only used in euklid generator?
 	uint8_t shuffle;
 	uint8_t kitNr;
-	uint8_t condition[NUM_TRACKS][NUM_STEPS];
+	uint8_t condition[NUM_TRACKS][NUM_STEPS/2];
 	TrackPlay trackPlay[NUM_TRACKS];
 }PatternBackupBuffer;
 

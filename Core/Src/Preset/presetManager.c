@@ -107,7 +107,7 @@ typedef struct PatternFileDataStruct
 	uint8_t length[NUM_TRACKS];
 	uint8_t shuffle;
 	uint8_t kitNr;
-	uint8_t condition[NUM_TRACKS][NUM_STEPS];
+	uint8_t condition[NUM_TRACKS][NUM_STEPS/2];
 	uint8_t named;		//the name was given in the save dialog (not left over in the file)
 	TrackPlay trackPlay[NUM_TRACKS];
 }PatternFileData;
@@ -121,7 +121,8 @@ static uint8_t preset_patternNamed[NUM_PATTERN];
 //after the kit nr: "OE02", version, a byte for each step (track by track; the step arp up to 0.16, now 0 and ignored),
 //version 2: the name flag (1 = the name was given in the save dialog),
 //version 3: probability and velocity randomness of each track (without them: 100 % and 0 %),
-//version 4: humanizer and note randomness of each track (without them: 0 %).
+//version 4: humanizer and Game of Life of each track (without them: 0 %).
+//  Game of Life: half the percentage, 1-50. 51-100 were random notes up to 1.15b: off.
 //version 5: the condition of each step, two in a byte, the first in the low half (without them: none).
 //version 6: speed of each track (without it: x1).
 //Later versions may only append to the block. Files without it (from the stock firmware
@@ -146,22 +147,24 @@ static void preset_writePatternBlock(uint8_t patternNr, uint8_t named)
 		play[0][trk][0] = track->prob;
 		play[0][trk][1] = track->velRandom;
 		play[1][trk][0] = track->humanize;
-		play[1][trk][1] = track->noteRandom;
+		play[1][trk][1] = (uint8_t)((track->life + 1) / 2);
 	}
 	preset_fwrite((FIL*)&SDFile, play, sizeof(play), &bytesWritten);
 	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
-	{
-		const uint8_t* const steps = seq_patternSet.condition[patternNr][trk];
-		for(uint8_t i=0; i<NUM_STEPS/2; i++)
-			bytes[i] = (uint8_t)(steps[2*i] | steps[2*i+1] << 4);
-		preset_fwrite((FIL*)&SDFile, bytes, NUM_STEPS/2, &bytesWritten);
-	}
+		preset_fwrite((FIL*)&SDFile, seq_patternSet.condition[patternNr][trk], NUM_STEPS/2, &bytesWritten);
 	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
 		bytes[trk] = seq_patternSet.trackPlay[patternNr][trk].speed;
 	preset_fwrite((FIL*)&SDFile, bytes, NUM_TRACKS, &bytesWritten);
 }
+//the percentage goes in steps of 5, so its half brings back the whole one
+static uint8_t preset_lifeOfFile(const uint8_t half)
+{
+	if(half == 0 || half > 50)
+		return 0;
+	return half < 3 ? 5 : (uint8_t)((half * 2 + 2) / 5 * 5);
+}
 //read the block after the pattern data (defaults if there is none)
-static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], uint8_t* named, TrackPlay trackPlay[NUM_TRACKS])
+static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS/2], uint8_t* named, TrackPlay trackPlay[NUM_TRACKS])
 {
 	uint8_t header[5];
 	UINT bytesRead = 0;
@@ -170,10 +173,10 @@ static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], ui
 		trackPlay[trk].prob = TRACK_PROB_DEFAULT;
 		trackPlay[trk].velRandom = TRACK_VEL_RANDOM_DEFAULT;
 		trackPlay[trk].humanize = TRACK_HUMANIZE_DEFAULT;
-		trackPlay[trk].noteRandom = TRACK_NOTE_RANDOM_DEFAULT;
+		trackPlay[trk].life = TRACK_LIFE_DEFAULT;
 		trackPlay[trk].speed = TRACK_SPEED_DEFAULT;
 	}
-	memset(condition, 0, NUM_TRACKS*NUM_STEPS);
+	memset(condition, 0, NUM_TRACKS*NUM_STEPS/2);
 	*named = 0;
 	if(f_read((FIL*)&SDFile, header, sizeof(header), &bytesRead) != FR_OK || bytesRead != sizeof(header)
 		|| memcmp(header, preset_patternBlockSignature, 4) != 0 || header[4] < 1)
@@ -205,8 +208,7 @@ static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], ui
 		{
 			if(stored[trk][0] <= 100)
 				trackPlay[trk].humanize = stored[trk][0];
-			if(stored[trk][1] <= 100)
-				trackPlay[trk].noteRandom = stored[trk][1];
+			trackPlay[trk].life = preset_lifeOfFile(stored[trk][1]);
 		}
 	}
 	for(uint8_t trk=0; trk<NUM_TRACKS && header[4] >= 5; trk++)
@@ -215,7 +217,7 @@ static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], ui
 		if(f_read((FIL*)&SDFile, bytes, sizeof(bytes), &bytesRead) != FR_OK || bytesRead != sizeof(bytes))
 			return;
 		for(uint8_t stp=0; stp<NUM_STEPS; stp++)
-			condition[trk][stp] = seq_validCondition(bytes[stp/2] >> (stp%2*4) & 0x0F);
+			seq_setCondition(condition[trk], stp, seq_validCondition(seq_getCondition(bytes, stp)));
 	}
 	uint8_t speed[NUM_TRACKS];
 	if(header[4] >= 6 && f_read((FIL*)&SDFile, speed, sizeof(speed), &bytesRead) == FR_OK && bytesRead == sizeof(speed))
@@ -1209,14 +1211,9 @@ static uint8_t preset_readGlobalData()
 	if(f_read((FIL*)&SDFile,data,numGlobals,&bytesRead) != FR_OK || bytesRead < numStockGlobals) return 0;
 	memcpy(&activeParameters[PAR_BEGINNING_OF_GLOBALS],data,bytesRead);
 	//older OpenElixir-02 versions end after the settings they knew
-	if(bytesRead <= PAR_MIXER_LIMITER - PAR_BEGINNING_OF_GLOBALS)
-	{
-		activeParameters[PAR_MIXER_LIMITER] = 1;
-	}
-	if(bytesRead <= PAR_WAVETABLE_OCTAVES - PAR_BEGINNING_OF_GLOBALS)
-	{
-		activeParameters[PAR_WAVETABLE_OCTAVES] = 0;
-	}
+	//no longer settings, always on: also for an older version that reads the file
+	activeParameters[PAR_MIXER_LIMITER] = 1;
+	activeParameters[PAR_WAVETABLE_OCTAVES] = 1;
 	if(bytesRead <= PAR_USB_AUDIO - PAR_BEGINNING_OF_GLOBALS)
 	{
 		activeParameters[PAR_USB_AUDIO] = 0;
@@ -1326,7 +1323,7 @@ void preset_loadDefaultGlobals()
 
 	activeParameters[PAR_MIXER_LIMITER] = 1; //on
 
-	activeParameters[PAR_WAVETABLE_OCTAVES] = 0; //stock
+	activeParameters[PAR_WAVETABLE_OCTAVES] = 1; //on
 
 	activeParameters[PAR_USB_AUDIO] = 0; //off
 	activeParameters[PAR_USB_12] = 0; //output 1
@@ -1967,6 +1964,8 @@ FRESULT preset_savePatternSD(uint8_t presetNr)
 	
 	//filename in 8.3  format
 	char filename[13];
+	if(presetNr >= NUM_PATTERN)		//(a project has more kits than patterns)
+		return FR_OK;
 	//sprintf(filename,"p%03d.pat",presetNr);
 	preset_makeFileNameSave(filename,presetNr,FEXT_PAT, savefileNames[presetNr][PATTERN_NAMES]);
 	//open the file
@@ -2310,6 +2309,8 @@ FRESULT preset_loadPatternSD(uint8_t presetNr)
 	char filename[13];
 	UINT bytesRead;
 	uint8_t success=0;
+	if(presetNr >= NUM_PATTERN)		//projects from the time of 64 patterns
+		return FR_NO_FILE;
 	//no file (empty slot of the project): no name left from the previous project
 	memset(savefileNames[presetNr][PATTERN_NAMES], 0, 8);
 	preset_patternNamed[presetNr] = 0;
@@ -2835,6 +2836,29 @@ saveFailed:
 }
 
 //----------------------------------------------------
+//Songs of older versions. With 64 patterns: 33-64 don't exist any more, they are left out, with the REP behind them.
+//The FM-1 up to 1.15b had its marks right behind its 32 patterns: a song ends with them (unused slots are END)
+static void preset_convertSong(uint8_t* const song)
+{
+	const uint8_t isFm1 = song[MAX_SONG_LENGTH-1] == NUM_PATTERN;
+	uint8_t num = 0;
+	uint8_t leftOut = 0;
+	for(uint8_t i=0;i<MAX_SONG_LENGTH;i++)
+	{
+		uint8_t entry = song[i];
+		if(isFm1 && entry >= NUM_PATTERN)
+			entry = (uint8_t)(entry + SONG_END - NUM_PATTERN);
+		if((entry >= NUM_PATTERN && entry < SONG_END) || (leftOut && entry >= SONG_REP_FIRST && entry <= SONG_REP_LAST))
+		{
+			leftOut = 1;
+			continue;
+		}
+		leftOut = 0;
+		song[num++] = entry;
+	}
+	memset(&song[num], SONG_END, MAX_SONG_LENGTH - num);
+}
+//----------------------------------------------------
 FRESULT preset_loadSongSD(uint8_t songNr)
 {
 	FRESULT res;
@@ -2870,6 +2894,7 @@ FRESULT preset_loadSongSD(uint8_t songNr)
 
 	//read song data
 	res = f_read((FIL*)&SDFile, seq_songData[songNr], MAX_SONG_LENGTH, &bytesRead);
+	preset_convertSong(seq_songData[songNr]);
 
 	closeFile:
 		//close the file handle
@@ -3121,7 +3146,7 @@ FRESULT preset_scanProjectPatterns(uint8_t projectNr, char names[][8], uint8_t* 
 		uint8_t isOld;
 		const int8_t nr = preset_fileIndex(fno.fname, ".pat", &isOld);
 		//the NN- name wins over the old one
-		if(nr < 0 || (exists[nr] && (isOld || !isOldFile[nr])))
+		if(nr < 0 || nr >= NUM_PATTERN || (exists[nr] && (isOld || !isOldFile[nr])))
 			continue;
 		strcpy(patFiles[nr], fno.fname);
 		exists[nr] = 1;

@@ -912,7 +912,6 @@ preset_LoadTmpPat();
 led_updateSeqLeds();
 
 sampleStream_scan();
-menu_loadChangedWaves();
 
 preset_resetAllSaveTimers();
 //-----------------------------
