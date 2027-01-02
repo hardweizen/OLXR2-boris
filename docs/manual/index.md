@@ -248,7 +248,7 @@ The engine `stream` plays WAV and AIFF files straight from the SD card, as long 
 
 ### Chopping a loop
 
-From version 1.14b on, `lop` can also be `8`, `16` or `32`. The file is cut into that many equal slices, and `sta` is the number of the slice. A step plays its slice once.
+From version 1.15b on, `lop` can also be `8`, `16` or `32`. The file is cut into that many equal slices, and `sta` is the number of the slice. A step plays its slice once.
 
 1. Take a drum loop that is cut to one or two whole bars, and set `lop` to `16`.
 2. Set a few steps. Hold a step and turn `sta`: this step plays another slice.
