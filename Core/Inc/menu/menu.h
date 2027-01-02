@@ -953,6 +953,7 @@ enum Datatypes
 	DTYPE_0B15,		//0-15
 	DTYPE_1B64,		//1-64
 	DTYPE_0B100,	// 0-100
+	DTYPE_0B100_BY_5,	// the same in steps of 5
 	DTYPE_SPIRAL_SHIFT,	// 0-99, with a dot in front of the root and the fifth of the kit's scale
 	//mööp - only 8 bit available, the others are used for menu :-/
 	//DTYPE_BPM,		// 0=EXT then 1 to 255

@@ -129,6 +129,7 @@ Choose the place with the encoder and click. When saving, it asks `Edit Name?`: 
 - **What you are working on is safe:** changes to the current kit and pattern are remembered two seconds after the last one, also when you switch off.
 - **Save a pattern before you go to another one.** Otherwise its changes are gone, and no goldfish will remember them for you.
 - **Go back:** SHIFT + RELOAD brings back the saved kit and pattern.
+- **Places in a project:** 32 patterns and 64 kits on the LXR-02, 32 of both on the FM-1. Projects from before version 1.16b can have 64 patterns: the first 32 open. The others are only removed from the card when you save the project to the same place.
 - **From other projects:** the lists of kits and patterns have an entry `Change Project`.
 
 ## Steps and patterns
@@ -160,7 +161,7 @@ SHIFT + VOICE opens the step menu. Press a step to choose it, turn the knobs to 
 | `vel` | velocity |
 | `nte` | note. C4 is the pitch of the voice as you have tuned it |
 | `prb` | how likely the step plays |
-| `cnd` | when it plays: `1:2` is the first of every two rounds, `3:4` the third of every four |
+| `cnd` | when it plays: `1:2` is the first of every two rounds, `3:4` the third of every four. `FIL` is only while you hold `Fill`, `XFI` only while you don't, see [Playing live](#playing-live) |
 | `flm` | flam: the step repeats up to eight times |
 | `shf` | plays earlier or later |
 | `dst` `val` | two automations: a setting of the voice and its value on this step |
@@ -263,7 +264,7 @@ To stop a long sample, mute the track, stop the sequencer or give it a step with
 
 Press PERF until `roo` and `scl` appear: root note and scale of the kit. Then switch on `qnt` on the OSC page of each voice that should follow. From then on every note is in key, whatever you turn. Very handy if you'd rather turn knobs than learn scales. The scales are major, minor, both pentatonics, blues, dorian, phrygian, harmonic minor, and root with fifth.
 
-Random notes always use this scale, also for voices with `qnt` off.
+Mikado and the Game of Life always use this scale, also for voices with `qnt` off.
 
 ## Let chance play along
 
@@ -282,7 +283,7 @@ SHIFT + PERF opens three screens for the selected track. Press it again for the 
 | `prb` | how likely the steps of the track play |
 | `vel` | makes hits randomly softer, up to this much |
 | `hum` | lets the timing drift a little, like a player |
-| `not` | 1 to 50, Game of Life: the pattern starts to live and changes each time the track starts over. 51 to 100: random notes, the higher the wilder |
+| `not` | Game of Life: the pattern starts to live and changes each time the track starts over. The higher, the more steps join in |
 
 **3. Mikado.** Like throwing the sticks: `den` throws a rhythm, `rng` throws notes. Keep turning and the same throw gets denser or wider. Pause for a second and the next turn is a new throw. The result is a normal pattern that you can edit. `off` brings back what was there, as long as you stay on this screen.
 
@@ -326,7 +327,8 @@ Press PERF. The first two screens have the tempo `bpm`, the rate of the rolls, `
 | Step | Name | What happens |
 |---|---|---|
 | 8 | `Swap` | the kick pauses and the other tracks play each other's rhythms. A new mix with each press |
-| 9 to 12 | `Loop 4` `8` `16` `32` | repeats a quarter, an eighth, a sixteenth, or a sixteenth at double speed |
+| 9 to 11 | `Loop 4` `8` `16` | repeats a quarter, an eighth or a sixteenth |
+| 12 | `Fill` | plays the steps you have set to `cnd` = `FIL`, and leaves out those with `XFI` |
 | 13 | `Low-pass` | closes over two bars |
 | 14 | `High-pass` | opens over two bars |
 | 15 | `Dub` | everything into delay and reverb, until it becomes a wall of noise. The voices fade out over two bars, then there are only the echoes |
@@ -434,7 +436,6 @@ SHIFT + CONFIG, again for the next screen. These belong to the device, not to th
 
 | | LXR-02 | FM-1 | Browser |
 |---|---|---|---|
-| Patterns in a project | 64 | 32, of a bigger project the first 32 | 64 |
 | Memory | SD card | built in, about ten projects | in your browser. Save a ZIP now and then |
 | Engine `stream` | yes | no | with a whole SD card, up to 12 MB |
 | Wavetables | your own | the five that come with it | those five, or your own with a whole SD card |

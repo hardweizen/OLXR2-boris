@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 1.15b
+# Cheat sheet: OLXR2+boris 1.16b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -16,10 +16,11 @@ Click the encoder on any setting to see its full name and unit.
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
 | throw a random pattern for a track | SHIFT + PERF three times: `den` rhythm, `rng` notes, see [Mikado](#mikado-shift--perf-third-screen) |
-| set probability, random velocity, humanizer and random notes of a track | SHIFT + PERF twice: `prb` `vel` `hum` `not` |
+| set probability, random velocity, humanizer and Game of Life of a track | SHIFT + PERF twice: `prb` `vel` `hum` `not` |
 | run a track at half, double ... speed | SHIFT + LAST STEP, knob 2: `spd`, see [Length and speed](#length-and-speed-of-a-track-shift--last-step) |
 | move all steps of a track later or earlier | SHIFT + PERF, select the voice, knob 4: `mov`, see [Rotate a track](#rotate-a-track-shift--perf-first-screen) |
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
+| build in a fill and play it at the push of a button | `cnd` = `FIL` for its steps, then PERF, hold step 12: [Fill](#conditions-step-menu-first-screen) |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a WAV or AIFF file from the SD card | folder `streams` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
@@ -105,7 +106,7 @@ Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 | 9 | `Loop 4` | repeats a 1/4 |
 | 10 | `Loop 8` | repeats a 1/8 |
 | 11 | `Loop 16` | repeats a step |
-| 12 | `Loop 32` | repeats a step twice as fast |
+| 12 | `Fill` | steps with `cnd` = `FIL` play, those with `XFI` don't, see [Conditions](#conditions-step-menu-first-screen) |
 | 13 | `Low-pass` | closes over two bars |
 | 14 | `High-pass` | opens over two bars |
 | 15 | `Dub` | all voices into the delay and the reverb, the echoes grow into noise within about two bars, and the voices fade out meanwhile, so that only the echoes are left; high-pass in both rising from 200 to 800 Hz over one bar |
@@ -179,8 +180,15 @@ itself you can let go of.
 | `1:2` `2:2` | in the 1st / 2nd of every 2 passes |
 | `1:3` `2:3` `3:3` | in the 1st / 2nd / 3rd of every 3 passes |
 | `1:4` `2:4` `3:4` `4:4` | in the 1st / 2nd / 3rd / 4th of every 4 passes |
+| `FIL` | only while the performance effect [Fill](#performance-effects-perf-hold-step-8-16) is held (PERF, step 12) |
+| `XFI` | not while it is held |
 
 A pass is one run through the track, each track counts its own. Start and pattern change begin with 1. Saved with the **pattern**.
+
+## 32 patterns
+
+A project has 32 patterns (up to 1.15b: 64), 64 kits and 64 songs. An older one opens with its first 32 patterns, its songs leave out the others.
+**Saving to the same place removes patterns 33-64 from the card**; save to another place if you still need them.
 
 ## Rotate a track (SHIFT + PERF, first screen)
 
@@ -199,12 +207,14 @@ A pass is one run through the track, each track counts its own. Start and patter
 
 ## Track settings (SHIFT + PERF, second screen)
 
+The knobs go in steps of 5 %, a quarter turn from 0 to 100.
+
 | Setting | What it does |
 |---|---|
 | `prb` | probability of the whole track, multiplied with that of each step |
 | `vel` | random velocity: each hit is up to this much softer than its step (`rnd` up to 0.12) |
 | `hum` | humanizer: hits drift slightly early or late, at 100 % mostly within 7 ms, at most 20 ms; the first step of a pattern is never early; in the same step track 6 moves with track 7 (hi-hats) |
-| `not` | **1 - 50 Game of Life** (`Life 2 - 100%`): steps switch on and off and change their notes, by a generation whenever the track starts over; the first pass is the pattern, the value sets how many steps follow. **51 - 100 random notes** (`Rnd 2 - 100%`): the higher, the more often and the further away, up to two octaves. Both use the kit's `roo` and `scl`, also with `qnt` off |
+| `not` | Game of Life (`Life 5 - 100%`): steps switch on and off and change their notes, by a generation whenever the track starts over; the first pass is the pattern, the value sets how many steps follow. Uses the kit's `roo` and `scl`, also with `qnt` off. The random notes of older versions are gone, patterns with them play their own notes |
 
 100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.
 
@@ -217,7 +227,7 @@ Random patterns for the selected track. Turn a knob: a new throw plays at once a
 
 | Setting | What it does |
 |---|---|
-| `den` | rhythm: how many steps play, 1 to 100 %. The beats are more likely. `off` = the rhythm from before |
+| `den` | rhythm: how many steps play, 5 to 100 % in steps of 5. The beats are more likely. `off` = the rhythm from before |
 | `rng` | notes: up to this many semitones above and below the root, +-1 to +-24. `off` = the notes from before |
 
 - While you keep turning, the same throw gets denser or wider. After a pause of a second the next turn is a new throw, also at the end of the range.

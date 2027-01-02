@@ -23,7 +23,7 @@ enum PerfEffect
 	PERF_LOOP_4,		//1/4 = 4 steps
 	PERF_LOOP_8,
 	PERF_LOOP_16,
-	PERF_LOOP_32,		//half a step
+	PERF_FILL,			//the steps with the condition FIL play, those with XFI don't
 	PERF_LOWPASS,
 	PERF_HIGHPASS,
 	PERF_DUB,

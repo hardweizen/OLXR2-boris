@@ -59,7 +59,7 @@ static struct
 
 static const char* const perfFx_names[NUM_PERF_EFFECTS] =
 {
-	"Loop 4", "Loop 8", "Loop 16", "Loop 32", "Low-pass", "High-pass", "Dub", "Short", "Swap"
+	"Loop 4", "Loop 8", "Loop 16", "Fill", "Low-pass", "High-pass", "Dub", "Short", "Swap"
 };
 //----------------------------------------------------------------------
 const char* perfFx_name(const uint8_t effect)
@@ -83,9 +83,9 @@ void perfFx_press(const uint8_t effect)
 	if(effect >= NUM_PERF_EFFECTS)
 		return;
 	perfFx_held |= (uint16_t)(1 << effect);
-	if(effect <= PERF_LOOP_32)
+	if(effect <= PERF_LOOP_16)
 		perfFx_loop = effect;
-	else if(effect <= PERF_HIGHPASS)
+	else if(effect == PERF_LOWPASS || effect == PERF_HIGHPASS)
 		perfFx_filter = effect;
 }
 //----------------------------------------------------------------------
@@ -95,7 +95,7 @@ void perfFx_release(const uint8_t effect)
 		return;
 	perfFx_held &= (uint16_t)~(1 << effect);
 	if(effect == perfFx_loop)
-		perfFx_loop = perfFx_heldOf(PERF_LOOP_4, PERF_LOOP_32);
+		perfFx_loop = perfFx_heldOf(PERF_LOOP_4, PERF_LOOP_16);
 	else if(effect == perfFx_filter)
 		perfFx_filter = perfFx_heldOf(PERF_LOWPASS, PERF_HIGHPASS);
 }

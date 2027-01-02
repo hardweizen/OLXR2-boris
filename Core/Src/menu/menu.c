@@ -665,7 +665,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_P1_VAL*/ 			DTYPE_0B127,							//240
 	    /*PAR_P2_VAL*/ 			DTYPE_0B127,
 	    /*PAR_SHUFFLE*/ 		DTYPE_0B127,
-	    /*PAR_MIKADO_DENSITY*/	DTYPE_0B100,
+	    /*PAR_MIKADO_DENSITY*/	DTYPE_0B100_BY_5,
 	    /*PAR_PATTERN_NEXT*/ 	DTYPE_MENU | (MENU_NEXT_PATTERN<<8),
 	    /*PAR_TRACK_LENGTH*/ 	DTYPE_1B64,
 	    /*PAR_GLO_SAT*/			DTYPE_0B127,
@@ -675,8 +675,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_TRACK_ROTATION*/  DTYPE_PM63,		//-16 to 16, see menu_limitEuklidParam
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
-		/*PAR_TRACK_PROB*/		DTYPE_0B100,
-		/*PAR_TRACK_VEL_RANDOM*/	DTYPE_0B100,
+		/*PAR_TRACK_PROB*/		DTYPE_0B100_BY_5,
+		/*PAR_TRACK_VEL_RANDOM*/	DTYPE_0B100_BY_5,
 		/*PAR_RVB_SEND*/		DTYPE_0B127,
 		/*PAR_RVB_DECAY*/		DTYPE_0B127,
 		/*PAR_RVB_DAMP*/		DTYPE_0B127,
@@ -712,8 +712,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_EQ_HIGH*/			DTYPE_PM63,
 		/*PAR_EQ_FREQ*/			DTYPE_0B127,
 		/*PAR_FX_SPREAD*/		DTYPE_0B127,
-		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
-		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
+		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100_BY_5,
+		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100_BY_5,
 		/*PAR_STEP_CONDITION*/	DTYPE_MENU | (MENU_STEP_CONDITION<<8),
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
@@ -2129,7 +2129,7 @@ static void menu_repaintLoadSavePage()
 
 		//Bottom row - name and number if applicable
 		if( menu_saveOptions.category < SAVE_TYPE_GLO) { //no name and number for global settings or samples
-			//the preset number (patterns 1-64 like on the pattern pages)
+			//the preset number (patterns 1-32 like on the pattern pages)
 			numtostrpu(&editDisplayBuffer[1][1], (uint8_t)(menu_selectedPresetNr[menu_saveOptions.category]
 					+ (menu_saveOptions.category == SAVE_TYPE_PATTERN)),' ');
 
@@ -2384,7 +2384,7 @@ static void menu_fetchTrackPlay(void)
 	activeParameters[PAR_TRACK_PROB] = play->prob;
 	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
 	activeParameters[PAR_TRACK_HUMANIZE] = play->humanize;
-	activeParameters[PAR_TRACK_NOTE_RANDOM] = play->noteRandom;
+	activeParameters[PAR_TRACK_NOTE_RANDOM] = play->life;
 	activeParameters[PAR_TRACK_ROTATION] = (uint8_t)(63 + seq_getTrackMove(menu_getActiveVoice(), menu_getViewedPattern()));
 
 	//the throws belong to the shown track, as long as their screen is open
@@ -3694,16 +3694,15 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 {
 	if(editModeActive)
 	{
-#define SONG_END MAX_PATTERN
-#define SONG_LOOP SONG_END+1
+		//patterns, END, LOOP, REP x01..x32
+		uint8_t* const entry = &seq_activeSong[menu_songMenuPosition];
 		if(inc>0)
 		{
-			//patterns, END, LOOP, REP x01..x32
-			 if(seq_activeSong[menu_songMenuPosition] < SONG_REP_LAST) seq_activeSong[menu_songMenuPosition]++;
+			if(*entry < SONG_REP_LAST) *entry = *entry == MAX_PATTERN-1 ? SONG_END : *entry+1;
 		}
 		else if(inc<0)
 		{
-			if(seq_activeSong[menu_songMenuPosition] > 0)seq_activeSong[menu_songMenuPosition]--;
+			if(*entry > 0) *entry = *entry == SONG_END ? MAX_PATTERN-1 : *entry-1;
 		}
 	}
 	else
@@ -4229,7 +4228,7 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 	//inc = (int8_t)(inc * -1);
 
 	if(menu_activePage == PATTERN_LOAD_PAGE || menu_activePage == PATTERN_SAVE_PAGE) {
-		//the encoder scrolls through the 64 slots; it ends a pending overwrite question
+		//the encoder scrolls through the slots; it ends a pending overwrite question
 		if(menu_patternOverwriteTarget != NO_PATTERN)
 		{
 			menu_patternOverwriteTarget = NO_PATTERN;
@@ -4367,6 +4366,12 @@ static int16_t menu_moveDetent(const int16_t diff)
 	return (int16_t)(sum > 0 ? sum - MOVE_DETENT : sum + MOVE_DETENT);
 }
 static uint8_t limitPotValue(int8_t diff, uint16_t paramNr);
+//0-100 in steps of 5. A value in between (older patterns) goes to the next one
+static uint8_t menu_moveBy5(const uint8_t value, const int16_t diff)
+{
+	const int16_t moved = (int16_t)(((diff < 0 ? value + 4 : value) / 5 + diff) * 5);
+	return (uint8_t)(moved < 0 ? 0 : moved > 100 ? 100 : moved);
+}
 //only runs when a knob is turned: small instead of fast, -O3 made 11 KB of it
 #define HELD_STEP_CODE	__attribute__((noinline, optimize("Os")))
 //-----------------------------------------------------------------
@@ -4664,7 +4669,7 @@ HELD_STEP_CODE static void menu_copyToHeldSteps(uint16_t paramNr)
 		if(menu_activePage != SEQ_PAGE)
 			menu_automateStep(menu_heldAutomation(i), paramNr, automation);
 		else if(paramNr == PAR_STEP_CONDITION)
-			seq_patternSet.condition[pattern][track][stepNr] = seq_patternSet.condition[pattern][track][shownStep];
+			seq_setCondition(seq_patternSet.condition[pattern][track], stepNr, seq_getCondition(seq_patternSet.condition[pattern][track], shownStep));
 		else if(paramNr == PAR_P1_DEST)
 			steps[stepNr].param1Nr = steps[shownStep].param1Nr;
 		else if(paramNr == PAR_P2_DEST)
@@ -4802,7 +4807,9 @@ static void menu_encoderChangeParameter(int8_t inc)
 		*paramValue = menu_valueToPlace(menu_paramDtype(paramNr) >> 8, *paramValue);
 
 	//increase parameter value
-	if(inc>0) //positive increase
+	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_0B100_BY_5)
+		*paramValue = menu_moveBy5(*paramValue, inc);
+	else if(inc>0) //positive increase
 	{
 		if(*paramValue != 255) //omit wrap for 0B255 dtypes
 			*paramValue = (uint8_t)(*paramValue + inc);
@@ -4971,6 +4978,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 			*paramValue = SPIRAL_MAX_SHIFT;
 		break;
 
+	case DTYPE_0B100_BY_5:
 	case DTYPE_0B100:
 		if(*paramValue > 100)
 			*paramValue = 100;
@@ -5770,7 +5778,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].humanize = value;
 		break;
 	case PAR_TRACK_NOTE_RANDOM:
-		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].noteRandom = value;
+		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].life = value;
 		break;
 
 	case PAR_STEP_VOLUME:
@@ -5829,6 +5837,8 @@ __attribute__((noinline)) static uint8_t limitPotValue(int8_t diff, uint16_t par
 
 	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_MENU)
 		originalValue = menu_valueToPlace(menu_paramDtype(paramNr) >> 8, originalValue);
+	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_0B100_BY_5)
+		return menu_moveBy5(originalValue, diff);
 
 	//prevent  overflow
 	uint8_t newValue;
@@ -6057,6 +6067,8 @@ static int16_t menu_accelerateKnob(int16_t diff, uint16_t paramNr)
 	case DTYPE_0B100:
 	case DTYPE_SPIRAL_SHIFT:
 		return diff * 8;
+	case DTYPE_0B100_BY_5:
+		return diff * 2;
 	case DTYPE_0B255:
 		return diff * 10;
 	case DTYPE_1B64:

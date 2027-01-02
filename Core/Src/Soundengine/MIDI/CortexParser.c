@@ -747,7 +747,7 @@ static void frontParser_handleSeqCC()
 		break;
 
 	case FRONT_SEQ_CONDITION:
-		seq_patternSet.condition[frontParser_shownPattern][frontParser_activeTrack][frontParser_activeStep] = seq_validCondition(cortex_midiMsg.data2);
+		seq_setCondition(seq_patternSet.condition[frontParser_shownPattern][frontParser_activeTrack], frontParser_activeStep, seq_validCondition(cortex_midiMsg.data2));
 		break;
 
 	case FRONT_SEQ_PROB:
@@ -954,7 +954,7 @@ static void frontParser_handleSeqCC()
 
 		uart_sendFrontpanelByte(FRONT_SEQ_CC);
 		uart_sendFrontpanelByte(FRONT_SEQ_CONDITION);
-		uart_sendFrontpanelByte(seq_patternSet.condition[frontParser_shownPattern][frontParser_activeTrack][data2]);
+		uart_sendFrontpanelByte(seq_getCondition(seq_patternSet.condition[frontParser_shownPattern][frontParser_activeTrack], data2));
 
 
 

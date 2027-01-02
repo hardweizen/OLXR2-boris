@@ -1955,11 +1955,11 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 			if(menu_activePage == PATTERN_LOAD_PAGE || menu_activePage == PATTERN_SAVE_PAGE)
 			{
 				menu_patternLeaveOtherProject();
-				if(menu_activePatternBank < 3)
+				if(menu_activePatternBank < NUM_PATTERN/16-1)
 					menu_patternCursorSet((uint8_t)(menu_getPatternCursor() + 16));
 			}
 			//pattern bank mode (not while the pattern save asks for the name)
-			else if(menu_activePatternBank < 3 && menu_activePage != SAVE_PAGE)
+			else if(menu_activePatternBank < NUM_PATTERN/16-1 && menu_activePage != SAVE_PAGE)
 			{
 				//save current pattern set
 				//preset_savePatternTemp(menu_activePatternBank);
@@ -1996,10 +1996,11 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 						dst->param2Val	= src->param2Val;
 						dst->prob		= src->prob;
 						dst->volume		= src->volume;
-						//the condition belongs to the probability
-						uint8_t* const condition = &seq_patternSet.condition[seq_activePattern][menu_getActiveVoice()][menu_activeBar*16];
-						condition[k] = condition[k-16];
 					}
+
+					//the conditions belong to the probability
+					uint8_t* const condition = &seq_patternSet.condition[seq_activePattern][menu_getActiveVoice()][menu_activeBar*8];
+					memcpy(condition, condition-8, 8);
 
 					/*
 					 * 	Step seq_subStepPattern[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];	//contains step data

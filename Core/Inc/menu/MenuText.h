@@ -101,7 +101,7 @@ const char scaleNames[][4] =
 const char stepConditionNames[][4] =
 {
 	{STEP_NUM_CONDITIONS},		//number of entries
-	{"off"}, {"1:2"}, {"2:2"}, {"1:3"}, {"2:3"}, {"3:3"}, {"1:4"}, {"2:4"}, {"3:4"}, {"4:4"},
+	{"off"}, {"1:2"}, {"2:2"}, {"1:3"}, {"2:3"}, {"3:3"}, {"1:4"}, {"2:4"}, {"3:4"}, {"4:4"}, {"FIL"}, {"XFI"},
 };
 //engine midi: audio input (enum MidiVoiceInput)
 const char midiInputNames[][4] =
@@ -1022,7 +1022,7 @@ const char longNames[][16] =
 	{"Tone"},
 	{"Vel Rand"},
 	{"Humanize"},
-	{"NoteRand"},
+	{"GameLife"},
 	{"Conditn"},
 	{"Detune"},
 	{"Flt Decy"},

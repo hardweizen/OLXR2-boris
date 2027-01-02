@@ -205,6 +205,7 @@ void adc_checkPots()
 			const uint8_t paramDType = menu_getDisplayParameterType(i);
 			uint8_t shiftAmount = 1;
 			if(paramDType == DTYPE_MENU) shiftAmount = 4;
+			if(paramDType == DTYPE_0B100_BY_5) shiftAmount = 2;		//a quarter turn for all
 
       uint8_t activePage		= (getMenuIndx()&MASK_PAGE)>>PAGE_SHIFT;
       uint8_t activeParameter	= getMenuIndx() & MASK_PARAMETER;
@@ -217,7 +218,16 @@ void adc_checkPots()
       }
 
 
+			//the last position in the steps of this setting, else the first turn after another one could go the wrong way
+			static uint8_t oldShift[4];
+			if(oldShift[i] != shiftAmount)
+			{
+				if(oldShift[i])
+					adc_potValues[i] = calcPosition(adc_buf_old[i*2]>>4, adc_buf_old[i*2+1]>>4) >>shiftAmount;
+				oldShift[i] = shiftAmount;
+			}
 			adc_buf_old[i*2] = adc_buf[i*2];
+			adc_buf_old[i*2+1] = adc_buf[i*2+1];
 			//>> 1 to reduce resolution and increase pot travel
 			uint16_t newValue = calcPosition(adc_buf[i*2]>>4, adc_buf[i*2+1]>>4) >>shiftAmount;
 
